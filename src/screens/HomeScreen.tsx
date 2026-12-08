@@ -126,9 +126,19 @@ export default function HomeScreen() {
             <span>{data.records.length ? `${(goalRate * 100).toFixed(1)}%` : '데이터 없음'}</span>
           </div>
           {data.records[0] && (
-            <p className="field-hint" style={{ marginTop: 6 }}>
-              최근 기록: {data.records[0].name} · {fmtDateTime(data.records[0].createdAt)}
-            </p>
+            <>
+              <p className="field-hint" style={{ marginTop: 6 }}>
+                최근 기록: {data.records[0].name} · {fmtDateTime(data.records[0].createdAt)}
+              </p>
+              <div className="btn-row" style={{ marginTop: 6 }}>
+                <Button size="sm" variant="ghost" onClick={() => navigate(`records/${data.records[0].id}`)}>
+                  최근 기록 열기
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => navigate(`records/${data.records[0].id}/replay`)} disabled={!(data.records[0].steps.length > 0 || (data.records[0].history?.length ?? 0) > 0)}>
+                  재현
+                </Button>
+              </div>
+            </>
           )}
         </Card>
 

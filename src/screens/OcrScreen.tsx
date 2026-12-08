@@ -150,6 +150,28 @@ export default function OcrScreen() {
     pausedRef.current = paused;
   }, [monitoring, paused]);
 
+  // 클립보드 이미지 붙여넣기 → OCR (편의 기능)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const it of Array.from(items)) {
+        if (it.type.startsWith('image/')) {
+          const file = it.getAsFile();
+          if (file) {
+            e.preventDefault();
+            void recognizeUpload(file);
+            flash?.('클립보드 이미지를 인식합니다.');
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engine]);
+
   useEffect(() => {
     return () => {
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -723,6 +745,9 @@ export default function OcrScreen() {
           {history.length > 0 && (
             <details className="hint-box" open>
               <summary style={{ cursor: 'pointer', fontWeight: 600 }}>인식 기록 {history.length}건</summary>
+              <div className="btn-row" style={{ marginTop: 6 }}>
+                <Button size="sm" variant="ghost" onClick={() => { setHistory([]); lastFingerprintRef.current = null; flash?.('인식 기록을 지웠습니다.'); }}>기록 지우기</Button>
+              </div>
               <div className="stack" style={{ gap: 6, marginTop: 8 }}>
                 {history.map((h) => (
                   <div key={h.id} className="row-between tiny">
@@ -983,6 +1008,20 @@ export default function OcrScreen() {
               disabled={!rawText.trim()}
             >
               텍스트 분석
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard?.writeText(rawText);
+                  flash?.('OCR 텍스트를 복사했습니다.');
+                } catch {
+                  flash?.('복사 실패');
+                }
+              }}
+              disabled={!rawText.trim()}
+            >
+              텍스트 복사
             </Button>
             <Button
               variant="ghost"

@@ -74,6 +74,51 @@ export default function RecordsScreen() {
           >
             선택 비교 ({selected.length}/4)
           </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={selected.length === 0}
+            onClick={() => {
+              if (!confirm(`선택한 ${selected.length}개 기록을 삭제할까요?`)) return;
+              selected.forEach((id) => deleteRecord(id));
+              setSelected([]);
+              flash(`${selected.length}개 기록을 삭제했습니다.`);
+            }}
+          >
+            선택 삭제 ({selected.length})
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={filtered.length === 0}
+            onClick={() => {
+              const header = [
+                'id', 'name', 'origin', 'preset', 'profile', 'slot', 'set', 'finalHits', 'target', 'goalAchieved',
+                'finalScore', 'grade', 'badge', 'seed', 'modelVersion', 'createdAt', 'tags', 'notes', 'actualOutcome',
+              ];
+              const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+              const lines = [header.join(',')];
+              for (const r of filtered) {
+                lines.push([
+                  r.id, r.name, r.origin, r.presetName, r.profileName, r.slot, r.setName ?? '', r.finalHits, r.target,
+                  r.goalAchieved, r.finalScore, r.grade, r.badge, r.seed, r.modelVersion,
+                  new Date(r.createdAt).toISOString(), r.tags.join(';'), r.notes, r.actualOutcome ?? '',
+                ].map(esc).join(','));
+              }
+              const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `diski-records-${new Date().toISOString().slice(0, 10)}.csv`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              flash(`CSV 내보내기 완료 (${filtered.length}건)`);
+            }}
+          >
+            CSV 내보내기
+          </Button>
           <Button size="sm" variant="ghost" onClick={() => navigate('sim')}>
             시뮬레이션으로
           </Button>

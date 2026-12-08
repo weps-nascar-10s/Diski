@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { Badge, ValidationIssueLike } from './ui-types';
 
 export function Card({
@@ -421,13 +421,22 @@ export function Modal({
   footer?: React.ReactNode;
   wide?: boolean;
 }) {
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // 첫 입력 요소에 자동 포커스
+    const t = window.setTimeout(() => {
+      const el = bodyRef.current?.querySelector<HTMLElement>('input,textarea,select,button');
+      el?.focus();
+    }, 50);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.clearTimeout(t);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -446,7 +455,7 @@ export function Modal({
             ✕
           </button>
         </header>
-        <div className="modal-body">{children}</div>
+        <div className="modal-body" ref={bodyRef}>{children}</div>
         {footer && <footer className="modal-foot">{footer}</footer>}
       </div>
     </div>

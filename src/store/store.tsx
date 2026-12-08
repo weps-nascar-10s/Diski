@@ -122,7 +122,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(() => {
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return seed();
+      if (!raw) {
+        const d = seed();
+        try {
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+            d.settings.theme = 'white';
+          }
+        } catch {
+          // ignore
+        }
+        return d;
+      }
       const m = migrate(JSON.parse(raw));
       if (m.warning) console.warn(m.warning);
       return m.data;

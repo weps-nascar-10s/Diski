@@ -79,6 +79,7 @@ export default function App() {
   const { data, toast, setSettings, flash } = useStore();
   const route = useRoute();
   const [navOpen, setNavOpen] = useState(false);
+  const [showTop, setShowTop] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(() => {
     try {
       return localStorage.getItem('diski.net.nav.collapsed') === '1';
@@ -113,6 +114,12 @@ export default function App() {
     window.scrollTo({ top: 0 });
     setNavOpen(false);
   }, [route.path]);
+
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 400);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const cycleTheme = () => {
     const order = ['ropenet', 'white', 'black'] as const;
@@ -167,7 +174,16 @@ export default function App() {
 
       <div className="layout">
         {navOpen && <button type="button" className="nav-backdrop" aria-label="메뉴 닫기" onClick={() => setNavOpen(false)} />}
-        <nav className={`sidebar ${navOpen ? 'open' : ''} ${navCollapsed ? 'collapsed' : ''}`} aria-label="주 메뉴">
+        <nav className={`sidebar ${navOpen ? 'open' : ''} ${navCollapsed ? 'collapsed' : ''}`} aria-label="주 메뉴" onKeyDown={(e) => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('.nav-item'));
+          const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+          const next = e.key === 'ArrowDown' ? idx + 1 : idx - 1;
+          if (next >= 0 && next < items.length) {
+            e.preventDefault();
+            items[next].focus();
+          }
+        }}>
           <div className="nav-head">
             <div className="nav-head-text">
               <span className="nav-head-kicker">INTER-KNOT</span>
@@ -219,6 +235,18 @@ export default function App() {
           </p>
         </main>
       </div>
+
+      {showTop && (
+        <button
+          type="button"
+          className="back-to-top"
+          aria-label="맨 위로"
+          title="맨 위로"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          ↑
+        </button>
+      )}
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">
