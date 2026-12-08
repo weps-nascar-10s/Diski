@@ -150,7 +150,7 @@ export default function PresetsScreen() {
                 <span className="tiny muted">{fmtDateTime(p.updatedAt)}</span>
               </div>
               <div className="tiny muted">
-                기초 HP {p.base.hp || '—'} · 공 {p.base.atk || '—'} · 방 {p.base.def || '—'} · 치확 {p.base.critRate || 0}% · 치피{' '}
+                기초 HP {p.base.hp || '—'} · 공격력 {p.base.atk || '—'} · 방어력 {p.base.def || '—'} · 치명타 확률 {p.base.critRate || 0}% · 치명타 피해{' '}
                 {p.base.critDmg || 0}% · 관통률 {p.base.penRate || 0}%
               </div>
               <div className="chip-row">

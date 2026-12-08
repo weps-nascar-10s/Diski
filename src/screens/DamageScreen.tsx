@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Chip, Field, NumberInput, Segment, Stat, Toggle } from '../components/ui';
+import { mainStatLabel } from '../lib/defs';
+import {
+  applyDiskToAnomaly,
+  applyDiskToAssault,
+  applyDiskToDanjo,
+  applyDiskToMyeongpa,
+  applyPresetToAnomaly,
+  applyPresetToAssault,
+  applyPresetToDanjo,
+  applyPresetToMyeongpa,
+} from '../lib/damageImport';
 import { useStore } from '../store/store';
 import {
   ANOMALY_ATTRIBUTES,
@@ -12,6 +23,7 @@ import {
   COMPARE_SLOTS,
   DANJO_SAMPLE,
   MYEONGPA_SAMPLE,
+  NANGAE_CHARACTERS,
   NANGAE_PRESETS,
   assaultBands,
   calcAnomaly,
@@ -30,16 +42,17 @@ import {
   type DamageResult,
   type DanjoInput,
   type MyeongpaInput,
+  type NanGaeCharacter,
 } from '../lib/damage';
 
 type DamageTab = 'assault' | 'myeongpa' | 'danjo' | 'anomaly' | 'season' | 'compare';
 
 const TABS: { id: DamageTab; label: string; note: string }[] = [
-  { id: 'assault', label: '강공', note: '컴뱃공격력·치명·방어·그약배' },
-  { id: 'myeongpa', label: '명파', note: '관입력·체력·관입피해증가' },
-  { id: 'danjo', label: '단조', note: '컴뱃방어력·절단·예리' },
-  { id: 'anomaly', label: '이상', note: '이상마·이상계수·변이' },
-  { id: 'season', label: '강습전', note: '노말·절망·시즌 HP·점수' },
+  { id: 'assault', label: '강공', note: '전투 공격력·치명타·방어·그로기 약화 배율' },
+  { id: 'myeongpa', label: '명파', note: '관입력·체력·관입 피해 증가' },
+  { id: 'danjo', label: '단조', note: '전투 방어력·절단·예리' },
+  { id: 'anomaly', label: '이상', note: '이상 마스터리·이상 계수·변이' },
+  { id: 'season', label: '강습전', note: '노말·절망·시즌 보스 체력·점수' },
   { id: 'compare', label: '비교기', note: 'A/B/C/D 표기 데미지' },
 ];
 
@@ -51,12 +64,17 @@ const DEFAULT_SLOTS: SlotState = {
   D: { label: 'D', damage: 15000 },
 };
 
-function useStored<T extends object>(key: string, initial: T): [T, React.Dispatch<React.SetStateAction<T>>] {
+function useStored<T extends object>(
+  key: string,
+  initial: T,
+  normalize?: (value: T) => T,
+): [T, React.Dispatch<React.SetStateAction<T>>] {
   const [state, setState] = useState<T>(() => {
     try {
       const raw = localStorage.getItem(key);
       if (!raw) return initial;
-      return { ...initial, ...(JSON.parse(raw) as Partial<T>) };
+      const merged = { ...initial, ...(JSON.parse(raw) as Partial<T>) } as T;
+      return normalize ? normalize(merged) : merged;
     } catch {
       return initial;
     }
@@ -184,7 +202,7 @@ function ResultCard({
             비치명타 <b>{nf(result.nonCritDamage ?? 0)}</b>
           </span>
           <span className="muted">
-            치확 {nf(result.critRatePct ?? 0, 2)}% · 치피 {nf(result.critDmgPct ?? 0, 2)}%
+            치명타 확률 {nf(result.critRatePct ?? 0, 2)}% · 치명타 피해 {nf(result.critDmgPct ?? 0, 2)}%
           </span>
         </div>
       )}
@@ -210,7 +228,46 @@ function RoleHeader({ title, note }: { title: string; note: string }) {
         <h2>{title}</h2>
         <p className="small muted">{note}</p>
       </div>
-      <Chip tone="unconfirmed">% 입력은 계산 시 /100</Chip>
+      <Chip tone="unconfirmed">% 입력은 계산 시 100으로 나눕니다</Chip>
+    </div>
+  );
+}
+
+function useDamageContext() {
+  const { data } = useStore();
+  return {
+    activePreset: data.presets.find((p) => p.id === data.activePresetId) ?? null,
+    disk: data.disk,
+  };
+}
+
+function ImportBar({
+  presetName,
+  diskLabel,
+  onPreset,
+  onDisk,
+}: {
+  presetName?: string;
+  diskLabel: string;
+  onPreset: () => void;
+  onDisk: () => void;
+}) {
+  return (
+    <div className="damage-import">
+      <div>
+        <strong>현재 데이터 불러오기</strong>
+        <p className="small muted">
+          {presetName ? `활성 프리셋: ${presetName}` : '활성 프리셋 없음'} · 현재 디스크: {diskLabel}
+        </p>
+      </div>
+      <div className="btn-row">
+        <Button size="sm" variant="ghost" onClick={onPreset} disabled={!presetName}>
+          활성 프리셋
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDisk}>
+          현재 디스크 더하기
+        </Button>
+      </div>
     </div>
   );
 }
@@ -221,6 +278,7 @@ function RoleHeader({ title, note }: { title: string; note: string }) {
 
 function AssaultCalculator({ onSave }: { onSave: (slot: CompareSlot, result: DamageResult, label: string) => void }) {
   const { flash } = useStore();
+  const { activePreset, disk } = useDamageContext();
   const [v, setV] = useStored<AssaultInput>('diski.net.damage.assault.v2', ASSAULT_SAMPLE);
   const patch = (key: keyof AssaultInput, value: number) => setV((prev) => ({ ...prev, [key]: value }));
   const result = useMemo(() => calcAssault(v), [v]);
@@ -228,53 +286,68 @@ function AssaultCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Dam
   return (
     <div className="damage-calc">
       <div className="damage-inputs">
-        <RoleHeader title="강공 계산기" note="기본공격력 → 마을공격력 → 컴뱃공격력 → 스킬계수·방어·치명·피해증가·저항·그약배·받피" />
-        <Card title="공격력·기초" subtitle="시트의 마을공격력 공식: 기초공×(1+엔진공%+디스크공%)+19×깡공 줄+316">
+        <ImportBar
+          presetName={activePreset?.name}
+          diskLabel={`${disk.slot}번 · ${mainStatLabel(disk.mainStat)}`}
+          onPreset={() => {
+            if (!activePreset) return;
+            setV((prev) => applyPresetToAssault(prev, activePreset));
+            flash(`${activePreset.name} 프리셋의 최종 공격력·치명타·관통률을 불러왔습니다.`);
+          }}
+          onDisk={() => {
+            setV((prev) => applyDiskToAssault(prev, disk));
+            flash('현재 디스크의 주옵션·부옵션 수치를 더했습니다. 이미 반영된 값이면 중복되지 않게 확인하세요.');
+          }}
+        />
+        <RoleHeader title="강공 계산기" note="기본 공격력 → 마을 공격력 → 전투 공격력 → 스킬 계수·방어·치명타·피해 증가·저항·그로기 약화 배율·받는 피해" />
+        <Card title="공격력·기초" subtitle="시트의 마을 공격력 공식: 기본 공격력×(1+엔진 공격력%+디스크 공격력%)+19×고정 공격력 줄+316">
           <div className="damage-grid">
-            <NumField label="캐릭기초공" value={v.charAtk} onChange={(n) => patch('charAtk', n)} />
-            <NumField label="엔진기본공" value={v.engineAtk} onChange={(n) => patch('engineAtk', n)} />
-            <NumField label="엔진 공%" value={v.engineAtkPct} onChange={(n) => patch('engineAtkPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 공%" value={v.diskAtkPct} onChange={(n) => patch('diskAtkPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 깡공(줄)" value={v.diskFlatAtkLines} onChange={(n) => patch('diskFlatAtkLines', n)} min={0} max={20} hint="1줄=19" />
-            <NumField label="공% 버프" value={v.atkPctBuff} onChange={(n) => patch('atkPctBuff', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="깡공 버프" value={v.flatAtkBuff} onChange={(n) => patch('flatAtkBuff', n)} />
-            <NumField label="스킬계수" value={v.skillPct} onChange={(n) => patch('skillPct', n)} step={0.1} decimals={2} suffix="%" hint="예: 3850%" />
+            <NumField label="캐릭터 기초 공격력" value={v.charAtk} onChange={(n) => patch('charAtk', n)} />
+            <NumField label="엔진 기본 공격력" value={v.engineAtk} onChange={(n) => patch('engineAtk', n)} />
+            <NumField label="엔진 공격력%" value={v.engineAtkPct} onChange={(n) => patch('engineAtkPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="디스크 공격력%" value={v.diskAtkPct} onChange={(n) => patch('diskAtkPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="디스크 고정 공격력(줄)" value={v.diskFlatAtkLines} onChange={(n) => patch('diskFlatAtkLines', n)} min={0} max={20} hint="1줄=19" />
+            <NumField label="공격력% 버프" value={v.atkPctBuff} onChange={(n) => patch('atkPctBuff', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="고정 공격력 버프" value={v.flatAtkBuff} onChange={(n) => patch('flatAtkBuff', n)} />
+            <NumField label="스킬 계수" value={v.skillPct} onChange={(n) => patch('skillPct', n)} step={0.1} decimals={2} suffix="%" hint="예: 3850%" />
+            <NumField label="마을 공격력 직접 입력" value={v.manualTownAtk ?? 0} onChange={(n) => patch('manualTownAtk', n)} hint="0이면 위 값으로 자동 계산" />
+            <NumField label="전투 공격력 직접 입력" value={v.manualCombatAtk ?? 0} onChange={(n) => patch('manualCombatAtk', n)} hint="0이면 공격력%·고정 공격력 버프로 자동 계산" />
           </div>
         </Card>
-        <Card title="치명타·버프" subtitle="치명타계수 = 1 + (치확/100)×(치피/100). 치확 100%면 1+치피/100">
+        <Card title="치명타·버프" subtitle="치명타 계수 = 1 + (치명타 확률/100)×(치명타 피해/100). 치명타 확률 100%면 1+치명타 피해/100">
           <div className="damage-grid">
             <NumField label="치명타 확률" value={v.critRatePct} onChange={(n) => patch('critRatePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="딜러 자체치피" value={v.selfCritDmgPct} onChange={(n) => patch('selfCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿1 치피버프" value={v.support1CritDmgPct} onChange={(n) => patch('support1CritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿2 치피버프" value={v.support2CritDmgPct} onChange={(n) => patch('support2CritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="치피감소" value={v.critDmgReductionPct} onChange={(n) => patch('critDmgReductionPct', n)} step={0.1} decimals={2} suffix="%" hint="기본 0" />
-            <NumField label="강습 치피버프" value={v.assaultCritDmgPct} onChange={(n) => patch('assaultCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기믹 치피버프" value={v.gimmickCritDmgPct} onChange={(n) => patch('gimmickCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="딜러 자체 치명타 피해" value={v.selfCritDmgPct} onChange={(n) => patch('selfCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 1 치명타 피해 버프" value={v.support1CritDmgPct} onChange={(n) => patch('support1CritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 2 치명타 피해 버프" value={v.support2CritDmgPct} onChange={(n) => patch('support2CritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="치명타 피해 감소" value={v.critDmgReductionPct} onChange={(n) => patch('critDmgReductionPct', n)} step={0.1} decimals={2} suffix="%" hint="기본 0" />
+            <NumField label="강습 치명타 피해 버프" value={v.assaultCritDmgPct} onChange={(n) => patch('assaultCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기믹 치명타 피해 버프" value={v.gimmickCritDmgPct} onChange={(n) => patch('gimmickCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
           </div>
         </Card>
-        <Card title="적 방어·관통·피해증가" subtitle="방어계수 = 794/(794+유효 방어력), 유효 방어력은 0 미만으로 내려가지 않습니다.">
+        <Card title="적 방어력·관통·피해 증가" subtitle="방어 계수 = 794/(794+유효 방어력), 유효 방어력은 0 미만으로 내려가지 않습니다.">
           <div className="damage-grid">
             <NumField label="적 방어력" value={v.enemyDef} onChange={(n) => patch('enemyDef', n)} step={0.1} decimals={2} hint="정상 952.8 · 절반 476.4 · 돼지 1588" />
             <NumField label="방어력 증가%" value={v.defIncreasePct} onChange={(n) => patch('defIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
             <NumField label="방어력 감소%" value={v.defDecreasePct} onChange={(n) => patch('defDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="관통률%" value={v.penRatePct} onChange={(n) => patch('penRatePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="관통수치" value={v.penFlat} onChange={(n) => patch('penFlat', n)} step={0.1} decimals={2} />
-            <NumField label="딜러 자체피증" value={v.selfDmgPct} onChange={(n) => patch('selfDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿1 피증버프" value={v.support1DmgPct} onChange={(n) => patch('support1DmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿2 피증버프" value={v.support2DmgPct} onChange={(n) => patch('support2DmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="강습 피증버프" value={v.assaultDmgPct} onChange={(n) => patch('assaultDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기타 피증버프" value={v.otherDmgPct} onChange={(n) => patch('otherDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="관통률" value={v.penRatePct} onChange={(n) => patch('penRatePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="관통 수치" value={v.penFlat} onChange={(n) => patch('penFlat', n)} step={0.1} decimals={2} />
+            <NumField label="딜러 자체 피해 증가" value={v.selfDmgPct} onChange={(n) => patch('selfDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 1 피해 증가 버프" value={v.support1DmgPct} onChange={(n) => patch('support1DmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 2 피해 증가 버프" value={v.support2DmgPct} onChange={(n) => patch('support2DmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 피해 증가 버프" value={v.assaultDmgPct} onChange={(n) => patch('assaultDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기타 피해 증가 버프" value={v.otherDmgPct} onChange={(n) => patch('otherDmgPct', n)} step={0.1} decimals={2} suffix="%" />
           </div>
         </Card>
-        <Card title="저항·그약배·받는피해" subtitle="저항계수 = 1 - (기본저항 - 속저깎 - 속저무). 그약배는 (기본+추가)/100.">
+        <Card title="속성 저항·그로기 약화 배율·받는 피해" subtitle="저항 계수 = 1 - (기본 속성 저항 - 속성 저항 감소 - 속성 저항 무시). 그로기 약화 배율은 (기본+추가)/100.">
           <div className="damage-grid">
             <ResistanceField value={v.baseResPct} onChange={(n) => patch('baseResPct', n)} />
-            <NumField label="속저깎" value={v.resDownPct} onChange={(n) => patch('resDownPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="속저무" value={v.resIgnorePct} onChange={(n) => patch('resIgnorePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기본 그약배" value={v.baseGrompyPct} onChange={(n) => patch('baseGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="추가 그약배" value={v.addGrompyPct} onChange={(n) => patch('addGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="받피증" value={v.receivedIncreasePct} onChange={(n) => patch('receivedIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="받피감" value={v.receivedDecreasePct} onChange={(n) => patch('receivedDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="속성 저항 감소" value={v.resDownPct} onChange={(n) => patch('resDownPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="속성 저항 무시" value={v.resIgnorePct} onChange={(n) => patch('resIgnorePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기본 그로기 약화 배율" value={v.baseGrompyPct} onChange={(n) => patch('baseGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="추가 그로기 약화 배율" value={v.addGrompyPct} onChange={(n) => patch('addGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="받는 피해 증가" value={v.receivedIncreasePct} onChange={(n) => patch('receivedIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="받는 피해 감소" value={v.receivedDecreasePct} onChange={(n) => patch('receivedDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
           </div>
         </Card>
       </div>
@@ -302,6 +375,7 @@ function AssaultCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Dam
 
 function MyeongpaCalculator({ onSave }: { onSave: (slot: CompareSlot, result: DamageResult, label: string) => void }) {
   const { flash } = useStore();
+  const { activePreset, disk } = useDamageContext();
   const [v, setV] = useStored<MyeongpaInput>('diski.net.damage.myeongpa.v2', MYEONGPA_SAMPLE);
   const patch = (key: keyof MyeongpaInput, value: number) => setV((prev) => ({ ...prev, [key]: value }));
   const result = useMemo(() => calcMyeongpa(v), [v]);
@@ -309,55 +383,73 @@ function MyeongpaCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Da
   return (
     <div className="damage-calc">
       <div className="damage-inputs">
-        <RoleHeader title="명파 계산기" note="관입력 = 기본 관입력 + 공%·깡공 버프의 30% + 체력% 버프의 10% + 관입력 버프" />
-        <Card title="공격력" subtitle="강공과 같은 마을공격력·컴뱃공격력 공식을 사용합니다.">
+        <ImportBar
+          presetName={activePreset?.name}
+          diskLabel={`${disk.slot}번 · ${mainStatLabel(disk.mainStat)}`}
+          onPreset={() => {
+            if (!activePreset) return;
+            setV((prev) => applyPresetToMyeongpa(prev, activePreset));
+            flash(`${activePreset.name} 프리셋의 최종 공격력·체력·치명타·관통률을 불러왔습니다.`);
+          }}
+          onDisk={() => {
+            setV((prev) => applyDiskToMyeongpa(prev, disk));
+            flash('현재 디스크의 주옵션·부옵션 수치를 더했습니다. 이미 반영된 값이면 중복되지 않게 확인하세요.');
+          }}
+        />
+        <RoleHeader title="명파 계산기" note="관입력 = 기본 관입력 + 공격력%·고정 공격력 버프의 30% + 체력% 버프의 10% + 관입력 버프" />
+        <Card title="공격력" subtitle="강공과 같은 마을 공격력·전투 공격력(컴뱃) 공식을 사용합니다.">
           <div className="damage-grid">
-            <NumField label="캐릭기초공" value={v.charAtk} onChange={(n) => patch('charAtk', n)} />
-            <NumField label="엔진기본공" value={v.engineAtk} onChange={(n) => patch('engineAtk', n)} />
-            <NumField label="엔진 공%" value={v.engineAtkPct} onChange={(n) => patch('engineAtkPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 공%" value={v.diskAtkPct} onChange={(n) => patch('diskAtkPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 깡공(줄)" value={v.diskFlatAtkLines} onChange={(n) => patch('diskFlatAtkLines', n)} max={20} hint="1줄=19" />
-            <NumField label="공% 버프" value={v.atkPctBuff} onChange={(n) => patch('atkPctBuff', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="깡공 버프" value={v.flatAtkBuff} onChange={(n) => patch('flatAtkBuff', n)} />
+            <NumField label="캐릭터 기초 공격력" value={v.charAtk} onChange={(n) => patch('charAtk', n)} />
+            <NumField label="엔진 기본 공격력" value={v.engineAtk} onChange={(n) => patch('engineAtk', n)} />
+            <NumField label="엔진 공격력%" value={v.engineAtkPct} onChange={(n) => patch('engineAtkPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="디스크 공격력%" value={v.diskAtkPct} onChange={(n) => patch('diskAtkPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="디스크 고정 공격력(줄)" value={v.diskFlatAtkLines} onChange={(n) => patch('diskFlatAtkLines', n)} max={20} hint="1줄=19" />
+            <NumField label="공격력% 버프" value={v.atkPctBuff} onChange={(n) => patch('atkPctBuff', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="고정 공격력 버프" value={v.flatAtkBuff} onChange={(n) => patch('flatAtkBuff', n)} />
+            <NumField label="마을 공격력 직접 입력" value={v.manualTownAtk ?? 0} onChange={(n) => patch('manualTownAtk', n)} hint="0이면 위 값으로 자동 계산" />
+            <NumField label="전투 공격력 직접 입력" value={v.manualCombatAtk ?? 0} onChange={(n) => patch('manualCombatAtk', n)} hint="0이면 자동 계산" />
           </div>
         </Card>
-        <Card title="체력·관입력" subtitle="마을체력 = 기초체력×(1+엔진체력%+디스크체력%)+112×깡체 줄+2200">
+        <Card title="체력·관입력" subtitle="마을 체력 = 기초 체력×(1+엔진 체력%+디스크 체력%)+112×고정 체력 줄+2200">
           <div className="damage-grid">
-            <NumField label="캐릭기초체력" value={v.charHp} onChange={(n) => patch('charHp', n)} />
+            <NumField label="캐릭터 기초 체력" value={v.charHp} onChange={(n) => patch('charHp', n)} />
             <NumField label="엔진 체력%" value={v.engineHpPct} onChange={(n) => patch('engineHpPct', n)} step={0.1} decimals={2} suffix="%" />
             <NumField label="디스크 체력%" value={v.diskHpPct} onChange={(n) => patch('diskHpPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 깡체(줄)" value={v.diskFlatHpLines} onChange={(n) => patch('diskFlatHpLines', n)} max={20} hint="1줄=112" />
+            <NumField label="디스크 고정 체력(줄)" value={v.diskFlatHpLines} onChange={(n) => patch('diskFlatHpLines', n)} max={20} hint="1줄=112" />
             <NumField label="체력% 버프" value={v.hpPctBuff} onChange={(n) => patch('hpPctBuff', n)} step={0.1} decimals={2} suffix="%" />
             <NumField label="관입력 버프" value={v.penBuff} onChange={(n) => patch('penBuff', n)} />
-            <NumField label="관입피해증가" value={v.penDmgIncreasePct} onChange={(n) => patch('penDmgIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="스킬계수" value={v.skillPct} onChange={(n) => patch('skillPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="관입 피해 증가" value={v.penDmgIncreasePct} onChange={(n) => patch('penDmgIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="스킬 계수" value={v.skillPct} onChange={(n) => patch('skillPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="마을 체력 직접 입력" value={v.manualTownHp ?? 0} onChange={(n) => patch('manualTownHp', n)} hint="0이면 위 값으로 자동 계산" />
+            <NumField label="전투 체력 직접 입력" value={v.manualCombatHp ?? 0} onChange={(n) => patch('manualCombatHp', n)} hint="0이면 마을 체력과 체력% 버프로 자동 계산" />
+            <NumField label="관입력 직접 입력" value={v.manualPenetration ?? 0} onChange={(n) => patch('manualPenetration', n)} hint="0이면 시트 공식으로 자동 계산" />
           </div>
         </Card>
-        <Card title="치명타·피해증가" subtitle="치피 합산 후 치확과 곱해 기대 치명타계수를 만듭니다.">
+        <Card title="치명타·피해 증가" subtitle="치명타 피해를 합산한 뒤 치명타 확률과 곱해 기대 치명타 계수를 만듭니다.">
           <div className="damage-grid">
             <NumField label="치명타 확률" value={v.critRatePct} onChange={(n) => patch('critRatePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="딜러 자체치피" value={v.selfCritDmgPct} onChange={(n) => patch('selfCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿1 치피버프" value={v.support1CritDmgPct} onChange={(n) => patch('support1CritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿2 치피버프" value={v.support2CritDmgPct} onChange={(n) => patch('support2CritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="치피감소" value={v.critDmgReductionPct} onChange={(n) => patch('critDmgReductionPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="강습 치피버프" value={v.assaultCritDmgPct} onChange={(n) => patch('assaultCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기믹 치피버프" value={v.gimmickCritDmgPct} onChange={(n) => patch('gimmickCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="딜러 자체피증" value={v.selfDmgPct} onChange={(n) => patch('selfDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿1 피증버프" value={v.support1DmgPct} onChange={(n) => patch('support1DmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿2 피증버프" value={v.support2DmgPct} onChange={(n) => patch('support2DmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="강습 피증버프" value={v.assaultDmgPct} onChange={(n) => patch('assaultDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기타 피증버프" value={v.otherDmgPct} onChange={(n) => patch('otherDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="딜러 자체 치명타 피해" value={v.selfCritDmgPct} onChange={(n) => patch('selfCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 1 치명타 피해 버프" value={v.support1CritDmgPct} onChange={(n) => patch('support1CritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 2 치명타 피해 버프" value={v.support2CritDmgPct} onChange={(n) => patch('support2CritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="치명타 피해 감소" value={v.critDmgReductionPct} onChange={(n) => patch('critDmgReductionPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 치명타 피해 버프" value={v.assaultCritDmgPct} onChange={(n) => patch('assaultCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기믹 치명타 피해 버프" value={v.gimmickCritDmgPct} onChange={(n) => patch('gimmickCritDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="딜러 자체 피해 증가" value={v.selfDmgPct} onChange={(n) => patch('selfDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 1 피해 증가 버프" value={v.support1DmgPct} onChange={(n) => patch('support1DmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 2 피해 증가 버프" value={v.support2DmgPct} onChange={(n) => patch('support2DmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 피해 증가 버프" value={v.assaultDmgPct} onChange={(n) => patch('assaultDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기타 피해 증가 버프" value={v.otherDmgPct} onChange={(n) => patch('otherDmgPct', n)} step={0.1} decimals={2} suffix="%" />
           </div>
         </Card>
-        <Card title="저항·그약배·받는피해" subtitle="명파 시트는 적 방어력 대신 관입력·관입피해증가를 사용합니다.">
+        <Card title="속성 저항·그로기 약화 배율·받는 피해" subtitle="명파 시트는 적 방어력 대신 관입력·관입 피해 증가를 사용합니다.">
           <div className="damage-grid">
             <ResistanceField value={v.baseResPct} onChange={(n) => patch('baseResPct', n)} />
-            <NumField label="속저깎" value={v.resDownPct} onChange={(n) => patch('resDownPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="속저무" value={v.resIgnorePct} onChange={(n) => patch('resIgnorePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기본 그약배" value={v.baseGrompyPct} onChange={(n) => patch('baseGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="추가 그약배" value={v.addGrompyPct} onChange={(n) => patch('addGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="받피증" value={v.receivedIncreasePct} onChange={(n) => patch('receivedIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="받피감" value={v.receivedDecreasePct} onChange={(n) => patch('receivedDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="속성 저항 감소" value={v.resDownPct} onChange={(n) => patch('resDownPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="속성 저항 무시" value={v.resIgnorePct} onChange={(n) => patch('resIgnorePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기본 그로기 약화 배율" value={v.baseGrompyPct} onChange={(n) => patch('baseGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="추가 그로기 약화 배율" value={v.addGrompyPct} onChange={(n) => patch('addGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="받는 피해 증가" value={v.receivedIncreasePct} onChange={(n) => patch('receivedIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="받는 피해 감소" value={v.receivedDecreasePct} onChange={(n) => patch('receivedDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
           </div>
         </Card>
       </div>
@@ -385,6 +477,7 @@ function MyeongpaCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Da
 
 function DanjoCalculator({ onSave }: { onSave: (slot: CompareSlot, result: DamageResult, label: string) => void }) {
   const { flash } = useStore();
+  const { activePreset, disk } = useDamageContext();
   const [v, setV] = useStored<DanjoInput>('diski.net.damage.danjo.v2', DANJO_SAMPLE);
   const patch = (key: keyof DanjoInput, value: number) => setV((prev) => ({ ...prev, [key]: value }));
   const result = useMemo(() => calcDanjo(v), [v]);
@@ -392,55 +485,71 @@ function DanjoCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Damag
   return (
     <div className="damage-calc">
       <div className="damage-inputs">
-        <RoleHeader title="단조 계산기" note="마을치피의 35%가 컴뱃치확에 더해지고, 100% 초과 치확은 2차절단으로 환산됩니다." />
-        <Card title="방어력" subtitle="마을방어력 = 184 + 기초방어력×(1+엔진방%+디스크방%) + 15×깡방 줄">
+        <ImportBar
+          presetName={activePreset?.name}
+          diskLabel={`${disk.slot}번 · ${mainStatLabel(disk.mainStat)}`}
+          onPreset={() => {
+            if (!activePreset) return;
+            setV((prev) => applyPresetToDanjo(prev, activePreset));
+            flash(`${activePreset.name} 프리셋의 최종 방어력·치명타 수치를 불러왔습니다.`);
+          }}
+          onDisk={() => {
+            setV((prev) => applyDiskToDanjo(prev, disk));
+            flash('현재 디스크의 주옵션·부옵션 수치를 더했습니다. 이미 반영된 값이면 중복되지 않게 확인하세요.');
+          }}
+        />
+        <RoleHeader title="단조 계산기" note="마을 치명타 피해의 35%가 전투 치명타 확률에 더해지고, 100% 초과 치명타 확률은 2차 절단으로 환산됩니다." />
+        <Card title="방어력" subtitle="마을 방어력 = 184 + 기초 방어력×(1+엔진 방어력%+디스크 방어력%) + 15×고정 방어력 줄">
           <div className="damage-grid">
-            <NumField label="캐릭기초방" value={v.charDef} onChange={(n) => patch('charDef', n)} />
-            <NumField label="엔진기초방" value={v.engineDef} onChange={(n) => patch('engineDef', n)} />
-            <NumField label="엔진 방%" value={v.engineDefPct} onChange={(n) => patch('engineDefPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 방%" value={v.diskDefPct} onChange={(n) => patch('diskDefPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 깡방(줄)" value={v.diskFlatDefLines} onChange={(n) => patch('diskFlatDefLines', n)} max={20} hint="1줄=15" />
-            <NumField label="방% 버프" value={v.defPctBuff} onChange={(n) => patch('defPctBuff', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="깡방 버프" value={v.flatDefBuff} onChange={(n) => patch('flatDefBuff', n)} />
+            <NumField label="캐릭터 기초 방어력" value={v.charDef} onChange={(n) => patch('charDef', n)} />
+            <NumField label="엔진 기초 방어력" value={v.engineDef} onChange={(n) => patch('engineDef', n)} />
+            <NumField label="엔진 방어력%" value={v.engineDefPct} onChange={(n) => patch('engineDefPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="디스크 방어력%" value={v.diskDefPct} onChange={(n) => patch('diskDefPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="디스크 고정 방어력(줄)" value={v.diskFlatDefLines} onChange={(n) => patch('diskFlatDefLines', n)} max={20} hint="1줄=15" />
+            <NumField label="방어력% 버프" value={v.defPctBuff} onChange={(n) => patch('defPctBuff', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="고정 방어력 버프" value={v.flatDefBuff} onChange={(n) => patch('flatDefBuff', n)} />
+            <NumField label="마을 방어력 직접 입력" value={v.manualTownDef ?? 0} onChange={(n) => patch('manualTownDef', n)} hint="0이면 위 값으로 자동 계산" />
+            <NumField label="전투 방어력 직접 입력" value={v.manualCombatDef ?? 0} onChange={(n) => patch('manualCombatDef', n)} hint="0이면 마을 방어력과 방어력% 버프로 자동 계산" />
           </div>
         </Card>
-        <Card title="치확·절단·예리" subtitle="컴뱃치확 = 마을치확+자버프+파티+강습+0.35×마을치피 (최대 200%)">
+        <Card title="치명타·절단·예리" subtitle="전투 치명타 확률 = 마을 치명타 확률+자체 버프+파티+강습+0.35×마을 치명타 피해 (최대 200%)">
           <div className="damage-grid">
-            <NumField label="마을치확" value={v.townCritPct} onChange={(n) => patch('townCritPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="자체 치확버프" value={v.selfCritBuffPct} onChange={(n) => patch('selfCritBuffPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="파티 치확버프" value={v.partyCritBuffPct} onChange={(n) => patch('partyCritBuffPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="강습 치확버프" value={v.assaultCritBuffPct} onChange={(n) => patch('assaultCritBuffPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="마을치피" value={v.townCritDmgPct} onChange={(n) => patch('townCritDmgPct', n)} step={0.1} decimals={2} suffix="%" hint="35%가 치확으로 환산" />
-            <NumField label="기본절단피해" value={v.baseBreakPct} onChange={(n) => patch('baseBreakPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="파티절단피해+" value={v.partyBreakPct} onChange={(n) => patch('partyBreakPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기타절단피해+" value={v.otherBreakPct} onChange={(n) => patch('otherBreakPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="예리피해증가" value={v.sharpPct} onChange={(n) => patch('sharpPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="스킬계수" value={v.skillPct} onChange={(n) => patch('skillPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="마을 치명타 확률" value={v.townCritPct} onChange={(n) => patch('townCritPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="자체 치명타 확률 버프" value={v.selfCritBuffPct} onChange={(n) => patch('selfCritBuffPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="파티 치명타 확률 버프" value={v.partyCritBuffPct} onChange={(n) => patch('partyCritBuffPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 치명타 확률 버프" value={v.assaultCritBuffPct} onChange={(n) => patch('assaultCritBuffPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="마을 치명타 피해" value={v.townCritDmgPct} onChange={(n) => patch('townCritDmgPct', n)} step={0.1} decimals={2} suffix="%" hint="35%가 치명타 확률로 환산" />
+            <NumField label="기본 절단 피해" value={v.baseBreakPct} onChange={(n) => patch('baseBreakPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="파티 절단 피해 추가" value={v.partyBreakPct} onChange={(n) => patch('partyBreakPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기타 절단 피해 추가" value={v.otherBreakPct} onChange={(n) => patch('otherBreakPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="예리 피해 증가" value={v.sharpPct} onChange={(n) => patch('sharpPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="스킬 계수" value={v.skillPct} onChange={(n) => patch('skillPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="전투 치명타 확률 직접 입력" value={v.manualCombatCrit ?? 0} onChange={(n) => patch('manualCombatCrit', n)} hint="0이면 자동 계산" />
           </div>
         </Card>
-        <Card title="적 방어·관통·피해증가" subtitle="방어계수는 강공과 동일하게 794 기준을 사용합니다.">
+        <Card title="적 방어력·관통·피해 증가" subtitle="방어 계수는 강공과 동일하게 794 기준을 사용합니다.">
           <div className="damage-grid">
             <NumField label="적 방어력" value={v.enemyDef} onChange={(n) => patch('enemyDef', n)} step={0.1} decimals={2} />
             <NumField label="방어력 증가%" value={v.defIncreasePct} onChange={(n) => patch('defIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
             <NumField label="방어력 감소%" value={v.defDecreasePct} onChange={(n) => patch('defDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="관통률%" value={v.penRatePct} onChange={(n) => patch('penRatePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="관통수치" value={v.penFlat} onChange={(n) => patch('penFlat', n)} step={0.1} decimals={2} />
-            <NumField label="딜러 자체피증" value={v.selfDmgPct} onChange={(n) => patch('selfDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿1 피증버프" value={v.support1DmgPct} onChange={(n) => patch('support1DmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿2 피증버프" value={v.support2DmgPct} onChange={(n) => patch('support2DmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="강습 피증버프" value={v.assaultDmgPct} onChange={(n) => patch('assaultDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기타 피증버프" value={v.otherDmgPct} onChange={(n) => patch('otherDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="관통률" value={v.penRatePct} onChange={(n) => patch('penRatePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="관통 수치" value={v.penFlat} onChange={(n) => patch('penFlat', n)} step={0.1} decimals={2} />
+            <NumField label="딜러 자체 피해 증가" value={v.selfDmgPct} onChange={(n) => patch('selfDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 1 피해 증가 버프" value={v.support1DmgPct} onChange={(n) => patch('support1DmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 2 피해 증가 버프" value={v.support2DmgPct} onChange={(n) => patch('support2DmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 피해 증가 버프" value={v.assaultDmgPct} onChange={(n) => patch('assaultDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기타 피해 증가 버프" value={v.otherDmgPct} onChange={(n) => patch('otherDmgPct', n)} step={0.1} decimals={2} suffix="%" />
           </div>
         </Card>
-        <Card title="저항·그약배·받는피해" subtitle="2차절단은 치확 100% 초과분 × 절단피해%입니다.">
+        <Card title="속성 저항·그로기 약화 배율·받는 피해" subtitle="2차 절단은 치명타 확률 100% 초과분 × 절단 피해%입니다.">
           <div className="damage-grid">
             <ResistanceField value={v.baseResPct} onChange={(n) => patch('baseResPct', n)} />
-            <NumField label="속저깎" value={v.resDownPct} onChange={(n) => patch('resDownPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="속저무" value={v.resIgnorePct} onChange={(n) => patch('resIgnorePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기본 그약배" value={v.baseGrompyPct} onChange={(n) => patch('baseGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="추가 그약배" value={v.addGrompyPct} onChange={(n) => patch('addGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="받피증" value={v.receivedIncreasePct} onChange={(n) => patch('receivedIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="받피감" value={v.receivedDecreasePct} onChange={(n) => patch('receivedDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="속성 저항 감소" value={v.resDownPct} onChange={(n) => patch('resDownPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="속성 저항 무시" value={v.resIgnorePct} onChange={(n) => patch('resIgnorePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기본 그로기 약화 배율" value={v.baseGrompyPct} onChange={(n) => patch('baseGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="추가 그로기 약화 배율" value={v.addGrompyPct} onChange={(n) => patch('addGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="받는 피해 증가" value={v.receivedIncreasePct} onChange={(n) => patch('receivedIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="받는 피해 감소" value={v.receivedDecreasePct} onChange={(n) => patch('receivedDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
           </div>
         </Card>
       </div>
@@ -481,9 +590,25 @@ const DEFAULT_ANOMALY_STATE: AnomalyState = {
   mode: 'snapshot',
 };
 
+/** 구버전 저장값에 새 필드(이상 장악력 등)가 없어도 샘플 기본값으로 보완한다. */
+function normalizeAnomalyState(value: AnomalyState): AnomalyState {
+  const base = DEFAULT_ANOMALY_STATE;
+  const side = (s: AnomalyState['A'] | undefined, fallback: AnomalyState['A']) => ({
+    snapshot: { ...fallback.snapshot, ...(s?.snapshot ?? {}) },
+    live: { ...fallback.live, ...(s?.live ?? {}) },
+  });
+  return {
+    A: side(value.A, base.A),
+    B: side(value.B, base.B),
+    side: value.side === 'B' ? 'B' : 'A',
+    mode: value.mode === 'live' ? 'live' : 'snapshot',
+  };
+}
+
 function AnomalyCalculator({ onSave }: { onSave: (slot: CompareSlot, result: DamageResult, label: string) => void }) {
   const { flash } = useStore();
-  const [state, setState] = useStored<AnomalyState>('diski.net.damage.anomaly.v2', DEFAULT_ANOMALY_STATE);
+  const { activePreset, disk } = useDamageContext();
+  const [state, setState] = useStored<AnomalyState>('diski.net.damage.anomaly.v2', DEFAULT_ANOMALY_STATE, normalizeAnomalyState);
   const [helper, setHelper] = useStored<AnomalyHelperInput>('diski.net.damage.anomaly.helper.v2', ANOMALY_HELPER_SAMPLE);
   const [helperExtraMultiplier, setHelperExtraMultiplier] = useStored<{ value: number }>('diski.net.damage.anomaly.extra.v2', {
     value: 1,
@@ -515,7 +640,32 @@ function AnomalyCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Dam
   return (
     <div className="damage-calc">
       <div className="damage-inputs">
-        <RoleHeader title="이상 계산기" note="이상마·이상피증 배율·변이계수·그약배·받는피해·이상계수를 순서대로 곱합니다." />
+        <ImportBar
+          presetName={activePreset?.name}
+          diskLabel={`${disk.slot}번 · ${mainStatLabel(disk.mainStat)}`}
+          onPreset={() => {
+            if (!activePreset) return;
+            setState((prev) => ({
+              ...prev,
+              [prev.side]: {
+                ...prev[prev.side],
+                [prev.mode]: applyPresetToAnomaly(prev[prev.side][prev.mode], activePreset),
+              },
+            }));
+            flash(`${activePreset.name} 프리셋의 공격력·이상 마스터리·이상 장악력·관통률을 불러왔습니다.`);
+          }}
+          onDisk={() => {
+            setState((prev) => ({
+              ...prev,
+              [prev.side]: {
+                ...prev[prev.side],
+                [prev.mode]: applyDiskToAnomaly(prev[prev.side][prev.mode], disk),
+              },
+            }));
+            flash('현재 디스크의 공격력·이상 마스터리·관통 수치를 더했습니다. 이미 반영된 값이면 중복되지 않게 확인하세요.');
+          }}
+        />
+        <RoleHeader title="이상 계산기" note="이상 마스터리·이상 피해 증가 배율·변이 계수·그로기 약화 배율·받는 피해·이상 계수를 순서대로 곱합니다." />
         <Card title="딜러 A/B · 스냅샷/실시간" subtitle="A/B 각각 스냅샷과 실시간 값을 따로 보관합니다. 현재 선택한 조합을 편집합니다.">
           <div className="stack">
             <div className="row-between">
@@ -560,74 +710,97 @@ function AnomalyCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Dam
         </Card>
         <Card title="공격력·방어·관통" subtitle="공격력과 방어계수는 강공과 같은 시트 공식을 사용합니다.">
           <div className="damage-grid">
-            <NumField label="캐릭기초공" value={current.charAtk} onChange={(n) => patch('charAtk', n)} />
-            <NumField label="엔진기본공" value={current.engineAtk} onChange={(n) => patch('engineAtk', n)} />
-            <NumField label="엔진 공%" value={current.engineAtkPct} onChange={(n) => patch('engineAtkPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 공%" value={current.diskAtkPct} onChange={(n) => patch('diskAtkPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="디스크 깡공(줄)" value={current.diskFlatAtkLines} onChange={(n) => patch('diskFlatAtkLines', n)} max={20} hint="1줄=19" />
-            <NumField label="공% 버프" value={current.atkPctBuff} onChange={(n) => patch('atkPctBuff', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="깡공 버프" value={current.flatAtkBuff} onChange={(n) => patch('flatAtkBuff', n)} />
+            <NumField label="캐릭터 기초 공격력" value={current.charAtk} onChange={(n) => patch('charAtk', n)} />
+            <NumField label="엔진 기본 공격력" value={current.engineAtk} onChange={(n) => patch('engineAtk', n)} />
+            <NumField label="엔진 공격력%" value={current.engineAtkPct} onChange={(n) => patch('engineAtkPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="디스크 공격력%" value={current.diskAtkPct} onChange={(n) => patch('diskAtkPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="디스크 고정 공격력(줄)" value={current.diskFlatAtkLines} onChange={(n) => patch('diskFlatAtkLines', n)} max={20} hint="1줄=19" />
+            <NumField label="공격력% 버프" value={current.atkPctBuff} onChange={(n) => patch('atkPctBuff', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="고정 공격력 버프" value={current.flatAtkBuff} onChange={(n) => patch('flatAtkBuff', n)} />
             <NumField label="적 방어력" value={current.enemyDef} onChange={(n) => patch('enemyDef', n)} step={0.1} decimals={2} />
             <NumField label="방어력 증가%" value={current.defIncreasePct} onChange={(n) => patch('defIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
             <NumField label="방어력 감소%" value={current.defDecreasePct} onChange={(n) => patch('defDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="관통률%" value={current.penRatePct} onChange={(n) => patch('penRatePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="관통수치" value={current.penFlat} onChange={(n) => patch('penFlat', n)} step={0.1} decimals={2} />
+            <NumField label="관통률" value={current.penRatePct} onChange={(n) => patch('penRatePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="관통 수치" value={current.penFlat} onChange={(n) => patch('penFlat', n)} step={0.1} decimals={2} />
+            <NumField label="마을 공격력 직접 입력" value={current.manualTownAtk ?? 0} onChange={(n) => patch('manualTownAtk', n)} hint="0이면 자동 계산" />
+            <NumField label="전투 공격력 직접 입력" value={current.manualCombatAtk ?? 0} onChange={(n) => patch('manualCombatAtk', n)} hint="0이면 자동 계산" />
           </div>
         </Card>
-        <Card title="피해증가·이상피증·저항" subtitle="이상피증은 유형별 최종 배율(예: 풍화난개 2.443)을 사용합니다. 도우미에서 계산해 적용할 수 있습니다.">
+        <Card title="피해 증가·이상 피해 증가·저항" subtitle="이상 피해 증가는 유형별 최종 배율(예: 풍화난개 2.443)을 사용합니다. 도우미에서 계산해 적용할 수 있습니다.">
           <div className="damage-grid">
-            <NumField label="딜러 자체피증" value={current.selfDmgPct} onChange={(n) => patch('selfDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿1 피증버프" value={current.support1DmgPct} onChange={(n) => patch('support1DmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="서폿2 피증버프" value={current.support2DmgPct} onChange={(n) => patch('support2DmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="강습 피증버프" value={current.assaultDmgPct} onChange={(n) => patch('assaultDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="기타 피증버프" value={current.otherDmgPct} onChange={(n) => patch('otherDmgPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="이상피증 배율" value={current.anomalyDmgMult} onChange={(n) => patch('anomalyDmgMult', n)} step={0.001} decimals={4} suffix="×" hint="예: 풍화난개 2.443" />
+            <NumField label="딜러 자체 피해 증가" value={current.selfDmgPct} onChange={(n) => patch('selfDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 1 피해 증가 버프" value={current.support1DmgPct} onChange={(n) => patch('support1DmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="서포터 2 피해 증가 버프" value={current.support2DmgPct} onChange={(n) => patch('support2DmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 피해 증가 버프" value={current.assaultDmgPct} onChange={(n) => patch('assaultDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기타 피해 증가 버프" value={current.otherDmgPct} onChange={(n) => patch('otherDmgPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="이상 피해 증가 배율" value={current.anomalyDmgMult} onChange={(n) => patch('anomalyDmgMult', n)} step={0.001} decimals={4} suffix="×" hint="예: 풍화난개 2.443" />
             <ResistanceField value={current.baseResPct} onChange={(n) => patch('baseResPct', n)} />
-            <NumField label="속저깎" value={current.resDownPct} onChange={(n) => patch('resDownPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="속저무" value={current.resIgnorePct} onChange={(n) => patch('resIgnorePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="강습 속저깎" value={current.assaultResDownPct ?? 0} onChange={(n) => patch('assaultResDownPct', n)} step={0.1} decimals={2} suffix="%" hint="속저깎과 합산" />
+            <NumField label="속성 저항 감소" value={current.resDownPct} onChange={(n) => patch('resDownPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="속성 저항 무시" value={current.resIgnorePct} onChange={(n) => patch('resIgnorePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 속성 저항 감소" value={current.assaultResDownPct ?? 0} onChange={(n) => patch('assaultResDownPct', n)} step={0.1} decimals={2} suffix="%" hint="속성 저항 감소와 합산" />
           </div>
         </Card>
-        <Card title="이상마·레벨·변이" subtitle="이상마 배율 = 이상마/100, 레벨계수 = 1+(레벨-1)/59">
+        <Card title="이상 피해 유형별 추가 보너스" subtitle="해당하는 유형만 입력하세요. 최종 이상 피해 증가 배율과 별도로 합산됩니다.">
           <div className="damage-grid">
-            <NumField label="마을 이상마" value={current.baseMastery} onChange={(n) => patch('baseMastery', n)} step={0.1} decimals={2} />
-            <NumField label="자버프 이상마" value={current.selfMastery} onChange={(n) => patch('selfMastery', n)} step={0.1} decimals={2} />
-            <NumField label="파티버프 이상마" value={current.partyMastery} onChange={(n) => patch('partyMastery', n)} step={0.1} decimals={2} />
-            <NumField label="강습버프 이상마" value={current.assaultMastery} onChange={(n) => patch('assaultMastery', n)} step={0.1} decimals={2} />
+            <NumField label="이상 피해 증가" value={current.bonusAnomalyPct ?? 0} onChange={(n) => patch('bonusAnomalyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="혼돈 피해 증가" value={current.bonusChaosPct ?? 0} onChange={(n) => patch('bonusChaosPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 이상 피해 증가" value={current.bonusAssaultAnomalyPct ?? 0} onChange={(n) => patch('bonusAssaultAnomalyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강습 혼돈 피해 증가" value={current.bonusAssaultChaosPct ?? 0} onChange={(n) => patch('bonusAssaultChaosPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="난개 피해 증가" value={current.bonusNanGaePct ?? 0} onChange={(n) => patch('bonusNanGaePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="난류 피해 증가" value={current.bonusNanRyuPct ?? 0} onChange={(n) => patch('bonusNanRyuPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="연소 피해 증가" value={current.bonusBurnPct ?? 0} onChange={(n) => patch('bonusBurnPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="침식 피해 증가" value={current.bonusCorrosionPct ?? 0} onChange={(n) => patch('bonusCorrosionPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="감전 피해 증가" value={current.bonusShockPct ?? 0} onChange={(n) => patch('bonusShockPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="쇄빙 피해 증가" value={current.bonusShatterPct ?? 0} onChange={(n) => patch('bonusShatterPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="풍화 피해 증가" value={current.bonusWindPct ?? 0} onChange={(n) => patch('bonusWindPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="강타 피해 증가" value={current.bonusStrikePct ?? 0} onChange={(n) => patch('bonusStrikePct', n)} step={0.1} decimals={2} suffix="%" />
+          </div>
+        </Card>
+        <Card title="이상 마스터리·이상 장악력·레벨·변이" subtitle="이상 마스터리 배율 = 이상 마스터리/100, 레벨 계수 = 1+(레벨-1)/59. 이상 장악력은 축적 효율 참고 수치입니다.">
+          <div className="damage-grid">
+            <NumField label="마을 이상 마스터리" value={current.baseMastery} onChange={(n) => patch('baseMastery', n)} step={0.1} decimals={2} />
+            <NumField label="자체 버프 이상 마스터리" value={current.selfMastery} onChange={(n) => patch('selfMastery', n)} step={0.1} decimals={2} />
+            <NumField label="파티 버프 이상 마스터리" value={current.partyMastery} onChange={(n) => patch('partyMastery', n)} step={0.1} decimals={2} />
+            <NumField label="강습 버프 이상 마스터리" value={current.assaultMastery} onChange={(n) => patch('assaultMastery', n)} step={0.1} decimals={2} />
             <NumField label="공격자 레벨" value={current.level} onChange={(n) => patch('level', n)} min={1} max={80} />
-            <NumField label="루멘 속성 이상마" value={current.lumenMastery} onChange={(n) => patch('lumenMastery', n)} step={0.1} decimals={2} hint="루멘 편성 시" />
-            <NumField label="이상마 1pt당 증가" value={current.masteryPerPoint} onChange={(n) => patch('masteryPerPoint', n)} step={0.001} decimals={4} />
-            <NumField label="추가 변이계수" value={current.extraVariationPct} onChange={(n) => patch('extraVariationPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="루멘 속성 이상 마스터리" value={current.lumenMastery} onChange={(n) => patch('lumenMastery', n)} step={0.1} decimals={2} hint="루멘 편성 시" />
+            <NumField label="이상 마스터리 1pt당 증가" value={current.masteryPerPoint} onChange={(n) => patch('masteryPerPoint', n)} step={0.001} decimals={4} />
+            <NumField label="추가 변이 계수" value={current.extraVariationPct} onChange={(n) => patch('extraVariationPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="기본 이상 장악력" value={current.baseAnomalyMastery ?? 0} onChange={(n) => patch('baseAnomalyMastery', n)} step={0.1} decimals={2} hint="축적 효율 참고 수치" />
+            <NumField label="이상 장악력%" value={current.anomalyMasteryPct ?? 0} onChange={(n) => patch('anomalyMasteryPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="자체 버프 이상 장악력" value={current.selfAnomalyMastery ?? 0} onChange={(n) => patch('selfAnomalyMastery', n)} step={0.1} decimals={2} />
+            <NumField label="파티 버프 이상 장악력" value={current.partyAnomalyMastery ?? 0} onChange={(n) => patch('partyAnomalyMastery', n)} step={0.1} decimals={2} />
+            <NumField label="강습 버프 이상 장악력" value={current.assaultAnomalyMastery ?? 0} onChange={(n) => patch('assaultAnomalyMastery', n)} step={0.1} decimals={2} />
             <div className="field">
               <span className="field-label">루멘 편성</span>
               <Toggle label="루멘 편성여부" checked={current.lumenEnabled} onChange={(b) => patch('lumenEnabled', b)} />
             </div>
           </div>
         </Card>
-        <Card title="그약배·받는피해·이상계수" subtitle="그로기일 때만 (기본+추가 그약배)/100을 적용합니다.">
+        <Card title="그로기 약화 배율·받는 피해·이상 계수" subtitle="그로기일 때만 (기본+추가 그로기 약화 배율)/100을 적용합니다.">
           <div className="damage-grid">
             <div className="field">
               <span className="field-label">그로기 여부</span>
               <Toggle label="그로기" checked={current.groggy} onChange={(b) => patch('groggy', b)} />
             </div>
-            <NumField label="기본 그약배" value={current.baseGrompyPct} onChange={(n) => patch('baseGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="추가 그약배" value={current.addGrompyPct} onChange={(n) => patch('addGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="받피증" value={current.receivedIncreasePct} onChange={(n) => patch('receivedIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="받피감" value={current.receivedDecreasePct} onChange={(n) => patch('receivedDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
-            <NumField label="이상계수%" value={current.anomalyCoefPct} onChange={(n) => patch('anomalyCoefPct', n)} step={0.1} decimals={2} suffix="%" hint="예: 635%" />
-            <NumField label="추가배율" value={current.additionalMultiplier} onChange={(n) => patch('additionalMultiplier', n)} step={0.01} decimals={3} suffix="×" />
+            <NumField label="기본 그로기 약화 배율" value={current.baseGrompyPct} onChange={(n) => patch('baseGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="추가 그로기 약화 배율" value={current.addGrompyPct} onChange={(n) => patch('addGrompyPct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="받는 피해 증가" value={current.receivedIncreasePct} onChange={(n) => patch('receivedIncreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="받는 피해 감소" value={current.receivedDecreasePct} onChange={(n) => patch('receivedDecreasePct', n)} step={0.1} decimals={2} suffix="%" />
+            <NumField label="이상 계수%" value={current.anomalyCoefPct} onChange={(n) => patch('anomalyCoefPct', n)} step={0.1} decimals={2} suffix="%" hint="예: 635%" />
+            <NumField label="추가 배율" value={current.additionalMultiplier} onChange={(n) => patch('additionalMultiplier', n)} step={0.01} decimals={3} suffix="×" />
           </div>
         </Card>
-        <Card title="이상계수/추가배율 도우미" subtitle="시트의 유형별 기본배율과 잔여시간 계수를 사용합니다. 잔여시간은 내림 처리됩니다.">
+        <Card title="이상 계수·추가 배율 도우미" subtitle="시트의 유형별 기본 배율과 잔여시간 계수를 사용합니다. 잔여시간은 보너스를 더한 뒤 내림 처리됩니다.">
           <div className="damage-grid">
             <Field label="계산 방식">
               <select
                 className="select"
                 value={helper.mode}
                 onChange={(e) => setHelper((prev) => ({ ...prev, mode: e.target.value as AnomalyHelperInput['mode'] }))}
-                aria-label="이상계수 계산 방식"
+                aria-label="이상 계수 계산 방식"
               >
-                {['속성이상', '혼돈', '서리', '난류', '난개'].map((m) => (
+                {['속성이상', '혼돈', '서리', '난류', '난개', '광휘'].map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -649,13 +822,46 @@ function AnomalyCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Dam
               </select>
             </Field>
             <NumField label="잔여시간(초)" value={helper.seconds} onChange={(n) => setHelper((prev) => ({ ...prev, seconds: n }))} step={0.1} decimals={1} hint={`내림 → ${helperResult.seconds}초`} />
+            <NumField label="지속시간 보너스(초)" value={helper.bonusSeconds ?? 0} onChange={(n) => setHelper((prev) => ({ ...prev, bonusSeconds: n }))} step={0.1} decimals={1} hint="버니스 +3 · 아리아 +3 · 리나 +3 · 제인 +5" />
             <NumField label="추가 계수%" value={helper.extraPct} onChange={(n) => setHelper((prev) => ({ ...prev, extraPct: n }))} step={0.1} decimals={2} suffix="%" />
-            <NumField label="난개 최종계수%" value={helper.nanGaeCoefPct} onChange={(n) => setHelper((prev) => ({ ...prev, nanGaeCoefPct: n }))} step={0.1} decimals={3} suffix="%" hint="난개 모드에서 사용" />
+            <Field label="난개 캐릭터 보정">
+              <select
+                className="select"
+                value={helper.nanGaeCharacter ?? '직접 입력'}
+                onChange={(e) => setHelper((prev) => ({ ...prev, nanGaeCharacter: e.target.value as NanGaeCharacter, mode: '난개' }))}
+                aria-label="난개 캐릭터"
+              >
+                {NANGAE_CHARACTERS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="난개 속성">
+              <select
+                className="select"
+                value={helper.nanGaeAttribute ?? helper.attribute}
+                onChange={(e) => setHelper((prev) => ({ ...prev, nanGaeAttribute: e.target.value as AnomalyAttribute }))}
+                aria-label="난개 속성"
+              >
+                {ANOMALY_ATTRIBUTES.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <NumField label="난개 이상 마스터리" value={helper.nanGaeStat ?? 0} onChange={(n) => setHelper((prev) => ({ ...prev, nanGaeStat: n }))} step={0.1} decimals={2} hint="아리아·비비안은 10pt당 보정" />
+            <NumField label="난개 최종 계수%" value={helper.nanGaeCoefPct} onChange={(n) => setHelper((prev) => ({ ...prev, nanGaeCoefPct: n }))} step={0.1} decimals={3} suffix="%" hint="직접 입력 캐릭터에 사용" />
+            <NumField label="광휘 기본 배율%" value={helper.glimmerBasePct ?? 0} onChange={(n) => setHelper((prev) => ({ ...prev, glimmerBasePct: n }))} step={0.1} decimals={2} suffix="%" hint="0이면 난개 최종 계수% 값을 사용" />
+            <NumField label="광휘 이상 마스터리" value={helper.glimmerMastery ?? 0} onChange={(n) => setHelper((prev) => ({ ...prev, glimmerMastery: n }))} step={0.1} decimals={2} hint="1pt당 0.2%" />
             <div className="field">
               <span className="field-label">4돌 여부</span>
               <Toggle label="4돌" checked={helper.fourSet} onChange={(b) => setHelper((prev) => ({ ...prev, fourSet: b }))} />
+              <span className="field-hint">시트 기준 4돌 +12%는 광휘 모드에만 적용됩니다.</span>
             </div>
-            <NumField label="추가배율" value={helperExtraMultiplier.value} onChange={(n) => setHelperExtraMultiplier({ value: n })} step={0.01} decimals={3} suffix="×" />
+            <NumField label="추가 배율" value={helperExtraMultiplier.value} onChange={(n) => setHelperExtraMultiplier({ value: n })} step={0.01} decimals={3} suffix="×" />
           </div>
           <div className="chip-row" style={{ marginTop: 8 }}>
             {NANGAE_PRESETS.map((p) => (
@@ -982,6 +1188,21 @@ export default function DamageScreen() {
         </div>
       </div>
 
+      <div className="damage-summary" aria-label="현재 계산기 요약">
+        <div className="damage-summary-main">
+          <span className="chip">현재 탭 · {activeTab.label}</span>
+          <p>{activeTab.note}</p>
+        </div>
+        <div className="damage-summary-slots">
+          {COMPARE_SLOTS.map((slot) => (
+            <span key={slot} className={slot === 'A' ? 'damage-summary-slot base' : 'damage-summary-slot'}>
+              <b>{slot}</b> {nf(slots[slot].damage)}
+              {slot !== 'A' && <small>{nf(comparePercent(slots[slot].damage, slots.A.damage) ?? 0, 1)}%</small>}
+            </span>
+          ))}
+        </div>
+      </div>
+
       <div className="damage-tabs" role="tablist" aria-label="데미지 계산기 종류">
         {TABS.map((t) => (
           <button
@@ -1011,7 +1232,7 @@ export default function DamageScreen() {
       {tab === 'compare' ? <DamageCompare slots={slots} setSlots={setSlots} /> : null}
 
       <p className="footer-note">
-        데미지 계산은 공유 시트의 공식과 샘플을 기준으로 하며, 인게임 공식·서버 데이터와 다를 수 있습니다. 적 방어력·저항·그약배 등은
+        데미지 계산은 공유 시트의 공식과 샘플을 기준으로 하며, 인게임 공식·서버 데이터와 다를 수 있습니다. 적 방어력·속성 저항·그로기 약화 배율 등은
         사용자가 입력한 값으로 계산합니다. 표기 데미지는 최종값을 올림합니다.
       </p>
     </div>

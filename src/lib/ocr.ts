@@ -84,16 +84,15 @@ const SUB_ALIASES: Record<SubstatId, string[]> = {
   hpFlat: ['hp', '체력', '생명력'],
   defPct: ['방어력%', '방퍼', '방%', 'def%'],
   defFlat: ['방어력', '방어', 'def'],
-  anomalyMastery: ['이상장악력', '장악력', '이상장악', '이상마스터리', '마스터리', 'anomalyproficiency', 'proficiency'],
+  anomalyMastery: ['이상마스터리', '마스터리', '이상마', 'anomalyproficiency', 'proficiency'],
   penFlat: ['관통', '관통수치', 'pen', 'penetration'],
 };
 
 const MAIN_ALIASES: { id: MainStatId; keys: string[]; percentHint?: boolean }[] = [
   { id: 'penRate', keys: ['관통률', '관통율', 'penrate', 'penratio'], percentHint: true },
   { id: 'impactPct', keys: ['충격력', '충격력%', 'impact'], percentHint: true },
-  // 구버전 OCR은 '이상 마스터리'를 부옵션으로 읽었다. %가 붙으면 주옵션, 없으면 부옵션으로
-  // 분류해 기존 붙여넣기/스크린샷 데이터와 새 주옵션 입력을 모두 지원한다.
-  { id: 'anomalyProficiencyPct', keys: ['이상마스터리', '이상마스터리%', '마스터리', '이상장악력', '장악력', 'anomalymastery'], percentHint: true },
+  // 한국어 명칭: 이상 장악력 = 이상 축적 효율(6번 주옵션, %), 이상 마스터리 = 이상 피해량(4번 주옵션·부옵션, 고정 수치).
+  { id: 'anomalyProficiencyPct', keys: ['이상장악력', '이상장악력%', '장악력', '이상장악', 'anomalymastery'], percentHint: true },
   { id: 'energyRegenPct', keys: ['에너지자동회복', '에너지회복', '에너지', 'energyregen'] },
   { id: 'dmgPhysical', keys: ['물리속성피해보너스', '물리피해', '물리속성', '물리'] },
   { id: 'dmgFire', keys: ['불속성피해보너스', '화염피해', '불속성', '불'] },

@@ -38,7 +38,7 @@ const ANOMALY: GuideEntry = {
   main5: ['dmgPhysical', 'atkPct'],
   main6: ['anomalyProficiencyPct'],
   subs: ['anomalyMastery', 'atkPct', 'critRate'],
-  notes: ['이상 장악력(부옵션)과 이상 마스터리%(6번 주옵션)를 구분해 입력하세요.'],
+  notes: ['이상 마스터리(4번 주옵션·부옵션, 고정 수치)와 이상 장악력%(6번 주옵션)를 구분해 입력하세요.'],
 };
 
 const STUN: GuideEntry = {

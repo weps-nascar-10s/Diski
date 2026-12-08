@@ -12,9 +12,9 @@ describe('OCR 이름 매칭', () => {
   it('띄어쓰기·오탈자가 있어도 가까운 옵션을 찾는다', () => {
     expect(matchName('치명타확률 2.4%')?.id).toBe('critRate');
     expect(matchName('치명타 확를 2.4%')?.id).toBe('critRate');
-    expect(matchName('이상 장악력 9')?.id).toBe('anomalyMastery');
     expect(matchName('이상 마스터리 9')?.id).toBe('anomalyMastery');
-    expect(matchName('이상 마스터리 9%')?.id).toBe('anomalyProficiencyPct');
+    expect(matchName('이상 장악력 30%')?.id).toBe('anomalyProficiencyPct');
+    expect(matchName('이상 장악력 30')?.id).toBe('anomalyProficiencyPct');
     expect(matchName('관통률 2.4%')?.id).toBe('penRate');
     expect(matchName('관통 9')?.id).toBe('penFlat');
   });
@@ -36,16 +36,21 @@ describe('OCR 행 파싱 개선', () => {
     expect(res.rows[0].needsReview).toBe(false);
   });
 
-  it('이상 마스터리는 % 유무로 부옵션·주옵션을 구분한다', () => {
+  it('이상 마스터리(피해)와 이상 장악력(축적)을 슬롯·단위에 맞게 구분한다', () => {
     const flat = parseOcrText('이상 마스터리 9');
     expect(flat.rows).toHaveLength(1);
     expect(flat.rows[0].statId).toBe('anomalyMastery');
     expect(flat.rows[0].value).toBe(9);
 
-    const main = parseOcrText('이상 마스터리 9%');
-    expect(main.rows).toHaveLength(0);
-    expect(main.mainCandidate?.statId).toBe('anomalyProficiencyPct');
-    expect(main.mainCandidate?.value).toBe(9);
+    const main4 = parseOcrText('이상 마스터리 92');
+    expect(main4.rows).toHaveLength(0);
+    expect(main4.mainCandidate?.statId).toBe('anomalyMastery');
+    expect(main4.mainCandidate?.value).toBe(92);
+
+    const main6 = parseOcrText('이상 장악력 30%');
+    expect(main6.rows).toHaveLength(0);
+    expect(main6.mainCandidate?.statId).toBe('anomalyProficiencyPct');
+    expect(main6.mainCandidate?.value).toBe(30);
   });
 
   it('부옵션 상한을 넘는 퍼센트 수치는 주옵션으로 분류한다', () => {

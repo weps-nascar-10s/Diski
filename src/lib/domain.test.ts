@@ -193,7 +193,7 @@ describe('OCR 파서', () => {
     ['관통 9', 'penFlat', 9],
     ['치명타 확률 2.4%', 'critRate', 2.4],
     ['치명타 피해 4.8%', 'critDmg', 4.8],
-    ['이상 장악력 9', 'anomalyMastery', 9],
+    ['이상 마스터리 9', 'anomalyMastery', 9],
   ];
 
   it.each(cases)('%s → %s %d', (line, id, value) => {
@@ -207,6 +207,13 @@ describe('OCR 파서', () => {
     const res = parseOcrText('관통률 2.4%');
     expect(res.rows).toHaveLength(0);
     expect(res.mainCandidate?.statId).toBe('penRate');
+  });
+
+  it('이상 장악력은 6번 주옵션 후보로 분리한다', () => {
+    const res = parseOcrText('이상 장악력 30%');
+    expect(res.rows).toHaveLength(0);
+    expect(res.mainCandidate?.statId).toBe('anomalyProficiencyPct');
+    expect(res.mainCandidate?.value).toBe(30);
   });
 
   it('같은 옵션 중복 행은 하나만 유지한다', () => {

@@ -378,7 +378,7 @@ export default function CalculatorScreen() {
             <div className="list-item">
               <strong className="small">공격력% vs 공격력 정수</strong>
               <div className="kv">
-                <span>공% 1롤(+{eff.atk.pctRoll}%)</span>
+                <span>공격력% 1롤(+{eff.atk.pctRoll}%)</span>
                 <span>+{fmt(eff.atk.pctGain, 1)}</span>
               </div>
               <div className="kv">
@@ -394,7 +394,7 @@ export default function CalculatorScreen() {
             <div className="list-item">
               <strong className="small">방어력% vs 방어력 정수</strong>
               <div className="kv">
-                <span>방% 1롤</span>
+                <span>방어력% 1롤</span>
                 <span>+{fmt((eff.def.base * eff.def.pctRoll) / 100, 1)}</span>
               </div>
               <div className="kv">
@@ -426,7 +426,7 @@ export default function CalculatorScreen() {
             <div className="list-item">
               <strong className="small">치명타 기대값</strong>
               <div className="kv">
-                <span>현재 치확 / 치피</span>
+                <span>현재 치명타 확률 / 치명타 피해</span>
                 <span>
                   {fmt(eff.crit.cr, 1)}% / {fmt(eff.crit.cd, 1)}%
                 </span>

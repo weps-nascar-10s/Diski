@@ -67,7 +67,7 @@ export function SaveRecordModal({
         <Field label="메모">
           <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="선택" />
         </Field>
-        <Field label="태그" hint="쉼표로 구분 (예: 치확, 5번, 테스트)">
+        <Field label="태그" hint="쉼표로 구분 (예: 치명타 확률, 5번, 테스트)">
           <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} />
         </Field>
       </div>

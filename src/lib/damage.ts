@@ -40,6 +40,10 @@ export const ceil1 = (v: number): number => Math.ceil(v);
 /** 최종 표기 데미지: 소수점이 있으면 올림. 부동소수 오차는 6자리에서 정리한다. */
 export const ceilDamage = (raw: number): number => Math.ceil(Number(raw.toFixed(6)));
 
+/** 직접 입력값이 0보다 크면 자동 계산값 대신 사용한다. 0·미입력은 자동 계산. */
+const manualOrAuto = (manual: number | undefined, auto: number): number =>
+  manual != null && Number.isFinite(manual) && manual > 0 ? manual : auto;
+
 export function defenseMultiplier({
   enemyDef,
   defIncreasePct = 0,
@@ -66,12 +70,12 @@ export function resistanceMultiplier(baseResPct: number, resDownPct = 0, resIgno
   return 1 - effectiveRes;
 }
 
-/** 치명타 기대 계수: 1 + (치확/100) * (치피/100). 치확 100%면 1 + 치피/100. */
+/** 치명타 기대 계수: 1 + (치명타 확률/100) × (치명타 피해/100). 확률 100%면 1 + 치명타 피해/100. */
 export function critMultiplier(critRatePct: number, critDmgPct: number): number {
   return 1 + pct(critRatePct) * pct(critDmgPct);
 }
 
-/** 기본 그약배+추가 그약배는 각각 % 숫자(150, 60)로 받는다. */
+/** 기본 그로기 약화 배율+추가 그로기 약화 배율은 각각 % 숫자(150, 60)로 받는다. */
 export function grompyMultiplier(basePct = 150, addPct = 0): number {
   return pct(basePct + addPct);
 }
@@ -121,6 +125,10 @@ export interface AssaultInput {
   addGrompyPct: number;
   receivedIncreasePct: number;
   receivedDecreasePct: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualTownAtk?: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualCombatAtk?: number;
 }
 
 export const ASSAULT_SAMPLE: AssaultInput = {
@@ -160,8 +168,10 @@ export const ASSAULT_SAMPLE: AssaultInput = {
 
 export function calcAssault(i: AssaultInput): DamageResult {
   const baseAtk = i.charAtk + i.engineAtk;
-  const townAtk = floor1(baseAtk * (1 + pct(i.engineAtkPct) + pct(i.diskAtkPct)) + 19 * i.diskFlatAtkLines + 316);
-  const combatAtk = townAtk * (1 + pct(i.atkPctBuff)) + i.flatAtkBuff;
+  const autoTownAtk = floor1(baseAtk * (1 + pct(i.engineAtkPct) + pct(i.diskAtkPct)) + 19 * i.diskFlatAtkLines + 316);
+  const townAtk = manualOrAuto(i.manualTownAtk, autoTownAtk);
+  const autoCombatAtk = townAtk * (1 + pct(i.atkPctBuff)) + i.flatAtkBuff;
+  const combatAtk = manualOrAuto(i.manualCombatAtk, autoCombatAtk);
   const critDmgPct =
     i.selfCritDmgPct +
     i.support1CritDmgPct +
@@ -182,19 +192,22 @@ export function calcAssault(i: AssaultInput): DamageResult {
   return {
     ...baseResult(
     [
-      { label: '기본공격력', value: baseAtk, format: 'num' },
-      { label: '마을공격력', value: townAtk, format: 'num' },
-      { label: '컴뱃공격력', value: combatAtk, format: 'num' },
-      { label: '스킬계수', value: pct(i.skillPct), format: 'x' },
-      { label: '방어계수', value: def.multiplier, format: 'x', note: `유효 방어력 ${def.effectiveDef.toFixed(1)}` },
-      { label: '피해증가', value: dmgIncrease, format: 'x' },
-      { label: '치명타계수', value: crit, format: 'x', note: `치피 ${critDmgPct.toFixed(1)}%` },
-      { label: '저항계수', value: res, format: 'x' },
-      { label: '그약배', value: grompy, format: 'x' },
-      { label: '받는피해', value: received, format: 'x' },
+      { label: '기본 공격력', value: baseAtk, format: 'num' },
+      { label: '마을 공격력', value: townAtk, format: 'num', note: i.manualTownAtk ? '직접 입력' : '자동 계산' },
+      { label: '전투 공격력(컴뱃)', value: combatAtk, format: 'num', note: i.manualCombatAtk ? '직접 입력' : '자동 계산' },
+      { label: '스킬 계수', value: pct(i.skillPct), format: 'x' },
+      { label: '방어 계수', value: def.multiplier, format: 'x', note: `유효 방어력 ${def.effectiveDef.toFixed(1)}` },
+      { label: '피해 증가', value: dmgIncrease, format: 'x' },
+      { label: '치명타 계수', value: crit, format: 'x', note: `치명타 피해 ${critDmgPct.toFixed(1)}%` },
+      { label: '저항 계수', value: res, format: 'x' },
+      { label: '그로기 약화 배율', value: grompy, format: 'x' },
+      { label: '받는 피해', value: received, format: 'x' },
     ],
-    ['공격력은 시트의 마을공격력 공식(기초공×(1+공%)+19×깡공 줄+316)을 사용합니다.', '표기 데미지는 최종값을 올림합니다.'],
-    '컴뱃공격력',
+    [
+      '공격력은 시트의 마을 공격력 공식(기본 공격력×(1+엔진 공격력%+디스크 공격력%)+19×고정 공격력 줄+316)을 사용합니다.',
+      '표기 데미지는 최종값을 올림합니다.',
+    ],
+    '전투 공격력(컴뱃)',
     combatAtk,
     raw,
     ),
@@ -246,6 +259,16 @@ export interface MyeongpaInput {
   addGrompyPct: number;
   receivedIncreasePct: number;
   receivedDecreasePct: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualTownAtk?: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualCombatAtk?: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualTownHp?: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualCombatHp?: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualPenetration?: number;
 }
 
 export const MYEONGPA_SAMPLE: MyeongpaInput = {
@@ -287,15 +310,20 @@ export const MYEONGPA_SAMPLE: MyeongpaInput = {
 
 export function calcMyeongpa(i: MyeongpaInput): DamageResult {
   const baseAtk = i.charAtk + i.engineAtk;
-  const townAtk = floor1(baseAtk * (1 + pct(i.engineAtkPct) + pct(i.diskAtkPct)) + 19 * i.diskFlatAtkLines + 316);
-  const combatAtk = townAtk * (1 + pct(i.atkPctBuff)) + i.flatAtkBuff;
-  const maxHp = ceil1(i.charHp * (1 + pct(i.engineHpPct) + pct(i.diskHpPct)) + 112 * i.diskFlatHpLines + 2200);
-  const basePen = floor1(townAtk * 0.3 + maxHp * 0.1);
-  const penetration =
+  const autoTownAtk = floor1(baseAtk * (1 + pct(i.engineAtkPct) + pct(i.diskAtkPct)) + 19 * i.diskFlatAtkLines + 316);
+  const townAtk = manualOrAuto(i.manualTownAtk, autoTownAtk);
+  const autoCombatAtk = townAtk * (1 + pct(i.atkPctBuff)) + i.flatAtkBuff;
+  const combatAtk = manualOrAuto(i.manualCombatAtk, autoCombatAtk);
+  const autoTownHp = ceil1(i.charHp * (1 + pct(i.engineHpPct) + pct(i.diskHpPct)) + 112 * i.diskFlatHpLines + 2200);
+  const townHp = manualOrAuto(i.manualTownHp, autoTownHp);
+  const combatHp = manualOrAuto(i.manualCombatHp, townHp * (1 + pct(i.hpPctBuff)));
+  const basePen = floor1(townAtk * 0.3 + townHp * 0.1);
+  const autoPenetration =
     basePen +
     (townAtk * pct(i.atkPctBuff) + i.flatAtkBuff) * 0.3 +
-    maxHp * pct(i.hpPctBuff) * 0.1 +
+    townHp * pct(i.hpPctBuff) * 0.1 +
     i.penBuff;
+  const penetration = manualOrAuto(i.manualPenetration, autoPenetration);
   const critDmgPct =
     i.selfCritDmgPct +
     i.support1CritDmgPct +
@@ -313,19 +341,20 @@ export function calcMyeongpa(i: MyeongpaInput): DamageResult {
 
   return baseResult(
     [
-      { label: '기본공격력', value: baseAtk, format: 'num' },
-      { label: '마을공격력', value: townAtk, format: 'num' },
-      { label: '컴뱃공격력', value: combatAtk, format: 'num' },
-      { label: '컴뱃체력', value: maxHp * (1 + pct(i.hpPctBuff)), format: 'num', note: `마을체력 ${maxHp.toLocaleString()}` },
-      { label: '관입력', value: penetration, format: 'num', note: `기본 관입력 ${basePen.toLocaleString()}` },
-      { label: '관입피해증가', value: penIncrease, format: 'x' },
-      { label: '피해증가', value: dmgIncrease, format: 'x' },
-      { label: '치명타계수', value: crit, format: 'x', note: `치피 ${critDmgPct.toFixed(1)}%` },
-      { label: '저항계수', value: res, format: 'x' },
-      { label: '그약배', value: grompy, format: 'x' },
-      { label: '받는피해', value: received, format: 'x' },
+      { label: '기본 공격력', value: baseAtk, format: 'num' },
+      { label: '마을 공격력', value: townAtk, format: 'num', note: i.manualTownAtk ? '직접 입력' : '자동 계산' },
+      { label: '전투 공격력(컴뱃)', value: combatAtk, format: 'num', note: i.manualCombatAtk ? '직접 입력' : '자동 계산' },
+      { label: '마을 체력', value: townHp, format: 'num', note: i.manualTownHp ? '직접 입력' : '자동 계산' },
+      { label: '전투 체력(컴뱃)', value: combatHp, format: 'num', note: i.manualCombatHp ? '직접 입력' : '자동 계산' },
+      { label: '관입력', value: penetration, format: 'num', note: i.manualPenetration ? '직접 입력' : `기본 관입력 ${basePen.toLocaleString()}` },
+      { label: '관입 피해 증가', value: penIncrease, format: 'x' },
+      { label: '피해 증가', value: dmgIncrease, format: 'x' },
+      { label: '치명타 계수', value: crit, format: 'x', note: `치명타 피해 ${critDmgPct.toFixed(1)}%` },
+      { label: '저항 계수', value: res, format: 'x' },
+      { label: '그로기 약화 배율', value: grompy, format: 'x' },
+      { label: '받는 피해', value: received, format: 'x' },
     ],
-    ['명파는 시트 구조대로 적 방어력 대신 관입력·관입피해증가를 사용합니다.', '표기 데미지는 최종값을 올림합니다.'],
+    ['명파는 시트 구조대로 적 방어력 대신 관입력·관입 피해 증가를 사용합니다.', '표기 데미지는 최종값을 올림합니다.'],
     '관입력',
     penetration,
     raw,
@@ -371,6 +400,12 @@ export interface DanjoInput {
   addGrompyPct: number;
   receivedIncreasePct: number;
   receivedDecreasePct: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualTownDef?: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualCombatDef?: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualCombatCrit?: number;
 }
 
 export const DANJO_SAMPLE: DanjoInput = {
@@ -412,12 +447,15 @@ export const DANJO_SAMPLE: DanjoInput = {
 
 export function calcDanjo(i: DanjoInput): DamageResult {
   const baseDef = i.charDef + i.engineDef;
-  const townDef = floor1(184 + baseDef * (1 + pct(i.engineDefPct) + pct(i.diskDefPct)) + 15 * i.diskFlatDefLines);
-  const combatDef = townDef * (1 + pct(i.defPctBuff)) + i.flatDefBuff;
-  const combatCrit = Math.min(
+  const autoTownDef = floor1(184 + baseDef * (1 + pct(i.engineDefPct) + pct(i.diskDefPct)) + 15 * i.diskFlatDefLines);
+  const townDef = manualOrAuto(i.manualTownDef, autoTownDef);
+  const autoCombatDef = townDef * (1 + pct(i.defPctBuff)) + i.flatDefBuff;
+  const combatDef = manualOrAuto(i.manualCombatDef, autoCombatDef);
+  const autoCombatCrit = Math.min(
     i.townCritPct + i.selfCritBuffPct + i.partyCritBuffPct + i.assaultCritBuffPct + 0.35 * i.townCritDmgPct,
     200,
   );
+  const combatCrit = Math.min(manualOrAuto(i.manualCombatCrit, autoCombatCrit), 200);
   const breakDmg = i.baseBreakPct + i.partyBreakPct + i.otherBreakPct;
   const rupture1 = combatCrit > 100 ? 1 + pct(breakDmg) : 1 + pct(combatCrit) * pct(breakDmg);
   const rupture2 = combatCrit > 100 ? 1 + pct(combatCrit - 100) * pct(breakDmg) : 1;
@@ -431,27 +469,32 @@ export function calcDanjo(i: DanjoInput): DamageResult {
 
   return baseResult(
     [
-      { label: '기본방어력', value: baseDef, format: 'num' },
-      { label: '마을방어력', value: townDef, format: 'num' },
-      { label: '컴뱃방어력', value: combatDef, format: 'num' },
+      { label: '기본 방어력', value: baseDef, format: 'num' },
+      { label: '마을 방어력', value: townDef, format: 'num', note: i.manualTownDef ? '직접 입력' : '자동 계산' },
+      { label: '전투 방어력(컴뱃)', value: combatDef, format: 'num', note: i.manualCombatDef ? '직접 입력' : '자동 계산' },
       {
-        label: '컴뱃치확',
+        label: '전투 치명타 확률(컴뱃)',
         value: combatCrit,
         format: 'pct',
-        note: `마을치피의 35%를 치확으로 환산: +${(0.35 * i.townCritDmgPct).toFixed(1)}%`,
+        note: i.manualCombatCrit
+          ? '직접 입력'
+          : `마을 치명타 피해의 35%를 치명타 확률로 환산: +${(0.35 * i.townCritDmgPct).toFixed(1)}%`,
       },
-      { label: '컴뱃절단피해', value: breakDmg, format: 'pct' },
-      { label: '1차절단', value: rupture1, format: 'x', note: combatCrit > 100 ? '치확 100% 초과 → 1+절단피해%' : '치확×절단피해' },
-      { label: '2차절단', value: rupture2, format: 'x', note: combatCrit > 100 ? '100% 초과분×절단피해' : '1' },
-      { label: '예리피해증가', value: sharp, format: 'x' },
-      { label: '방어계수', value: def.multiplier, format: 'x', note: `유효 방어력 ${def.effectiveDef.toFixed(1)}` },
-      { label: '피해증가', value: dmgIncrease, format: 'x' },
-      { label: '저항계수', value: res, format: 'x' },
-      { label: '그약배', value: grompy, format: 'x' },
-      { label: '받는피해', value: received, format: 'x' },
+      { label: '전투 절단 피해(컴뱃)', value: breakDmg, format: 'pct' },
+      { label: '1차 절단', value: rupture1, format: 'x', note: combatCrit > 100 ? '치명타 확률 100% 초과 → 1+절단 피해%' : '치명타 확률×절단 피해' },
+      { label: '2차 절단', value: rupture2, format: 'x', note: combatCrit > 100 ? '100% 초과분×절단 피해' : '1' },
+      { label: '예리 피해 증가', value: sharp, format: 'x' },
+      { label: '방어 계수', value: def.multiplier, format: 'x', note: `유효 방어력 ${def.effectiveDef.toFixed(1)}` },
+      { label: '피해 증가', value: dmgIncrease, format: 'x' },
+      { label: '저항 계수', value: res, format: 'x' },
+      { label: '그로기 약화 배율', value: grompy, format: 'x' },
+      { label: '받는 피해', value: received, format: 'x' },
     ],
-    ['단조는 마을치피의 35%가 컴뱃치확에 더해지고, 100% 초과 치확은 2차절단으로 환산됩니다.', '표기 데미지는 최종값을 올림합니다.'],
-    '컴뱃방어력',
+    [
+      '단조는 마을 치명타 피해의 35%가 전투 치명타 확률(컴뱃)에 더해지고, 100%를 초과한 치명타 확률은 2차 절단으로 환산됩니다.',
+      '표기 데미지는 최종값을 올림합니다.',
+    ],
+    '전투 방어력(컴뱃)',
     combatDef,
     raw,
   );
@@ -479,12 +522,12 @@ export interface AnomalyInput {
   support2DmgPct: number;
   assaultDmgPct: number;
   otherDmgPct: number;
-  /** 시트의 이상피증 배율(예: 풍화난개 2.443). %가 아닌 배율이다. */
+  /** 시트의 이상 피해 증가 배율(예: 풍화난개 2.443). %가 아닌 배율이다. */
   anomalyDmgMult: number;
   baseResPct: number;
   resDownPct: number;
   resIgnorePct: number;
-  /** 강습 전용 속저깎. 일반 속저깎과 합산한다. */
+  /** 강습 전용 속성 저항 감소. 일반 속성 저항 감소와 합산한다. */
   assaultResDownPct: number;
   baseMastery: number;
   selfMastery: number;
@@ -502,6 +545,29 @@ export interface AnomalyInput {
   addGrompyPct: number;
   receivedIncreasePct: number;
   receivedDecreasePct: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualTownAtk?: number;
+  /** 0 또는 미입력이면 자동 계산. */
+  manualCombatAtk?: number;
+  /** 이상 피해 유형별 추가 피해 증가(%). 최종 이상 피해 증가 배율과 별도로 합산한다. */
+  bonusAnomalyPct?: number;
+  bonusChaosPct?: number;
+  bonusAssaultAnomalyPct?: number;
+  bonusAssaultChaosPct?: number;
+  bonusNanGaePct?: number;
+  bonusNanRyuPct?: number;
+  bonusBurnPct?: number;
+  bonusCorrosionPct?: number;
+  bonusShockPct?: number;
+  bonusShatterPct?: number;
+  bonusWindPct?: number;
+  bonusStrikePct?: number;
+  /** 이상 장악력(축적 효율) 입력. 피해 계산에는 쓰지 않고 참고 수치로 표시한다. */
+  baseAnomalyMastery?: number;
+  anomalyMasteryPct?: number;
+  selfAnomalyMastery?: number;
+  partyAnomalyMastery?: number;
+  assaultAnomalyMastery?: number;
 }
 
 export const ANOMALY_SAMPLE_A: AnomalyInput = {
@@ -538,6 +604,11 @@ export const ANOMALY_SAMPLE_A: AnomalyInput = {
   lumenMastery: 703,
   masteryPerPoint: 0.02,
   extraVariationPct: 10,
+  baseAnomalyMastery: 112,
+  anomalyMasteryPct: 0,
+  selfAnomalyMastery: 84,
+  partyAnomalyMastery: 0,
+  assaultAnomalyMastery: 0,
   groggy: true,
   baseGrompyPct: 150,
   addGrompyPct: 0,
@@ -564,12 +635,31 @@ export const ANOMALY_SAMPLE_B: AnomalyInput = {
 
 export function calcAnomaly(i: AnomalyInput): DamageResult {
   const baseAtk = i.charAtk + i.engineAtk;
-  const townAtk = floor1(baseAtk * (1 + pct(i.engineAtkPct) + pct(i.diskAtkPct)) + 19 * i.diskFlatAtkLines + 316);
-  const combatAtk = townAtk * (1 + pct(i.atkPctBuff)) + i.flatAtkBuff;
+  const autoTownAtk = floor1(baseAtk * (1 + pct(i.engineAtkPct) + pct(i.diskAtkPct)) + 19 * i.diskFlatAtkLines + 316);
+  const townAtk = manualOrAuto(i.manualTownAtk, autoTownAtk);
+  const autoCombatAtk = townAtk * (1 + pct(i.atkPctBuff)) + i.flatAtkBuff;
+  const combatAtk = manualOrAuto(i.manualCombatAtk, autoCombatAtk);
   const def = defenseMultiplier(i);
   const dmgIncrease = 1 + pct(i.selfDmgPct + i.support1DmgPct + i.support2DmgPct + i.assaultDmgPct + i.otherDmgPct);
   const mastery = Math.max(0, i.baseMastery + i.selfMastery + i.partyMastery + i.assaultMastery);
   const masteryMult = pct(mastery);
+  const typeBonusPct =
+    (i.bonusAnomalyPct ?? 0) +
+    (i.bonusChaosPct ?? 0) +
+    (i.bonusAssaultAnomalyPct ?? 0) +
+    (i.bonusAssaultChaosPct ?? 0) +
+    (i.bonusNanGaePct ?? 0) +
+    (i.bonusNanRyuPct ?? 0) +
+    (i.bonusBurnPct ?? 0) +
+    (i.bonusCorrosionPct ?? 0) +
+    (i.bonusShockPct ?? 0) +
+    (i.bonusShatterPct ?? 0) +
+    (i.bonusWindPct ?? 0) +
+    (i.bonusStrikePct ?? 0);
+  const typeBonus = 1 + pct(typeBonusPct);
+  const initialAnomalyMastery = floor1((i.baseAnomalyMastery ?? 0) * (1 + pct(i.anomalyMasteryPct ?? 0)));
+  const combatAnomalyMastery =
+    initialAnomalyMastery + (i.selfAnomalyMastery ?? 0) + (i.partyAnomalyMastery ?? 0) + (i.assaultAnomalyMastery ?? 0);
   const levelCoeff = 1 + (i.level - 1) / 59;
   const res = resistanceMultiplier(i.baseResPct, i.resDownPct + (i.assaultResDownPct ?? 0), i.resIgnorePct);
   const variation = i.lumenEnabled ? 1 + pct(i.lumenMastery * i.masteryPerPoint + i.extraVariationPct) : 1;
@@ -588,30 +678,34 @@ export function calcAnomaly(i: AnomalyInput): DamageResult {
     grompy *
     received *
     coefficient *
-    i.additionalMultiplier;
+    i.additionalMultiplier *
+    typeBonus;
 
   return baseResult(
     [
-      { label: '마을공격력', value: townAtk, format: 'num' },
-      { label: '컴뱃공격력', value: combatAtk, format: 'num' },
-      { label: '방어계수', value: def.multiplier, format: 'x', note: `유효 방어력 ${def.effectiveDef.toFixed(1)}` },
-      { label: '피해증가', value: dmgIncrease, format: 'x' },
-      { label: '이상마', value: mastery, format: 'num', note: `배율 ${masteryMult.toFixed(4)}` },
-      { label: '레벨계수', value: levelCoeff, format: 'x', note: `공격자 레벨 ${i.level}` },
-      { label: '이상피증 배율', value: i.anomalyDmgMult, format: 'x' },
-      { label: '저항계수', value: res, format: 'x' },
-      { label: '변이계수', value: variation, format: 'x' },
-      { label: '그약배', value: grompy, format: 'x' },
-      { label: '받는피해', value: received, format: 'x' },
-      { label: '이상계수', value: coefficient, format: 'x', note: `입력 ${i.anomalyCoefPct}%` },
-      { label: '추가배율', value: i.additionalMultiplier, format: 'x' },
+      { label: '마을 공격력', value: townAtk, format: 'num', note: i.manualTownAtk ? '직접 입력' : '자동 계산' },
+      { label: '전투 공격력(컴뱃)', value: combatAtk, format: 'num', note: i.manualCombatAtk ? '직접 입력' : '자동 계산' },
+      { label: '방어 계수', value: def.multiplier, format: 'x', note: `유효 방어력 ${def.effectiveDef.toFixed(1)}` },
+      { label: '피해 증가', value: dmgIncrease, format: 'x' },
+      { label: '이상 마스터리', value: mastery, format: 'num', note: `피해 배율 ${masteryMult.toFixed(4)}` },
+      { label: '이상 장악력(축적)', value: combatAnomalyMastery, format: 'num', note: `초기 ${initialAnomalyMastery}` },
+      { label: '레벨 계수', value: levelCoeff, format: 'x', note: `공격자 레벨 ${i.level}` },
+      { label: '이상 피해 증가 배율', value: i.anomalyDmgMult, format: 'x' },
+      { label: '저항 계수', value: res, format: 'x' },
+      { label: '변이 계수', value: variation, format: 'x' },
+      { label: '유형별 추가 피해', value: typeBonus, format: 'x', note: `${typeBonusPct.toFixed(2)}%` },
+      { label: '그로기 약화 배율', value: grompy, format: 'x' },
+      { label: '받는 피해', value: received, format: 'x' },
+      { label: '이상 계수', value: coefficient, format: 'x', note: `입력 ${i.anomalyCoefPct}%` },
+      { label: '추가 배율', value: i.additionalMultiplier, format: 'x' },
     ],
     [
-      '이상피증 배율은 시트의 유형별 배율(예: 풍화난개 2.443)을 그대로 사용합니다.',
-      '이상계수%는 100으로 나눈 배율로 적용합니다(635% → 6.35).',
+      '이상 피해 증가 배율은 시트의 유형별 최종 배율(예: 풍화난개 2.443)을 그대로 사용합니다.',
+      '유형별 추가 피해는 입력한 경우에만 최종 배율과 별도로 합산합니다.',
+      '이상 계수%는 100으로 나눈 배율로 적용합니다(635% → 6.35).',
       '표기 데미지는 최종값을 올림합니다.',
     ],
-    '이상마',
+    '이상 마스터리',
     mastery,
     raw,
   );
@@ -800,7 +894,7 @@ export const ASSAULT_SEASONS: { season: number; bosses: SeasonBoss[] }[] = [
 // 6. 이상계수/추가배율 도우미
 // ============================================================
 
-export type AnomalyHelperMode = '속성이상' | '혼돈' | '서리' | '난류' | '난개';
+export type AnomalyHelperMode = '속성이상' | '혼돈' | '서리' | '난류' | '난개' | '광휘';
 
 export const ANOMALY_ATTRIBUTES = ['연소', '침식', '감전', '쇄빙', '강타', '풍화'] as const;
 export type AnomalyAttribute = (typeof ANOMALY_ATTRIBUTES)[number];
@@ -851,15 +945,47 @@ export const NANGAE_PRESETS: { name: string; coefficientPct: number }[] = [
   { name: '비비안', coefficientPct: 5.3475 },
 ];
 
+export type NanGaeCharacter = '직접 입력' | '벨리나' | '프로미아' | '남궁우' | '아리아' | '그레이스' | '버니스' | '비비안';
+
+export const NANGAE_CHARACTERS: NanGaeCharacter[] = [
+  '직접 입력',
+  '벨리나',
+  '프로미아',
+  '남궁우',
+  '아리아',
+  '그레이스',
+  '버니스',
+  '비비안',
+];
+
+/** 시트의 난개 배율표. 아리아·비비안은 이상 마스터리 10pt당 배율이다. */
+export const NANGAE_CHARACTER_RATE: Partial<Record<NanGaeCharacter, Partial<Record<AnomalyAttribute, number>>>> = {
+  남궁우: { 연소: 900, 침식: 720, 감전: 360, 쇄빙: 90, 강타: 63, 풍화: 36 },
+  아리아: { 연소: 35.7, 침식: 27.5, 감전: 14.3, 쇄빙: 3.6, 강타: 2.5, 풍화: 1.4 },
+  그레이스: { 연소: 700, 침식: 560, 감전: 280, 쇄빙: 70, 강타: 50, 풍화: 28 },
+  버니스: { 연소: 600, 침식: 480, 감전: 240, 쇄빙: 60, 강타: 40, 풍화: 24 },
+  비비안: { 연소: 8, 침식: 6.15, 감전: 3.2, 쇄빙: 1.08, 강타: 0.75, 풍화: 0.32 },
+};
+
 export interface AnomalyHelperInput {
   mode: AnomalyHelperMode;
   attribute: AnomalyAttribute;
   /** 잔여시간(초). 내부에서 Math.floor 한다. */
   seconds: number;
+  /** 지속시간 보너스(초). 잔여시간에 더한 뒤 내림한다. */
+  bonusSeconds?: number;
   extraPct: number;
   fourSet: boolean;
   /** 난개 모드에서 직접 입력하는 최종 이상계수% */
   nanGaeCoefPct: number;
+  /** 난개 캐릭터 보정. '직접 입력'이면 nanGaeCoefPct를 그대로 쓴다. */
+  nanGaeCharacter?: NanGaeCharacter;
+  nanGaeAttribute?: AnomalyAttribute;
+  /** 아리아·비비안의 이상 마스터리 수치. 10pt당 배율 보정에 사용한다. */
+  nanGaeStat?: number;
+  /** 광휘 모드의 기본배율과 이상 마스터리. */
+  glimmerBasePct?: number;
+  glimmerMastery?: number;
 }
 
 export const ANOMALY_HELPER_SAMPLE: AnomalyHelperInput = {
@@ -880,26 +1006,41 @@ export interface AnomalyHelperResult {
 }
 
 export function calcAnomalyHelper(i: AnomalyHelperInput): AnomalyHelperResult {
-  const seconds = Math.max(0, Math.floor(i.seconds));
+  const seconds = Math.max(0, Math.floor(i.seconds + (i.bonusSeconds ?? 0)));
   let basePct = 0;
   let note = '';
   if (i.mode === '속성이상') {
     basePct = ANOMALY_ATTRIBUTE_BASE[i.attribute];
-    note = `${i.attribute} 1틱 기본 이상계수`;
+    note = `${i.attribute} 1틱 기본 이상 계수`;
   } else if (i.mode === '혼돈') {
     basePct = 450 + CHAOS_TIME_COEFF[i.attribute] * seconds;
-    note = `혼돈 450 + ${i.attribute} 시간계수 ${CHAOS_TIME_COEFF[i.attribute]}×${seconds}초`;
+    note = `혼돈 450 + ${i.attribute} 시간 계수 ${CHAOS_TIME_COEFF[i.attribute]}×${seconds}초`;
   } else if (i.mode === '서리') {
     basePct = 600 + 75 * Math.min(20, seconds);
     note = `서리 600 + 75×${Math.min(20, seconds)}초(최대 20초)`;
   } else if (i.mode === '난류') {
     basePct = TURBULENCE_BASE[i.attribute] + TURBULENCE_TIME_COEFF[i.attribute] * seconds;
     note = `난류 ${i.attribute} ${TURBULENCE_BASE[i.attribute]} + ${TURBULENCE_TIME_COEFF[i.attribute]}×${seconds}초`;
+  } else if (i.mode === '광휘') {
+    const base = i.glimmerBasePct ?? i.nanGaeCoefPct;
+    basePct = base * (1 + 0.002 * (i.glimmerMastery ?? 0));
+    note = `광휘 ${base}% × (1 + 0.002×${i.glimmerMastery ?? 0})`;
   } else {
-    basePct = i.nanGaeCoefPct;
-    note = '난개 최종계수 직접 입력';
+    const character = i.nanGaeCharacter ?? '직접 입력';
+    const rates = NANGAE_CHARACTER_RATE[character];
+    const attribute = i.nanGaeAttribute ?? i.attribute;
+    const rate = rates?.[attribute];
+    if (rate != null) {
+      const statFactor = character === '아리아' || character === '비비안' ? (i.nanGaeStat ?? 0) / 10 : 1;
+      basePct = ANOMALY_ATTRIBUTE_BASE[attribute] * (rate / 100) * statFactor;
+      note = `${character} ${attribute} 난개 배율 ${rate}%${statFactor !== 1 ? ` × 이상 마스터리 ${i.nanGaeStat ?? 0}/10` : ''}`;
+    } else {
+      basePct = i.nanGaeCoefPct;
+      note = `${character} 난개 최종 계수 직접 입력`;
+    }
   }
-  const fourSetBonusPct = i.fourSet ? 12 : 0;
+  // 시트의 4돌 +12%는 광휘(레미엘) 계산에만 적용된다.
+  const fourSetBonusPct = i.fourSet && i.mode === '광휘' ? 12 : 0;
   const coefficientPct = (basePct + i.extraPct) * (1 + fourSetBonusPct / 100);
   return { seconds, basePct, coefficientPct, fourSetBonusPct, note };
 }

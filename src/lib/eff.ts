@@ -80,11 +80,11 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
           ? '치명타 피해 미입력 — 효율을 계산하지 않습니다'
           : cr >= 100
             ? '치명타 확률 100% 이상: 초과분 효율 0'
-            : `치피 ${cd.toFixed(0)}% 기준`;
+            : `치명타 피해 ${cd.toFixed(0)}% 기준`;
         break;
       case 'critDmg':
         gain = !hasCrit ? null : ((Math.min(cr, 100) / 10000) * roll) / critExp;
-        note = hasCrit ? `치확 ${Math.min(cr, 100).toFixed(0)}% 기준` : '치명타 피해 미입력 — 효율을 계산하지 않습니다';
+        note = hasCrit ? `치명타 확률 ${Math.min(cr, 100).toFixed(0)}% 기준` : '치명타 피해 미입력 — 효율을 계산하지 않습니다';
         break;
       case 'hpPct':
         gain = hasHp ? rel((b.hp * roll) / 100, hpTotal) : null;
@@ -146,8 +146,8 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
       flatGain: flatAbs,
       better: pctAbs >= flatAbs ? 'pct' : 'flat',
       note: hasAtk
-        ? `손익분기 기초 공격력 ${atkBreakEven.toFixed(0)} — 그보다 높으면 공% 1롤(+${pctAbs.toFixed(1)})이 정수 1롤(+${flatAbs})보다 큽니다.`
-        : '기초 공격력이 비어 있어 공% vs 정수 비교를 계산하지 않습니다. 기본 수치를 입력하면 자동 계산됩니다.',
+        ? `손익분기 기초 공격력 ${atkBreakEven.toFixed(0)} — 그보다 높으면 공격력% 1롤(+${pctAbs.toFixed(1)})이 고정 공격력 1롤(+${flatAbs})보다 큽니다.`
+        : '기초 공격력이 비어 있어 공격력%와 고정 공격력 비교를 계산하지 않습니다. 기본 수치를 입력하면 자동 계산됩니다.',
     },
     def: {
       base: b.def,
@@ -157,7 +157,7 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
       better: defPctAbs >= defFlatRoll ? 'pct' : 'flat',
       note: hasDef
         ? `생존 비교용. 손익분기 기초 방어력 ${defBreakEven.toFixed(0)}(추정).`
-        : '기초 방어력이 비어 있어 방% vs 정수 비교를 계산하지 않습니다.',
+        : '기초 방어력이 비어 있어 방어력%와 고정 방어력 비교를 계산하지 않습니다.',
     },
     pen: {
       rateRoll: penRateRoll,
@@ -178,16 +178,16 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
       crGain,
       cdGain,
       note: hasCrit
-        ? `현재 치명타 기대 배율 ${critExp.toFixed(3)}. 가치비(치피/치확) = ${(cr > 0 ? cd / cr : 0).toFixed(2)}.`
+        ? `현재 치명타 기대 배율 ${critExp.toFixed(3)}. 가치비(치명타 피해/치명타 확률) = ${(cr > 0 ? cd / cr : 0).toFixed(2)}.`
         : '치명타 수치가 비어 있어 기대 배율을 계산하지 않습니다.',
     },
     options,
     flags,
     assumptions: [
-      '롤 수치는 추정 기본값(치확 2.4 / 치피 4.8 / 공% 3 / 공 19 / HP% 3 / HP 112 / 방% 4.8 / 방 23 / 이상마 9 / 관통 9)',
+      '롤 수치는 추정 기본값(치명타 확률 2.4 / 치명타 피해 4.8 / 공격력% 3 / 공격력 19 / HP% 3 / HP 112 / 방어력% 4.8 / 방어력 23 / 이상 마스터리 9 / 관통 9)',
       '메인 옵션의 실제 수치는 반영하지 않습니다(직접 확인 필요)',
       '관통-방어 피해 공식은 미확인 — 적 방어력이 없으면 피해 감소량 비교를 계산하지 않습니다',
-      '이상 마스터리·충격력·이상 장악력·에너지 회복은 피해 기여 공식 미확인으로 효율 순위에서 제외합니다',
+      '이상 마스터리·충격력·이상 장악력·에너지 자동 회복은 피해 기여 공식 미확인으로 효율 순위에서 제외합니다',
       '기본 수치는 입력한 항목만 사용하며, 미입력(0) 항목은 효율을 계산하지 않습니다',
     ],
   };

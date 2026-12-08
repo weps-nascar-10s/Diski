@@ -139,9 +139,60 @@ describe('이상계수 도우미', () => {
     expect(r.coefficientPct).toBe(450 + 100 * 9);
   });
 
-  it('4돌은 최종 이상계수에 12%를 더한다', () => {
-    const r = calcAnomalyHelper({ mode: '속성이상', attribute: '풍화', seconds: 0, extraPct: 0, fourSet: true, nanGaeCoefPct: 0 });
-    expect(r.coefficientPct).toBeCloseTo(1250 * 1.12, 8);
-    expect(r.fourSetBonusPct).toBe(12);
+  it('4돌 +12%는 시트 기준 광휘 모드에만 적용한다', () => {
+    const normal = calcAnomalyHelper({ mode: '속성이상', attribute: '풍화', seconds: 0, extraPct: 0, fourSet: true, nanGaeCoefPct: 0 });
+    expect(normal.coefficientPct).toBe(1250);
+    expect(normal.fourSetBonusPct).toBe(0);
+
+    const glimmer = calcAnomalyHelper({ mode: '광휘', attribute: '풍화', seconds: 0, extraPct: 0, fourSet: true, nanGaeCoefPct: 0, glimmerBasePct: 100, glimmerMastery: 0 });
+    expect(glimmer.coefficientPct).toBeCloseTo(112, 8);
+    expect(glimmer.fourSetBonusPct).toBe(12);
+  });
+
+  it('난개 캐릭터·스탯 보정을 적용한다', () => {
+    const namgung = calcAnomalyHelper({
+      mode: '난개',
+      attribute: '풍화',
+      seconds: 0,
+      extraPct: 0,
+      fourSet: false,
+      nanGaeCoefPct: 0,
+      nanGaeCharacter: '남궁우',
+      nanGaeAttribute: '풍화',
+    });
+    expect(namgung.basePct).toBeCloseTo(450, 8);
+
+    const aria = calcAnomalyHelper({
+      mode: '난개',
+      attribute: '침식',
+      seconds: 0,
+      extraPct: 0,
+      fourSet: false,
+      nanGaeCoefPct: 0,
+      nanGaeCharacter: '아리아',
+      nanGaeAttribute: '침식',
+      nanGaeStat: 253,
+    });
+    expect(aria.basePct).toBeCloseTo(434.84375, 8);
+  });
+
+  it('지속시간 보너스를 더한 뒤 내림 처리한다', () => {
+    const r = calcAnomalyHelper({ mode: '혼돈', attribute: '연소', seconds: 9.4, bonusSeconds: 3, extraPct: 0, fourSet: false, nanGaeCoefPct: 0 });
+    expect(r.seconds).toBe(12);
+  });
+});
+
+describe('컴뱃 직접 입력과 유형별 추가 피해', () => {
+  it('전투 공격력 직접 입력은 자동 계산값을 대체한다', () => {
+    const base = calcAssault(ASSAULT_SAMPLE);
+    const manual = calcAssault({ ...ASSAULT_SAMPLE, manualCombatAtk: 6000 });
+    expect(manual.mainValue).toBe(6000);
+    expect(manual.raw / base.raw).toBeCloseTo(6000 / base.mainValue, 8);
+  });
+
+  it('이상 유형별 추가 피해는 별도 배율로 합산한다', () => {
+    const base = calcAnomaly(ANOMALY_SAMPLE_A);
+    const bonus = calcAnomaly({ ...ANOMALY_SAMPLE_A, bonusAnomalyPct: 100 });
+    expect(bonus.raw / base.raw).toBeCloseTo(2, 8);
   });
 });

@@ -27,16 +27,17 @@ export interface SubstatMeta {
 }
 
 export const SUBSTATS: SubstatMeta[] = [
-  { id: 'critRate', label: '치명타 확률', short: '치확', kind: 'percent', roll: 2.4, axis: 'crit' },
-  { id: 'critDmg', label: '치명타 피해', short: '치피', kind: 'percent', roll: 4.8, axis: 'crit' },
-  { id: 'atkPct', label: '공격력%', short: '공%', kind: 'percent', roll: 3, axis: 'atk' },
-  { id: 'atkFlat', label: '공격력', short: '공격', kind: 'flat', roll: 19, axis: 'atk' },
+  { id: 'critRate', label: '치명타 확률', short: '치명타 확률', kind: 'percent', roll: 2.4, axis: 'crit' },
+  { id: 'critDmg', label: '치명타 피해', short: '치명타 피해', kind: 'percent', roll: 4.8, axis: 'crit' },
+  { id: 'atkPct', label: '공격력%', short: '공격력%', kind: 'percent', roll: 3, axis: 'atk' },
+  { id: 'atkFlat', label: '공격력', short: '공격력', kind: 'flat', roll: 19, axis: 'atk' },
   { id: 'hpPct', label: 'HP%', short: 'HP%', kind: 'percent', roll: 3, axis: 'survival' },
   { id: 'hpFlat', label: 'HP', short: 'HP', kind: 'flat', roll: 112, axis: 'survival' },
-  { id: 'defPct', label: '방어력%', short: '방%', kind: 'percent', roll: 4.8, axis: 'survival' },
-  { id: 'defFlat', label: '방어력', short: '방어', kind: 'flat', roll: 23, axis: 'survival' },
-  // id는 구버전 호환을 위해 유지한다. 인게임 부옵션 명칭은 '이상 장악력'(Anomaly Proficiency)이다.
-  { id: 'anomalyMastery', label: '이상 장악력', short: '이상장', kind: 'flat', roll: 9, axis: 'anomaly' },
+  { id: 'defPct', label: '방어력%', short: '방어력%', kind: 'percent', roll: 4.8, axis: 'survival' },
+  { id: 'defFlat', label: '방어력', short: '방어력', kind: 'flat', roll: 23, axis: 'survival' },
+  // id는 구버전 저장 데이터 호환을 위해 유지한다. 실제 인게임 부옵션 명칭은
+  // '이상 마스터리'(이상 피해량, 고정 수치)이며, '이상 장악력'은 6번 주옵션의 % 스탯이다.
+  { id: 'anomalyMastery', label: '이상 마스터리', short: '이상 마스터리', kind: 'flat', roll: 9, axis: 'anomaly' },
   { id: 'penFlat', label: '관통', short: '관통', kind: 'flat', roll: 9, axis: 'composite' },
 ];
 
@@ -54,7 +55,7 @@ export const MAIN_STAT_LABEL: Record<MainStatId, string> = {
   hpFlat: 'HP',
   defPct: '방어력%',
   defFlat: '방어력',
-  anomalyMastery: '이상 장악력',
+  anomalyMastery: '이상 마스터리',
   penFlat: '관통',
   dmgPhysical: '물리 속성 피해 보너스',
   dmgFire: '불 속성 피해 보너스',
@@ -64,7 +65,7 @@ export const MAIN_STAT_LABEL: Record<MainStatId, string> = {
   dmgWind: '바람 속성 피해 보너스',
   penRate: '관통률',
   impactPct: '충격력%',
-  anomalyProficiencyPct: '이상 마스터리%',
+  anomalyProficiencyPct: '이상 장악력%',
   energyRegenPct: '에너지 자동 회복%',
 };
 
@@ -94,9 +95,9 @@ export const SLOT_LABEL: Record<number, string> = {
   1: '1번 · HP 정수 고정',
   2: '2번 · 공격력 정수 고정',
   3: '3번 · 방어력 정수 고정',
-  4: '4번 · 치확/치피/공%/HP%/방%/이상 장악력',
-  5: '5번 · 속성 피해/관통률/공%/HP%/방%',
-  6: '6번 · 충격력%/이상 마스터리%/에너지/공%/HP%/방%',
+  4: '4번 · 치명타 확률/치명타 피해/공격력%/HP%/방어력%/이상 마스터리',
+  5: '5번 · 속성 피해/관통률/공격력%/HP%/방어력%',
+  6: '6번 · 충격력%/이상 장악력%/에너지 자동 회복/공격력%/HP%/방어력%',
 };
 
 export const SLOT_SHORT: Record<number, string> = { 1: '1번', 2: '2번', 3: '3번', 4: '4번', 5: '5번', 6: '6번' };
@@ -158,8 +159,8 @@ export const BASE_STAT_FIELDS: BaseStatField[] = [
   { key: 'impact', label: '충격력', max: 9999, step: 1, hint: '격파 캐릭터의 주요 수치입니다.' },
   { key: 'critRate', label: '치명타 확률 (%)', max: 100, step: 0.1, percent: true },
   { key: 'critDmg', label: '치명타 피해 (%)', max: 999, step: 0.1, percent: true },
-  { key: 'anomalyProficiency', label: '이상 장악력', max: 999, step: 1, hint: '이상 피해·축적 효율에 관여합니다(공식 미확인).' },
-  { key: 'anomalyMastery', label: '이상 마스터리', max: 999, step: 1, hint: '이상 축적 효율에 관여합니다(공식 미확인).' },
+  { key: 'anomalyMastery', label: '이상 장악력', max: 999, step: 1, hint: '속성 이상 게이지가 쌓이는 효율을 높이는 기본 수치입니다. 6번 주옵션의 이상 장악력%는 이 값에 곱해집니다.' },
+  { key: 'anomalyProficiency', label: '이상 마스터리', max: 999, step: 1, hint: '속성 이상으로 주는 피해량을 높이는 고정 수치입니다. 4번 주옵션과 부옵션에서 얻습니다.' },
   { key: 'penRate', label: '관통률 (%)', max: 100, step: 0.1, percent: true },
   { key: 'energyRegen', label: '에너지 자동 회복', max: 99.9, step: 0.1, hint: '소수점 한 자리까지 입력할 수 있습니다.' },
 ];

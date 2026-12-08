@@ -40,9 +40,9 @@ export interface BaseStats {
   critRate: number;
   /** 치명타 피해(%) */
   critDmg: number;
-  /** 이상 장악력 */
+  /** 이상 마스터리 — 이상 피해량을 높이는 고정 수치 */
   anomalyProficiency: number;
-  /** 이상 마스터리 */
+  /** 이상 장악력 — 이상 축적 효율을 높이는 기본 수치(6번 주옵션은 %로 표기) */
   anomalyMastery: number;
   /** 관통률(%) */
   penRate: number;

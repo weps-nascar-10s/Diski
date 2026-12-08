@@ -4,7 +4,7 @@ import { CharacterCatalogPicker } from '../components/CatalogPickers';
 import { navigate } from '../lib/router';
 import { resolveTarget } from '../lib/hits';
 import { fmtDateTime } from '../lib/format';
-import { makePreset } from '../lib/defs';
+import { makePreset, substatLabel } from '../lib/defs';
 import { uid } from '../lib/util';
 import { useActivePreset, useStore } from '../store/store';
 
@@ -86,7 +86,7 @@ export default function HomeScreen() {
           <div className="chip-row" style={{ marginTop: 10 }}>
             {preset.valid.map((v) => (
               <span className="chip chip-ok" key={v}>
-                유효 · {v === 'critRate' ? '치확' : v === 'critDmg' ? '치피' : v === 'atkPct' ? '공%' : v === 'atkFlat' ? '공격' : v === 'hpPct' ? 'HP%' : v === 'hpFlat' ? 'HP' : v === 'defPct' ? '방%' : v === 'defFlat' ? '방어' : v === 'anomalyMastery' ? '이상장' : '관통'}
+                유효 · {substatLabel(v)}
               </span>
             ))}
           </div>
