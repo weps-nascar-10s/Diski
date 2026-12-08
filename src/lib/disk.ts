@@ -1,0 +1,66 @@
+import { SLOT_MAIN_STATS, SUBSTAT_IDS } from './defs';
+import { candidates, maxRolls, maxSubstats } from './hits';
+import type { DiskState, SubstatEntry, SubstatId } from './types';
+
+/** 슬롯/주옵션/레벨/줄수 변경 시 중복·불가능 조합을 자동 정리한다(사용자가 만든 값은 최대한 보존). */
+export function repairDisk(input: DiskState): DiskState {
+  const allowedMain = SLOT_MAIN_STATS[input.slot] ?? SLOT_MAIN_STATS[1];
+  const mainStat = allowedMain.includes(input.mainStat) ? input.mainStat : allowedMain[0];
+  const seen = new Set<SubstatId>();
+  const kept: SubstatEntry[] = [];
+  for (const s of input.substats) {
+    if (kept.length >= 4) break;
+    if (s.id === (mainStat as SubstatId)) continue;
+    if (seen.has(s.id)) continue;
+    seen.add(s.id);
+    kept.push({ id: s.id, rolls: Math.min(5, Math.max(0, Math.round(s.rolls))) });
+  }
+  const need = maxSubstats(input.level, input.initialLines);
+  const base: DiskState = { ...input, mainStat, substats: kept };
+  if (kept.length < need) {
+    const pool = candidates({ ...base, substats: kept });
+    for (const id of pool) {
+      if (kept.length >= need) break;
+      kept.push({ id, rolls: 0 });
+    }
+  }
+  const subs = kept.slice(0, need);
+  const cap = maxRolls(input.level, input.initialLines);
+  let total = subs.reduce((a, s) => a + s.rolls, 0);
+  for (let i = subs.length - 1; i >= 0 && total > cap; i -= 1) {
+    const reduce = Math.min(subs[i].rolls, total - cap);
+    subs[i].rolls -= reduce;
+    total -= reduce;
+  }
+  return { ...input, mainStat, substats: subs.map((s) => ({ ...s })) };
+}
+
+export function slotChange(disk: DiskState, slot: number): DiskState {
+  const mainStat = (SLOT_MAIN_STATS[slot] ?? SLOT_MAIN_STATS[1])[0];
+  return repairDisk({ ...disk, slot, mainStat });
+}
+
+export function setLevel(disk: DiskState, level: number): DiskState {
+  return repairDisk({ ...disk, level });
+}
+
+export function setSubstat(disk: DiskState, index: number, id: SubstatId): DiskState {
+  const subs = disk.substats.map((s) => ({ ...s }));
+  if (!subs[index]) return disk;
+  subs[index].id = id;
+  return repairDisk({ ...disk, substats: subs });
+}
+
+export function setRolls(disk: DiskState, index: number, rolls: number): DiskState {
+  const subs = disk.substats.map((s) => ({ ...s }));
+  if (!subs[index]) return disk;
+  const cap = maxRolls(disk.level, disk.initialLines);
+  const others = subs.reduce((a, s, i) => (i === index ? a : a + s.rolls), 0);
+  subs[index].rolls = Math.min(5, Math.max(0, Math.min(rolls, cap - others)));
+  return { ...disk, substats: subs };
+}
+
+export function optionsFor(disk: DiskState, index: number): SubstatId[] {
+  const usedByOthers = new Set(disk.substats.filter((_, i) => i !== index).map((s) => s.id));
+  return SUBSTAT_IDS.filter((id) => id !== disk.mainStat && !usedByOthers.has(id));
+}

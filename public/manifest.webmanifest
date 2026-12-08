@@ -1,0 +1,16 @@
+{
+  "name": "Diski.net",
+  "short_name": "Diski.net",
+  "description": "젠레스 존 제로 드라이브 디스크 강화 보조 — 가상 시뮬레이션, 인게임 데이터 미연동",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0e14",
+  "theme_color": "#0a0e14",
+  "lang": "ko",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

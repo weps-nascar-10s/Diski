@@ -1,0 +1,26 @@
+import type { Preset } from './types';
+
+const clampTarget = (v: number) => Math.min(9, Math.max(1, Math.round(Number.isFinite(v) ? v : 1)));
+
+/**
+ * 목표 모드 전환은 모드 값만 바꾸고, 전체 목표와 슬롯별 목표 배열은 그대로 보존한다.
+ * (전환 후 저장해도 다른 모드에서 입력한 값이 사라지지 않게 하는 단일 경로)
+ */
+export function withTargetMode(preset: Preset, mode: Preset['targetMode']): Preset {
+  return { ...preset, targetMode: mode, slotTargets: [...preset.slotTargets] };
+}
+
+export function withUniformTarget(preset: Preset, value: number): Preset {
+  return { ...preset, uniformTarget: clampTarget(value) };
+}
+
+export function withSlotTarget(preset: Preset, slot: number, value: number): Preset {
+  const next = [...preset.slotTargets];
+  next[slot - 1] = clampTarget(value);
+  return { ...preset, slotTargets: next };
+}
+
+export function withAllSlotTargets(preset: Preset, value: number): Preset {
+  const v = clampTarget(value);
+  return { ...preset, slotTargets: [v, v, v, v, v, v] };
+}

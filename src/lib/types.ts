@@ -1,0 +1,388 @@
+// 도메인 타입 — 모든 화면·저장소·시뮬레이션이 공유하는 단일 계약.
+
+export type SubstatId =
+  | 'critRate'
+  | 'critDmg'
+  | 'atkPct'
+  | 'atkFlat'
+  | 'hpPct'
+  | 'hpFlat'
+  | 'defPct'
+  | 'defFlat'
+  | 'anomalyMastery'
+  | 'penFlat';
+
+export type MainStatId =
+  | SubstatId
+  | 'dmgPhysical'
+  | 'dmgFire'
+  | 'dmgIce'
+  | 'dmgElectric'
+  | 'dmgEther'
+  | 'dmgWind'
+  | 'penRate'
+  | 'impactPct'
+  | 'anomalyProficiencyPct'
+  | 'energyRegenPct';
+
+export interface SubstatEntry {
+  id: SubstatId;
+  rolls: number;
+}
+
+export interface BaseStats {
+  atk: number;
+  hp: number;
+  def: number;
+  penFlat: number;
+  penRate: number;
+  critRate: number;
+  critDmg: number;
+  /** 추정 모델(관통 효율)용 적 방어력. 0 = 미입력(계산 불가, 값을 지어내지 않음) */
+  enemyDef: number;
+}
+
+export interface Preset {
+  id: string;
+  name: string;
+  notes: string;
+  base: BaseStats;
+  weights: Record<SubstatId, number>;
+  valid: SubstatId[];
+  targetMode: 'uniform' | 'perSlot';
+  uniformTarget: number;
+  slotTargets: number[];
+  setIds: string[];
+  slotMainGoals: Record<number, MainStatId[]>;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DiscSet {
+  id: string;
+  name: string;
+  tags: string[];
+  note: string;
+  createdAt: number;
+}
+
+export interface GradeBand {
+  label: string;
+  min: number;
+}
+
+export type Axis = 'atk' | 'crit' | 'anomaly' | 'survival' | 'composite';
+
+export type StatVector = Record<Axis, number>;
+
+export interface ProfileComponents {
+  hits: number;
+  weightQuality: number;
+  statFit: number;
+  goalProbability: number;
+  custom: number;
+}
+
+export interface EvaluationProfile {
+  id: string;
+  name: string;
+  weights: Record<SubstatId, number>;
+  components: ProfileComponents;
+  statVector: StatVector;
+  gradeBands: GradeBand[];
+  customScore: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DiskState {
+  slot: number;
+  mainStat: MainStatId;
+  level: number;
+  initialLines: 3 | 4;
+  setId: string | null;
+  substats: SubstatEntry[];
+}
+
+export type BadgeId = 'achieved' | 'strong' | 'possible' | 'discouraged' | 'discard';
+
+export interface HitAnalysis {
+  hits: number;
+  target: number;
+  lines: number;
+  validLines: number;
+  validRolls: number;
+  needMore: number;
+  eventsLeft: number;
+  rollsLeft: number;
+  unlockPending: boolean;
+  unlockProb: number | null;
+  currentHitRate: number;
+  successProb: number;
+  expectedHits: number;
+  maxReachable: number;
+  missBudget: number | null;
+  poolSize: number;
+  validPool: number;
+  perLevel: { level: number; pTarget: number; expectedHits: number }[];
+  assumptions: string[];
+  model: { id: string; version: string };
+}
+
+export interface Badge {
+  id: BadgeId;
+  title: string;
+  tone: 'ok' | 'good' | 'warn' | 'bad' | 'dead';
+  probabilityText: string;
+  verdictText: string;
+  reasons: string[];
+  filterFailed: 'set' | 'main' | 'both' | null;
+}
+
+export interface StopRules {
+  enabled: boolean;
+  goalReached: boolean;
+  successBelowOn: boolean;
+  successBelow: number;
+  failStreakOn: boolean;
+  failStreak: number;
+  levelAtLeastOn: boolean;
+  levelAtLeast: number;
+  impossible: boolean;
+  scoreDrop: boolean;
+}
+
+export interface SimStep {
+  index: number;
+  level: number;
+  action: 'unlock' | 'roll' | 'stop';
+  substatId: SubstatId | null;
+  rollValue: number | null;
+  hitsBefore: number;
+  hitsAfter: number;
+  scoreBefore: number;
+  scoreAfter: number;
+  probBefore: number;
+  probAfter: number;
+  stopRule: string | null;
+}
+
+/** 계산기에서 사용자가 적용한 디스크 변경 스냅샷(강화 재현용). */
+export interface DiskSnapshotStep {
+  index: number;
+  at: number;
+  label: string;
+  changes: string[];
+  disk: DiskState;
+  level: number;
+  hits: number;
+  target: number;
+  validLines: number;
+  validRolls: number;
+  score: number;
+  successProb: number;
+  expectedHits: number;
+}
+
+export interface UpgradeRecord {
+  id: string;
+  name: string;
+  createdAt: number;
+  origin: 'manual-calc' | 'sim';
+  presetId: string;
+  presetName: string;
+  profileId: string;
+  profileName: string;
+  setId: string | null;
+  setName: string | null;
+  slot: number;
+  mainStat: MainStatId;
+  initialLines: 3 | 4;
+  initialLevel: number;
+  initialSubstats: SubstatEntry[];
+  /** 저장 시점 유효 옵션 스냅샷(재현·재평가용, 구버전 기록에는 없을 수 있음) */
+  valid?: SubstatId[];
+  finalSubstats: SubstatEntry[];
+  steps: SimStep[];
+  /** 계산기 수동 변경 이력. 저장 시점에만 기록되며, 없으면 시뮬 기록이다. */
+  history?: DiskSnapshotStep[];
+  finalHits: number;
+  target: number;
+  goalAchieved: boolean;
+  finalScore: number;
+  scoreDetail: { key: string; label: string; value: number }[];
+  grade: string;
+  seed: number;
+  modelVersion: string;
+  badge: BadgeId;
+  notes: string;
+  tags: string[];
+}
+
+export interface Settings {
+  theme: 'ropenet' | 'white' | 'black';
+  decimals: 0 | 1 | 2;
+  defaultRepeat: 100 | 1000 | 10000;
+  recordSaveMode: 'confirm' | 'instant';
+  defaultSort: 'recent' | 'score' | 'hits' | 'goal';
+  chartAnimate: boolean;
+  ocrLanguage: 'ko' | 'en';
+  ocrInterval: 500 | 1000 | 2000 | 0;
+  ocrPreprocess: boolean;
+  ocrAutoApply: boolean;
+  showEstChips: boolean;
+  reducedMotion: boolean;
+}
+
+export interface Meta {
+  schemaVersion: number;
+  totalSimRuns: number;
+  lastBackupAt: number | null;
+}
+
+export interface AppData {
+  version: number;
+  presets: Preset[];
+  sets: DiscSet[];
+  profiles: EvaluationProfile[];
+  records: UpgradeRecord[];
+  settings: Settings;
+  meta: Meta;
+  disk: DiskState;
+  activePresetId: string | null;
+  activeProfileId: string | null;
+  stopRules: StopRules;
+}
+
+export interface RunSummary {
+  index: number;
+  seed: number;
+  steps: SimStep[];
+  finalHits: number;
+  finalScore: number;
+  goalAchieved: boolean;
+  badge: BadgeId;
+  stopRule: string | null;
+}
+
+export interface BatchSummary {
+  repeat: number;
+  completed: number;
+  aborted: boolean;
+  seed: number;
+  histogram: { hits: number; count: number }[];
+  goalRate: number;
+  scoreMean: number;
+  scoreMedian: number;
+  scoreP10: number;
+  scoreP90: number;
+  scoreMin: number;
+  scoreMax: number;
+  stopCounts: Record<string, number>;
+  rollCounts: Record<string, number>;
+  samples: RunSummary[];
+  modelVersion: string;
+  durationMs: number;
+}
+
+export interface ScoreComponent {
+  key: string;
+  label: string;
+  value: number;
+  ratio: number;
+  detail: string;
+  confidence: 'confirmed' | 'estimated';
+}
+
+export interface ScoreResult {
+  total: number;
+  grade: string;
+  components: ScoreComponent[];
+  notes: string[];
+}
+
+export interface OptionValue {
+  id: SubstatId;
+  label: string;
+  axis: Axis;
+  relGain: number | null;
+  perRollLabel: string;
+  note: string;
+}
+
+export interface EfficiencyResult {
+  atk: {
+    base: number;
+    pctRoll: number;
+    flatRoll: number;
+    breakEvenBase: number;
+    pctGain: number;
+    flatGain: number;
+    better: 'pct' | 'flat';
+    note: string;
+  };
+  def: {
+    base: number;
+    pctRoll: number;
+    flatRoll: number;
+    breakEvenBase: number;
+    better: 'pct' | 'flat';
+    note: string;
+  };
+  pen: {
+    rateRoll: number;
+    flatRoll: number;
+    breakEvenDef: number;
+    enemyDef: number;
+    applicable: boolean;
+    rateGain: number | null;
+    flatGain: number | null;
+    note: string;
+  };
+  crit: {
+    cr: number;
+    cd: number;
+    expMult: number;
+    crGain: number | null;
+    cdGain: number | null;
+    note: string;
+  };
+  options: OptionValue[];
+  flags: { id: SubstatId; label: string; relGain: number; reason: string }[];
+  assumptions: string[];
+}
+
+export interface StopPoint {
+  level: number;
+  eventsLeft: number;
+  minHitsNeeded: number;
+  pSuccess: number;
+  verdict: 'keep' | 'achieved' | 'impossible';
+  advice: string;
+}
+
+export interface BreakEven {
+  vNow: number;
+  vOk: number;
+  vBad: number;
+  pStar: number | null;
+  p: number;
+  verdict: 'continue' | 'stop';
+  gap: number;
+  note: string;
+}
+
+export interface PlannerResult {
+  missBudget: number | null;
+  maxReachable: number;
+  stopPoints: StopPoint[];
+  breakEven: BreakEven;
+  targetComparison: {
+    target: number;
+    successProb: number;
+    pStar: number | null;
+    verdict: 'continue' | 'stop';
+    achieved: boolean;
+  }[];
+  notes: string[];
+}
