@@ -330,7 +330,20 @@ export default function PresetEditorScreen({ id }: { id: string }) {
             </div>
           ) : (
             <div className="stack">
-              <div className="row">
+              <div className="slot-target-summary">
+                <div>
+                  <b>1~6번 디스크별 목표 명중</b>
+                  <span className="field-hint" style={{ display: 'block' }}>
+                    각 칸에 1~9 사이 정수를 직접 입력하세요. 입력한 값은 디스크 번호별로 저장됩니다.
+                  </span>
+                </div>
+                <div className="slot-target-total">
+                  합계 <b>{draft.slotTargets.reduce((a, b) => a + b, 0)}</b> · 평균{' '}
+                  <b>{(draft.slotTargets.reduce((a, b) => a + b, 0) / 6).toFixed(1)}</b>
+                </div>
+              </div>
+
+              <div className="row" style={{ flexWrap: 'wrap' }}>
                 <span className="small muted">전체에 적용할 값</span>
                 {[2, 3, 4, 5].map((v) => (
                   <Chip key={v} onClick={() => quickFill(v)} title="1~6번 전체에 적용">
@@ -339,37 +352,41 @@ export default function PresetEditorScreen({ id }: { id: string }) {
                 ))}
                 <Chip onClick={() => setDraft(withAllSlotTargets(draft, 3))}>초기화(3)</Chip>
               </div>
-              <div className="per-slot">
-                {[1, 2, 3, 4, 5, 6].map((slot) => (
-                  <div className="slot-row" key={slot}>
-                    <div className="slot-name">
-                      {SLOT_LABEL[slot]}
-                      <small>{draft.slotMainGoals[slot]?.map((m) => mainStatLabel(m)).join(' · ') || '권장 주옵션 없음'}</small>
+
+              <div className="slot-target-grid">
+                {[1, 2, 3, 4, 5, 6].map((slot) => {
+                  const mainGoals = draft.slotMainGoals[slot]?.map((m) => mainStatLabel(m)).join(' · ');
+                  return (
+                    <div className="slot-target-card" key={slot}>
+                      <div className="slot-target-head">
+                        <span className="slot-target-no">{slot}번</span>
+                        <span className="slot-target-kind">{slot <= 3 ? '고정 주옵션' : '주옵션 풀'}</span>
+                      </div>
+                      <div className="slot-target-name" title={mainGoals || '권장 주옵션 없음'}>
+                        {mainGoals || '권장 주옵션 없음'}
+                      </div>
+                      <div className="slot-target-control">
+                        <NumberInput
+                          ariaLabel={`${slot}번 디스크 목표 명중`}
+                          value={draft.slotTargets[slot - 1]}
+                          min={1}
+                          max={9}
+                          step={1}
+                          suffix="명중"
+                          onChange={(v) => setDraft((d) => (d ? withSlotTarget(d, slot, v) : d))}
+                        />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => quickFill(draft.slotTargets[slot - 1])}
+                          title={`${slot}번 값을 1~6번 전체에 적용`}
+                        >
+                          전체 적용
+                        </Button>
+                      </div>
                     </div>
-                    <div className="stack" style={{ gap: 4, minWidth: 220, flex: 1 }}>
-                      <RangeInput
-                        ariaLabel={`${slot}번 목표 명중`}
-                        value={draft.slotTargets[slot - 1]}
-                        min={1}
-                        max={9}
-                        onChange={(v) => setDraft((d) => (d ? withSlotTarget(d, slot, v) : d))}
-                        suffix="명중"
-                      />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => quickFill(draft.slotTargets[slot - 1])}
-                        title="이 값을 전체 디스크 번호에 적용"
-                      >
-                        이 값을 전체에 적용
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="field-hint">
-                합계 {draft.slotTargets.reduce((a, b) => a + b, 0)} · 평균{' '}
-                {(draft.slotTargets.reduce((a, b) => a + b, 0) / 6).toFixed(1)}
+                  );
+                })}
               </div>
             </div>
           )}

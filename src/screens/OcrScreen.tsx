@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgePill, Button, Card, Chip, Empty, Field, IssueList, NumericInput, Progress, Stat, Toggle } from '../components/ui';
 import { MAIN_STAT_LABEL, SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatLabel } from '../lib/defs';
-import { OCR_PROVIDER_NOTE, parseOcrText, pickBestParse, type ParsedRow, type ParseResult } from '../lib/ocr';
+import { OCR_PROVIDER_NOTE, mergeParseResults, parseOcrText, type ParsedRow, type ParseResult } from '../lib/ocr';
+import { cropPixels, cropsFor, type OcrCrop } from '../lib/ocrLayout';
 import { repairDisk } from '../lib/disk';
 import { fmtDateTime, pct } from '../lib/format';
 import { navigate } from '../lib/router';
@@ -29,13 +30,58 @@ function hashString(s: string): number {
   return h;
 }
 
+function loadImageFile(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('이미지 파일을 열지 못했습니다.'));
+    };
+    img.src = url;
+  });
+}
+
+/** 스트레치된 명암에서 Otsu 임계값을 구한다. */
+function otsuThreshold(hist: Uint32Array, total: number): number {
+  let sum = 0;
+  for (let i = 0; i < 256; i += 1) sum += i * hist[i];
+  let sumB = 0;
+  let weightB = 0;
+  let best = 0;
+  let threshold = 127;
+  for (let i = 0; i < 256; i += 1) {
+    weightB += hist[i];
+    if (weightB === 0) continue;
+    const weightF = total - weightB;
+    if (weightF === 0) break;
+    sumB += i * hist[i];
+    const meanB = sumB / weightB;
+    const meanF = (sum - sumB) / weightF;
+    const between = weightB * weightF * (meanB - meanF) ** 2;
+    if (between > best) {
+      best = between;
+      threshold = i;
+    }
+  }
+  return threshold;
+}
+
 export default function OcrScreen() {
   const { data, setDisk, setSettings, flash } = useStore();
   const preset = useActivePreset();
   const profile = useActiveProfile();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const workerRef = useRef<{ recognize: (img: unknown) => Promise<{ data?: { text?: string } }>; terminate: () => Promise<void> } | null>(null);
+  const workerRef = useRef<{
+    recognize: (img: unknown) => Promise<{ data?: { text?: string } }>;
+    setParameters?: (params: Record<string, string>) => Promise<unknown>;
+    terminate: () => Promise<void>;
+  } | null>(null);
   const analyzingRef = useRef(false);
   const lastFrameRef = useRef<{ hash: number; at: number } | null>(null);
   const captureRef = useRef<() => void>(() => {});
@@ -146,12 +192,27 @@ export default function OcrScreen() {
     setEngineMsg('');
     try {
       const url = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
-      const mod = (await import(/* @vite-ignore */ url)) as { createWorker: (lang: string) => Promise<unknown> };
+      type CreateWorker = (lang: string) => Promise<unknown>;
+      const mod = (await import(/* @vite-ignore */ url)) as {
+        createWorker?: CreateWorker;
+        default?: { createWorker?: CreateWorker };
+      };
+      // tesseract.esm.min.js는 createWorker를 default 아래에만 노출하는 빌드가 있다.
+      const createWorker = mod.createWorker ?? mod.default?.createWorker;
+      if (!createWorker) throw new Error('CDN 모듈에서 createWorker를 찾지 못했습니다.');
       const lang = data.settings.ocrLanguage === 'ko' ? 'kor+eng' : 'eng';
-      const worker = (await mod.createWorker(lang)) as {
+      const worker = (await createWorker(lang)) as {
         recognize: (img: unknown) => Promise<{ data?: { text?: string } }>;
+        setParameters?: (params: Record<string, string>) => Promise<unknown>;
         terminate: () => Promise<void>;
       };
+      // 상세 패널은 옵션 목록이 한 블록으로 보이므로 PSM 6(단일 블록)이 유리하다.
+      // 공백 보존은 '치명타 확률 2.4%'처럼 이름과 수치를 한 줄에서 분리하는 데 필요하다.
+      try {
+        await worker.setParameters?.({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+      } catch {
+        // Tesseract 버전에 따라 setParameters가 없거나 일부 키를 무시할 수 있다.
+      }
       workerRef.current = worker;
       setEngine('ready');
       setEngineMsg(`OCR 엔진 준비 완료 (언어: ${lang}). 이미지는 브라우저 안에서만 처리됩니다.`);
@@ -223,10 +284,11 @@ export default function OcrScreen() {
         setOcrState('error');
         return;
       }
-      const bestParsed = pickBestParse(results.map((r) => r.parsed));
-      const best = results.find((r) => r.parsed === bestParsed) ?? results[0];
-      setRawText(best.text);
-      applyText(best.text, best.parsed);
+      // 상세 패널/중앙 크롭/이진화 결과를 합쳐 한 크롭에서 놓친 옵션을 보완한다.
+      const merged = mergeParseResults(results.map((r) => r.parsed));
+      const combinedText = results.map((r) => r.text.trim()).filter(Boolean).join('\n');
+      setRawText(combinedText);
+      applyText(combinedText, merged);
       setOcrState('done');
       setLastAt(Date.now());
     } catch (e) {
@@ -238,42 +300,51 @@ export default function OcrScreen() {
   };
 
   /**
-   * 화면/카메라 프레임에서 부옵션 영역만 잘라 확대하고,
-   * 명암 스트레치(+선택적 이진화)로 Tesseract가 읽기 쉬운 형태를 만든다.
+   * 화면/카메라 프레임에서 ZZZ 상세 패널 영역을 잘라 확대하고,
+   * 명암 스트레치 + Otsu 이진화로 Tesseract가 읽기 쉬운 형태를 만든다.
+   *
+   * 화면 공유는 오른쪽 상세 패널(주옵션 1줄 + 부옵션 4줄)을 우선 사용하고,
+   * 위치가 다른 창에 대비해 중앙/넓은 크롭도 후보로 남긴다.
    */
-  const capture = (manual = false) => {
-    const video = videoRef.current;
-    if (!video || camState !== 'on' || video.videoWidth === 0) return;
-    if (engine !== 'ready') {
-      setOcrError('카메라 인식에는 OCR 엔진이 필요합니다. “OCR 엔진 불러오기”를 눌러주세요. (텍스트 붙여넣기는 엔진 없이 동작)');
-      return;
-    }
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    const cropW = Math.round(vw * (source === 'screen' ? 0.74 : 0.92));
-    const cropH = Math.round(vh * (source === 'screen' ? 0.6 : 0.5));
-    const sx = Math.max(0, Math.round((vw - cropW) / 2));
-    const sy = Math.max(0, Math.round((vh - cropH) / 2));
-    const scale = Math.min(3, Math.max(1.4, 1200 / Math.max(1, cropW)));
+  const buildVariants = (
+    image: CanvasImageSource,
+    width: number,
+    height: number,
+    kind: 'camera' | 'screen',
+    manual: boolean,
+  ): string[] => {
+    const specs: OcrCrop[] = cropsFor(kind, width / Math.max(1, height));
+    const selected = manual ? specs : specs.slice(0, 1);
+    const out: string[] = [];
 
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(cropW * scale));
-    canvas.height = Math.max(1, Math.round(cropH * scale));
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
-    const base = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const total = canvas.width * canvas.height;
+    for (const spec of selected) {
+      const { sx, sy, sw, sh } = cropPixels(width, height, spec);
+      const scale = Math.min(3, Math.max(1.5, 1500 / Math.max(1, sw)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(sw * scale));
+      canvas.height = Math.max(1, Math.round(sh * scale));
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) continue;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-    const render = (binary: boolean): string => {
-      const img = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
-      const d = img.data;
-      const hist = new Array<number>(256).fill(0);
-      for (let i = 0; i < d.length; i += 4) {
-        hist[Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])] += 1;
+      if (!data.settings.ocrPreprocess) {
+        out.push(canvas.toDataURL('image/jpeg', 0.92));
+        continue;
       }
+
+      const base = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const total = canvas.width * canvas.height;
+      const gray = new Uint8ClampedArray(total);
+      const hist = new Uint32Array(256);
+      for (let i = 0, p = 0; i < base.data.length; i += 4, p += 1) {
+        const g = Math.round(0.299 * base.data[i] + 0.587 * base.data[i + 1] + 0.114 * base.data[i + 2]);
+        gray[p] = g;
+        hist[g] += 1;
+      }
+
+      // 상·하위 2%를 잘라 배경/테두리 영향을 줄인다.
       let lo = 0;
       let hi = 255;
       let acc = 0;
@@ -293,28 +364,60 @@ export default function OcrScreen() {
         }
       }
       const span = Math.max(1, hi - lo);
+
+      const stretched = new Uint8ClampedArray(total);
       let sum = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        sum += Math.max(0, Math.min(255, ((g - lo) / span) * 255));
+      for (let p = 0; p < total; p += 1) {
+        const v = Math.max(0, Math.min(255, ((gray[p] - lo) / span) * 255));
+        stretched[p] = v;
+        sum += v;
       }
       const mean = sum / total;
+      // 어두운 게임 UI는 흰 배경/검은 글자로 반전해야 Tesseract가 안정적이다.
       const invert = mean < 128;
-      const thr = Math.max(80, Math.min(210, (invert ? 255 - mean : mean) * 0.86));
-      for (let i = 0; i < d.length; i += 4) {
-        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        let v = Math.max(0, Math.min(255, ((g - lo) / span) * 255));
-        if (invert) v = 255 - v;
-        if (binary) v = v > thr ? 255 : 0;
-        d[i] = v;
-        d[i + 1] = v;
-        d[i + 2] = v;
+      const values = new Uint8ClampedArray(total);
+      const binaryHist = new Uint32Array(256);
+      for (let p = 0; p < total; p += 1) {
+        const v = invert ? 255 - stretched[p] : stretched[p];
+        values[p] = v;
+        binaryHist[v] += 1;
       }
-      ctx.putImageData(img, 0, 0);
-      return canvas.toDataURL('image/jpeg', 0.92);
-    };
+      const threshold = otsuThreshold(binaryHist, total);
 
-    const variants = data.settings.ocrPreprocess ? (manual ? [render(false), render(true)] : [render(false)]) : [canvas.toDataURL('image/jpeg', 0.92)];
+      const render = (binary: boolean): string => {
+        const img = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
+        const d = img.data;
+        for (let p = 0; p < total; p += 1) {
+          const v = binary ? (values[p] > threshold ? 255 : 0) : values[p];
+          const i = p * 4;
+          d[i] = v;
+          d[i + 1] = v;
+          d[i + 2] = v;
+        }
+        ctx.putImageData(img, 0, 0);
+        return canvas.toDataURL('image/jpeg', 0.92);
+      };
+
+      out.push(render(false));
+      if (manual) out.push(render(true));
+    }
+
+    return Array.from(new Set(out));
+  };
+
+  const capture = (manual = false) => {
+    const video = videoRef.current;
+    if (!video || camState !== 'on' || video.videoWidth === 0) return;
+    if (engine !== 'ready') {
+      setOcrError('카메라 인식에는 OCR 엔진이 필요합니다. “OCR 엔진 불러오기”를 눌러주세요. (텍스트 붙여넣기는 엔진 없이 동작)');
+      return;
+    }
+
+    const variants = buildVariants(video, video.videoWidth, video.videoHeight, source, manual);
+    if (variants.length === 0) {
+      setOcrError('캡처 영역을 만들지 못했습니다. 화면 공유/카메라 상태를 확인하세요.');
+      return;
+    }
     const hash = hashString(variants[0].slice(0, 2000) + variants[0].length);
     const now = Date.now();
     if (lastFrameRef.current && lastFrameRef.current.hash === hash && now - lastFrameRef.current.at < 1500) {
@@ -323,6 +426,25 @@ export default function OcrScreen() {
     }
     lastFrameRef.current = { hash, at: now };
     void recognizeImage(variants);
+  };
+
+  /** 업로드한 스크린샷도 화면 공유와 같은 상세 패널 크롭·전처리를 거친다. */
+  const recognizeUpload = async (file: File) => {
+    if (engine !== 'ready') {
+      setOcrError('이미지 인식에는 OCR 엔진이 필요합니다. “OCR 엔진 불러오기”를 먼저 실행하세요.');
+      return;
+    }
+    setOcrError(null);
+    try {
+      const img = await loadImageFile(file);
+      const kind = img.naturalWidth / Math.max(1, img.naturalHeight) >= 1.4 ? 'screen' : 'camera';
+      const variants = buildVariants(img, img.naturalWidth, img.naturalHeight, kind, true);
+      if (variants.length === 0) throw new Error('이미지에서 인식 영역을 만들지 못했습니다.');
+      await recognizeImage(variants);
+    } catch (e) {
+      setOcrError(`이미지 인식 준비 중 오류: ${(e as Error).message}`);
+      setOcrState('error');
+    }
   };
   captureRef.current = () => capture(false);
 
@@ -445,7 +567,7 @@ export default function OcrScreen() {
                   {camState === 'starting' ? '카메라 권한을 요청하는 중…' : camState === 'error' ? '카메라를 사용할 수 없습니다' : '카메라가 꺼져 있습니다'}
                 </div>
               )}
-              {camState === 'on' && <div className="guide-box" />}
+              {camState === 'on' && <div className={`guide-box${source === 'screen' ? ' guide-box-detail' : ''}`} />}
             </div>
 
             {camError && <div className="banner"><span>⚠</span><div>{camError}</div></div>}
@@ -472,8 +594,8 @@ export default function OcrScreen() {
                   )}
                 </>
               )}
-              <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
-                이미지 업로드
+              <label className="btn btn-sm" style={{ cursor: 'pointer' }} title="스크린샷은 오른쪽 상세 패널을 자동으로 크롭합니다">
+                이미지 업로드 (자동 크롭)
                 <input
                   type="file"
                   accept="image/*"
@@ -482,12 +604,7 @@ export default function OcrScreen() {
                     const f = e.target.files?.[0];
                     e.target.value = '';
                     if (!f) return;
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      void recognizeImage(String(reader.result ?? ''));
-                    };
-                    reader.onerror = () => setOcrError('이미지를 읽지 못했습니다.');
-                    reader.readAsDataURL(f);
+                    await recognizeUpload(f);
                   }}
                 />
               </label>
@@ -509,9 +626,9 @@ export default function OcrScreen() {
             </div>
             <p className="field-hint">
               {source === 'screen'
-                ? '화면 공유 중 — 공유할 게임 창을 선택하면 중앙 영역을 1~2초 간격으로 인식합니다. 영역 캡처(CropTarget)는 Chrome 계열에서만 지원됩니다.'
+                ? '화면 공유 중 — 오른쪽 상세 패널(주옵션·부옵션)을 우선 크롭하고, 필요하면 중앙/넓은 영역도 함께 확인합니다. 자동 인식은 1~2초 간격으로 상세 패널만 읽습니다.'
                 : `감지 장치 ${devices.length}개 · 현재 방향 ${facing === 'environment' ? '후면' : '전면'}`}{' '}
-              · 중복 프레임은 1.5초 내 재인식하지 않습니다.
+              · 상세 패널·가운데·넓은 영역을 나눠 읽고 결과를 합칩니다. 중복 프레임은 1.5초 내 재인식하지 않습니다.
             </p>
           </div>
         </Card>
@@ -528,7 +645,11 @@ export default function OcrScreen() {
             </div>
             <div className="kv">
               <span>전처리</span>
-              <span>{data.settings.ocrPreprocess ? '켜짐(흑백 대비)' : '꺼짐'}</span>
+              <span>{data.settings.ocrPreprocess ? '켜짐(대비 + Otsu 이진화)' : '꺼짐'}</span>
+            </div>
+            <div className="kv">
+              <span>인식 영역</span>
+              <span>오른쪽 상세 패널 우선 · 중앙/넓은 영역 보조</span>
             </div>
             <div className="row">
               <Button onClick={() => void loadEngine()} disabled={engine === 'loading'}>
@@ -546,7 +667,7 @@ export default function OcrScreen() {
             </div>
             <Toggle
               label="흑백 대비 전처리"
-              hint="크롭·확대 후 명암을 늘리고, 어두운 화면은 반전해 인식률을 보정합니다."
+              hint="상세 패널을 크롭·확대한 뒤 명암을 늘리고, 어두운 화면은 반전한 뒤 Otsu 이진화합니다."
               checked={data.settings.ocrPreprocess}
               onChange={(v) => setSettings({ ocrPreprocess: v })}
             />

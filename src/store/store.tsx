@@ -19,6 +19,7 @@ import type {
   UpgradeRecord,
 } from '../lib/types';
 import { uid } from '../lib/util';
+import { normalizeSlotTargets } from '../lib/preset';
 import { setDisplayDecimals } from '../lib/format';
 
 const KEY = 'diski.net.data.v1';
@@ -53,7 +54,17 @@ export function migrate(raw: unknown): { data: AppData; warning?: string } {
   const settings = { ...base.settings, ...(r.settings ?? {}) } as Settings;
   const presetsRaw = Array.isArray(r.presets) ? (r.presets as Preset[]) : [];
   // 구버전 프리셋에 없는 신규 기초 수치 필드를 0(미입력)으로 채운다.
-  const presets: Preset[] = presetsRaw.map((p) => ({ ...p, base: { ...emptyBase(), ...(p.base ?? {}) } }));
+  // 슬롯별 목표는 저장 데이터가 짧아도 항상 6개(1~6번)로 보정한다.
+  const presets: Preset[] = presetsRaw.map((p) => {
+    const uniformTarget = Math.min(9, Math.max(1, Math.round(Number.isFinite(p.uniformTarget) ? p.uniformTarget : 4)));
+    return {
+      ...p,
+      base: { ...emptyBase(), ...(p.base ?? {}) },
+      targetMode: p.targetMode === 'perSlot' ? 'perSlot' : 'uniform',
+      uniformTarget,
+      slotTargets: normalizeSlotTargets(p.slotTargets, uniformTarget),
+    };
+  });
   const data: AppData = {
     version: SCHEMA_VERSION,
     presets,
@@ -180,7 +191,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...src,
         id: uid('pre'),
         name: `${src.name} 복사`,
-        slotTargets: [...src.slotTargets],
+        slotTargets: normalizeSlotTargets(src.slotTargets, src.uniformTarget),
         setIds: [...src.setIds],
         slotMainGoals: JSON.parse(JSON.stringify(src.slotMainGoals)),
         weights: { ...src.weights },

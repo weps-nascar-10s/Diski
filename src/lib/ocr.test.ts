@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchName, parseOcrText, pickBestParse } from './ocr';
+import { matchName, mergeParseResults, parseOcrText, pickBestParse } from './ocr';
 
 describe('OCR 이름 매칭', () => {
   it('공격력은 % 유무에 따라 공%와 정수로 갈린다', () => {
@@ -90,5 +90,61 @@ describe('OCR 행 파싱 개선', () => {
   it('중복 옵션은 신뢰도가 높은 한 행만 남긴다', () => {
     const res = parseOcrText('공격력 19\n공격력 23');
     expect(res.rows.filter((r) => r.statId === 'atkFlat')).toHaveLength(1);
+  });
+
+  it('게임 UI의 레벨·등급·슬롯·강화 텍스트를 무시한다', () => {
+    const res = parseOcrText('S급\nLv. 15\n4번\n+15\n치명타 확률 2.4%\n공격력 19');
+    expect(res.rows.map((r) => r.statId)).toEqual(['critRate', 'atkFlat']);
+    expect(res.warnings).toHaveLength(0);
+  });
+
+  it('옵션명이 두 줄로 쪼개져도 합쳐서 읽는다', () => {
+    expect(parseOcrText('이상\n마스터리 9').rows[0]).toMatchObject({
+      statId: 'anomalyMastery',
+      value: 9,
+    });
+    expect(parseOcrText('치명타\n확률 2.4%').rows[0]).toMatchObject({
+      statId: 'critRate',
+      value: 2.4,
+    });
+    expect(parseOcrText('이상\n장악력 30%').mainCandidate).toMatchObject({
+      statId: 'anomalyProficiencyPct',
+      value: 30,
+    });
+  });
+
+  it('한 줄에 두 옵션이 여러 칸 공백으로 붙어 있어도 나눈다', () => {
+    const res = parseOcrText('공격력 19    치명타 확률 2.4%');
+    expect(res.rows.map((r) => r.statId)).toEqual(['atkFlat', 'critRate']);
+  });
+
+  it('숫자 사이에 낀 공백과 퍼센트 공백을 정규화한다', () => {
+    const res = parseOcrText('치명타 확률 2 . 4 %');
+    expect(res.rows[0].statId).toBe('critRate');
+    expect(res.rows[0].value).toBeCloseTo(2.4, 4);
+    expect(res.rows[0].needsReview).toBe(false);
+  });
+
+  it('서로 다른 크롭의 결과를 합쳐 누락된 옵션을 보완한다', () => {
+    const detail = parseOcrText('치명타 확률 2.4%\n공격력 19');
+    const wide = parseOcrText('관통 9\n공격력 23');
+    const merged = mergeParseResults([detail, wide]);
+    expect(merged.rows).toHaveLength(3);
+    expect(merged.rows.find((r) => r.statId === 'penFlat')?.value).toBe(9);
+    expect(merged.rows.find((r) => r.statId === 'atkFlat')?.value).toBe(19);
+  });
+
+  it('여러 크롭 중 하나만 주옵션을 읽어도 주옵션 후보를 유지한다', () => {
+    const weak = parseOcrText('공격력 19');
+    const main = parseOcrText('치명타 피해 48%');
+    expect(mergeParseResults([weak, main]).mainCandidate?.statId).toBe('critDmg');
+  });
+
+  it('주옵션으로 판정된 옵션은 부옵션 목록에서 제거한다', () => {
+    const main = parseOcrText('이상 마스터리 92\n공격력 19');
+    const sub = parseOcrText('이상 마스터리 9\n관통 9');
+    const merged = mergeParseResults([main, sub]);
+    expect(merged.mainCandidate?.statId).toBe('anomalyMastery');
+    expect(merged.rows.map((r) => r.statId)).toEqual(['atkFlat', 'penFlat']);
   });
 });

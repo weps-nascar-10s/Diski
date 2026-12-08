@@ -47,6 +47,37 @@ const cleanLine = (s: string): string => {
   return out.replace(/\s+/g, ' ').trim();
 };
 
+/**
+ * ZZZ 상세 화면에는 옵션과 무관한 UI 텍스트가 섞인다.
+ * 레벨·등급·슬롯·강화 표시를 먼저 제거해야 옵션명 매칭이 흔들리지 않는다.
+ */
+function stripUiNoise(line: string): string {
+  let out = line;
+  // 'Lv.15 S급'처럼 잡음이 연속으로 붙는 경우가 있어 안정될 때까지 반복한다.
+  for (let i = 0; i < 3; i += 1) {
+    const next = out
+      .replace(/^\s*[SAB]\s*급\s*/i, '')
+      .replace(/^\s*Lv\.?\s*\d+\s*/i, '')
+      .replace(/^\s*\d+\s*번\s*/i, '')
+      .replace(/^\s*\d+\s*성\s*/i, '')
+      .replace(/^\s*(?:디스크|드라이브\s*디스크)\s*/i, '')
+      .replace(/^\s*(?:레벨|강화)\s*\+?\s*\d+\s*$/i, '')
+      .replace(/^\s*\+\s*\d{1,2}\s*$/, '')
+      .replace(/^\s*(?:주옵션|부옵션|옵션|장착|세트)\s*$/i, '')
+      .trim();
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/** '2 . 4 %'처럼 OCR이 숫자 사이를 띄운 경우를 붙인다. */
+function normalizeNumberSpacing(line: string): string {
+  return line
+    .replace(/(\d)\s*([.,])\s*(\d)/g, '$1$2$3')
+    .replace(/(\d)\s*%/g, '$1%');
+}
+
 /* ------------------------------------------------------------------ */
 /* 이름 매칭 (정확 + 편집거리 퍼지)                                     */
 /* ------------------------------------------------------------------ */
@@ -225,11 +256,26 @@ function resolveType(
   return { ok: true, needsReview: false, reason: '' };
 }
 
-/** 한 줄에 옵션명이 2개 이상이면 분리한다(OCR이 세로 목록을 한 줄로 합친 경우). */
-function splitSegments(line: string): string[] {
-  const rough = line.split(/\s{2,}|\t|\|/).filter((s) => s.trim());
-  if (rough.length > 1) return rough;
-  return [line];
+/**
+ * OCR이 '이상' / '마스터리 9'처럼 옵션명을 두 줄로 쪼갠 경우를 합친다.
+ * 숫자가 없는 짧은 줄 + 숫자가 있는 다음 줄 조합만 대상으로 한다.
+ */
+function mergeSplitLines(lines: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const next = lines[i + 1];
+    if (!parseNumber(line) && next && parseNumber(next) && !matchName(next)) {
+      const combined = `${line} ${next}`.trim();
+      if (matchName(combined)) {
+        out.push(combined);
+        i += 1;
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -245,11 +291,16 @@ export function parseOcrText(
   let mainCandidate: ParsedRow | null = null;
   const existing = new Set(opts.existing ?? []);
 
+  // cleanLine이 공백을 하나로 줄이기 전에, OCR이 한 줄에 붙여 놓은
+  // '공격력 19    치명타 확률 2.4%' 같은 구간을 먼저 나눈다.
   const rawLines = text
     .split(/\r?\n/)
+    .flatMap((line) => line.split(/\s{2,}|\t|\|/))
     .map(cleanLine)
+    .map(stripUiNoise)
+    .map(normalizeNumberSpacing)
     .filter(Boolean);
-  const lines = rawLines.flatMap(splitSegments);
+  const lines = mergeSplitLines(rawLines);
 
   let pendingName: NameMatch | null = null;
   let pendingRaw = '';
@@ -361,6 +412,45 @@ export function pickBestParse(results: ParseResult[]): ParseResult {
   let best = results[0];
   for (const r of results) if (score(r) > score(best)) best = r;
   return best;
+}
+
+/**
+ * 상세 패널/중앙 크롭처럼 여러 영역의 결과를 합친다.
+ * 같은 옵션은 신뢰도가 높은 행을 남기고, 서로 다른 옵션은 모두 살린다.
+ */
+export function mergeParseResults(results: ParseResult[]): ParseResult {
+  const rows: ParsedRow[] = [];
+  const byId = new Map<string, number>();
+  let mainCandidate: ParsedRow | null = null;
+  const warnings: string[] = [];
+
+  for (const result of results) {
+    for (const row of result.rows) {
+      const key = String(row.statId);
+      const index = byId.get(key);
+      if (index == null) {
+        byId.set(key, rows.length);
+        rows.push(row);
+      } else if (row.confidence > rows[index].confidence) {
+        rows[index] = row;
+      }
+    }
+    if (result.mainCandidate && (!mainCandidate || result.mainCandidate.confidence > mainCandidate.confidence)) {
+      mainCandidate = result.mainCandidate;
+    }
+    for (const warning of result.warnings) {
+      if (!warnings.includes(warning)) warnings.push(warning);
+    }
+  }
+
+  // 같은 옵션이 한 크롭에서는 주옵션, 다른 크롭에서는 부옵션으로 읽히면
+  // 주옵션 판정을 우선하고 부옵션 목록에서는 제거한다(한 디스크에 동시에 존재할 수 없음).
+  const mainId = mainCandidate?.statId;
+  return {
+    rows: mainId ? rows.filter((row) => row.statId !== mainId) : rows,
+    mainCandidate,
+    warnings,
+  };
 }
 
 export const OCR_PROVIDER_NOTE =

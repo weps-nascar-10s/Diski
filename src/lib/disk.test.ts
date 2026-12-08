@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeDisk, makePreset } from './defs';
 import { describeDiskChange, repairDisk, slotChange } from './disk';
-import { withTargetForSlot } from './preset';
+import { normalizeSlotTargets, withSlotTarget, withTargetForSlot } from './preset';
 import type { DiskState } from './types';
 
 const baseDisk = (): DiskState => ({
@@ -56,5 +56,14 @@ describe('공통 목표 명중 편집', () => {
     expect(next.slotTargets[1]).toBe(7);
     expect(next.slotTargets[0]).toBe(p.slotTargets[0]);
     expect(next.uniformTarget).toBe(p.uniformTarget);
+  });
+
+  it('저장된 슬롯 목표가 짧아도 1~6번 6개로 보정한다', () => {
+    expect(normalizeSlotTargets([5], 4)).toEqual([5, 4, 4, 4, 4, 4]);
+    expect(normalizeSlotTargets(undefined, 2)).toEqual([2, 2, 2, 2, 2, 2]);
+    const p = makePreset('p1', '테스트');
+    const next = withSlotTarget({ ...p, slotTargets: [] }, 6, 8);
+    expect(next.slotTargets).toHaveLength(6);
+    expect(next.slotTargets[5]).toBe(8);
   });
 });
