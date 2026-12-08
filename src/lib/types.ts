@@ -118,6 +118,9 @@ export interface DiskState {
 
 export type BadgeId = 'achieved' | 'strong' | 'possible' | 'discouraged' | 'discard';
 
+/** 사용자가 기록한 실제 결과. 미기록(undefined)은 추천 정확도 집계에서 제외한다. */
+export type RecordOutcome = 'keep' | 'discard';
+
 export interface HitAnalysis {
   hits: number;
   target: number;
@@ -227,6 +230,8 @@ export interface UpgradeRecord {
   seed: number;
   modelVersion: string;
   badge: BadgeId;
+  /** 실제 유지/폐기 결과. 구버전 기록에는 없을 수 있다. */
+  actualOutcome?: RecordOutcome;
   notes: string;
   tags: string[];
 }

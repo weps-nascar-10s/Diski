@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Field, Modal } from './ui';
+import { Button, Field, Modal, Segment } from './ui';
+import type { RecordOutcome } from '../lib/types';
 
 export function SaveRecordModal({
   open,
@@ -12,17 +13,19 @@ export function SaveRecordModal({
   onClose: () => void;
   defaultName: string;
   summary: React.ReactNode;
-  onSave: (name: string, notes: string, tags: string[]) => void;
+  onSave: (name: string, notes: string, tags: string[], actualOutcome?: RecordOutcome) => void;
 }) {
   const [name, setName] = useState(defaultName);
   const [notes, setNotes] = useState('');
   const [tags, setTags] = useState('');
+  const [actualOutcome, setActualOutcome] = useState<RecordOutcome | ''>('');
 
   useEffect(() => {
     if (open) {
       setName(defaultName);
       setNotes('');
       setTags('');
+      setActualOutcome('');
     }
   }, [open, defaultName]);
 
@@ -46,6 +49,7 @@ export function SaveRecordModal({
                   .split(',')
                   .map((t) => t.trim())
                   .filter(Boolean),
+                actualOutcome || undefined,
               );
               onClose();
             }}
@@ -63,6 +67,18 @@ export function SaveRecordModal({
         {summary}
         <Field label="기록 이름">
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+        </Field>
+        <Field label="실제 결과" hint="유지/폐기를 기록하면 통계의 추천 정확도에 반영됩니다. 나중에 기록 화면에서도 바꿀 수 있습니다.">
+          <Segment
+            ariaLabel="실제 결과"
+            value={actualOutcome}
+            options={[
+              { value: '', label: '미기록' },
+              { value: 'keep', label: '유지' },
+              { value: 'discard', label: '폐기' },
+            ]}
+            onChange={setActualOutcome}
+          />
         </Field>
         <Field label="메모">
           <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="선택" />

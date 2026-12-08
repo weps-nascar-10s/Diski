@@ -4,6 +4,7 @@ import { substatLabel } from '../lib/defs';
 import { fmt, fmtDateTime, pct } from '../lib/format';
 import { wilson } from '../lib/util';
 import { BADGE_LABEL } from '../lib/badge';
+import { outcomeCounts, recommendationAccuracy, recommendationRows, strongRecommendationSuccess } from '../lib/recordStats';
 import { navigate } from '../lib/router';
 import { useStore } from '../store/store';
 
@@ -70,7 +71,25 @@ export default function StatsScreen() {
         if (st.action !== 'stop' && st.substatId) optionRolls[st.substatId] = (optionRolls[st.substatId] ?? 0) + 1;
       }
     }
-    return { n, meanScore, maxScore, minScore, meanHits, goalCount, ci, gradeCounts, bins, slots, sets, presets, optionRolls };
+    return {
+      n,
+      meanScore,
+      maxScore,
+      minScore,
+      meanHits,
+      goalCount,
+      ci,
+      gradeCounts,
+      bins,
+      slots,
+      sets,
+      presets,
+      optionRolls,
+      outcomes: outcomeCounts(records),
+      accuracy: recommendationAccuracy(records),
+      strong: strongRecommendationSuccess(records),
+      recommendationRows: recommendationRows(records),
+    };
   }, [records]);
 
   const gradeEntries = Object.entries(stats.gradeCounts).sort((a, b) => b[1] - a[1]);
@@ -127,7 +146,120 @@ export default function StatsScreen() {
         <Stat label="목표 달성률" value={stats.n ? pct(stats.goalCount / stats.n) : '데이터 없음'} sub={stats.n ? `${stats.goalCount} / ${stats.n}건` : undefined} />
         <Stat label="달성률 95% 구간" value={stats.n ? `${pct(stats.ci.low, 1)} ~ ${pct(stats.ci.high, 1)}` : '데이터 없음'} sub="윌슨 구간" />
         <Stat label="최근 기록" value={<span className="tiny">{data.records[0] ? fmtDateTime(data.records[0].createdAt) : '없음'}</span>} />
+        <Stat
+          label="실제 결과 기록"
+          value={`${stats.outcomes.recorded} / ${stats.n}`}
+          sub={stats.outcomes.unrecorded > 0 ? '미기록은 정확도 제외' : '모두 기록됨'}
+        />
+        <Stat label="성공(유지) / 실패(폐기)" value={`${stats.outcomes.keep} / ${stats.outcomes.discard}`} sub="사용자 실제 결과" />
+        <Stat
+          label="추천 정확도"
+          value={stats.accuracy.accuracy == null ? '데이터 없음' : pct(stats.accuracy.accuracy)}
+          sub={stats.accuracy.directional > 0 ? `${stats.accuracy.correct} / ${stats.accuracy.directional}건 방향성 판정` : '방향성 판정 기록 없음'}
+          tone={stats.accuracy.accuracy == null ? undefined : stats.accuracy.accuracy >= 0.5 ? 'ok' : 'warn'}
+        />
+        <Stat
+          label="강력 추천 성공률"
+          value={stats.strong.successRate == null ? '데이터 없음' : pct(stats.strong.successRate)}
+          sub={stats.strong.recorded > 0 ? `${stats.strong.kept} / ${stats.strong.recorded}건 유지` : '강력 추천 실제 결과 없음'}
+          tone={stats.strong.successRate == null ? undefined : stats.strong.successRate >= 0.5 ? 'ok' : 'warn'}
+        />
       </div>
+
+      {stats.n > 0 && (
+        <Card
+          title="추천 판정 vs 실제 결과"
+          subtitle="사용자가 기록한 유지/폐기 결과로만 계산합니다. 미기록과 ‘가능’ 보류 판정은 정확도에서 제외합니다."
+        >
+          <div className="grid grid-2">
+            <div className="list-item">
+              <div className="kv">
+                <span>실제 결과가 기록된 건</span>
+                <span>{stats.outcomes.recorded} / {stats.n}건</span>
+              </div>
+              <div className="kv">
+                <span>방향성 판정 정확도</span>
+                <span>{stats.accuracy.accuracy == null ? '데이터 없음' : `${pct(stats.accuracy.accuracy)} (${stats.accuracy.correct}/${stats.accuracy.directional})`}</span>
+              </div>
+              <div className="kv">
+                <span>보류(가능) 판정 제외</span>
+                <span>{stats.accuracy.neutral}건</span>
+              </div>
+              <p className="field-hint">
+                달성·강력 추천은 ‘유지’, 비추천·폐기는 ‘폐기’와 비교합니다. 실제 결과가 없는 기록은 성공률을 임의로 채우지 않습니다.
+              </p>
+            </div>
+            <div className="list-item">
+              <div className="kv">
+                <span>강력 추천 전체</span>
+                <span>{stats.strong.total}건</span>
+              </div>
+              <div className="kv">
+                <span>실제 결과 기록</span>
+                <span>{stats.strong.recorded}건</span>
+              </div>
+              <div className="kv">
+                <span>유지(성공) / 폐기(실패)</span>
+                <span>{stats.strong.kept} / {stats.strong.discarded}</span>
+              </div>
+              <div className="kv">
+                <span>강력 추천 실제 성공률</span>
+                <span>{stats.strong.successRate == null ? '데이터 없음' : pct(stats.strong.successRate)}</span>
+              </div>
+            </div>
+          </div>
+
+          {stats.outcomes.recorded === 0 ? (
+            <p className="field-hint">
+              아직 실제 결과 기록이 없습니다. 강화 기록 목록이나 상세 화면에서 각 기록의 ‘유지/폐기’를 선택하면 추천 정확도와 강력 추천 성공률이 계산됩니다.
+            </p>
+          ) : (
+            <>
+              <div className="table-wrap" style={{ marginTop: 10 }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>추천 판정</th>
+                      <th className="num">전체</th>
+                      <th className="num">실제 기록</th>
+                      <th className="num">유지</th>
+                      <th className="num">폐기</th>
+                      <th className="num">유지율</th>
+                      <th className="num">정확도</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stats.recommendationRows.filter((r) => r.total > 0).map((r) => (
+                      <tr key={r.badge}>
+                        <td>{r.label}</td>
+                        <td className="num">{r.total}</td>
+                        <td className="num">{r.recorded}</td>
+                        <td className="num">{r.kept}</td>
+                        <td className="num">{r.discarded}</td>
+                        <td className="num">{r.keepRate == null ? '—' : pct(r.keepRate)}</td>
+                        <td className="num">{r.accuracy == null ? '—' : pct(r.accuracy)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="bar-list" style={{ marginTop: 12 }}>
+                {stats.recommendationRows.filter((r) => r.total > 0 && r.recorded > 0).map((r) => (
+                  <li key={r.badge}>
+                    <div className="bar-row">
+                      <span className="bar-label">{r.label} · 실제 유지 {r.kept}/{r.recorded}</span>
+                      <span className="bar-value">{r.keepRate == null ? '데이터 없음' : pct(r.keepRate)}</span>
+                    </div>
+                    <div className="bar-track">
+                      <div className="bar-fill" style={{ width: `${(r.keepRate ?? 0) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </div>
+            </>
+          )}
+        </Card>
+      )}
 
       {stats.n > 0 && (
         <>

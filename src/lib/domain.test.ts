@@ -283,6 +283,7 @@ describe('공유 · CSV', () => {
       badge,
       seed: 42,
       modelVersion: 'test',
+      actualOutcome: 'keep',
     });
     const csv = recordsToCsv([rec]);
     const parsed = parseRecordsCsv(csv);
@@ -290,6 +291,7 @@ describe('공유 · CSV', () => {
     expect(parsed.records).toHaveLength(1);
     expect(parsed.records[0].name).toBe('테스트 기록');
     expect(parsed.records[0].finalScore).toBe(rec.finalScore);
+    expect(parsed.records[0].actualOutcome).toBe('keep');
     expect(parsed.fullRestoreCount).toBe(1);
     expect(parsed.warnings.join(' ')).toContain('원본데이터');
   });
@@ -351,9 +353,9 @@ describe('공유 · CSV', () => {
 
   it('원본 JSON 열이 없는 예전 CSV는 요약 복원으로 경고한다', () => {
     const header =
-      '이름,날짜,슬롯,세트,주옵션,초기 부옵션,최종 부옵션,단계 수,최종 유효 명중,목표,달성,최종 점수,등급,프리셋,프로필,시드,모델 버전,메모';
+      '이름,날짜,슬롯,세트,주옵션,초기 부옵션,최종 부옵션,단계 수,최종 유효 명중,목표,달성,실제 결과,최종 점수,등급,프리셋,프로필,시드,모델 버전,메모';
     const row =
-      '요약기록,2026-01-01T00:00:00.000Z,4,세트A,critDmg,="critRate:1 | atkPct:0",="critRate:1 | atkPct:0",0,4,5,N,80,B,프리셋A,프로필A,0,csv,메모';
+      '요약기록,2026-01-01T00:00:00.000Z,4,세트A,critDmg,="critRate:1 | atkPct:0",="critRate:1 | atkPct:0",0,4,5,N,,80,B,프리셋A,프로필A,0,csv,메모';
     const parsed = parseRecordsCsv(`${header}\r\n${row.replace(/="/g, '"')}`);
     expect(parsed.ok).toBe(true);
     expect(parsed.summaryCount).toBe(1);

@@ -1,17 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { Button, Card, Empty, Modal, Stat } from '../components/ui';
+import { Button, Card, Chip, Empty, Modal, Stat } from '../components/ui';
 import { BADGE_LABEL, assess } from '../lib/badge';
 import { analyze } from '../lib/prob';
 import { computeScore } from '../lib/score';
 import { computeHits } from '../lib/hits';
 import { applySteps, ORIGIN_LABEL, recordStartDisk } from '../lib/record';
 import { substatLabel } from '../lib/defs';
+import { outcomeLabel, recommendationCorrect } from '../lib/recordStats';
 import { copyText, fmt, fmtDateTime, pct } from '../lib/format';
 import { navigate } from '../lib/router';
 import { useActiveProfile, useStore } from '../store/store';
 
 export default function RecordDetailScreen({ id }: { id: string }) {
-  const { data, deleteRecord, flash } = useStore();
+  const { data, deleteRecord, flash, setRecordOutcome } = useStore();
   const activeProfile = useActiveProfile();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const record = data.records.find((r) => r.id === id);
@@ -76,6 +77,44 @@ export default function RecordDetailScreen({ id }: { id: string }) {
         <Stat label="모델" value={<span className="tiny">{record.modelVersion}</span>} sub="당시 기준" />
         <Stat label="프로필" value={<span className="tiny">{record.profileName}</span>} />
       </div>
+
+      <Card title="실제 결과 · 추천 비교" subtitle="유지/폐기를 기록하면 통계의 추천 정확도와 강력 추천 성공률에 반영됩니다.">
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <span className="field-label">실제 결과</span>
+          <Chip active={record.actualOutcome === 'keep'} onClick={() => setRecordOutcome(record.id, 'keep')}>
+            유지
+          </Chip>
+          <Chip active={record.actualOutcome === 'discard'} onClick={() => setRecordOutcome(record.id, 'discard')}>
+            폐기
+          </Chip>
+          <Chip active={!record.actualOutcome} onClick={() => setRecordOutcome(record.id, undefined)}>
+            미기록
+          </Chip>
+        </div>
+        <div className="kv" style={{ marginTop: 8 }}>
+          <span>추천 판정</span>
+          <span>{BADGE_LABEL[record.badge] ?? record.badge}</span>
+        </div>
+        <div className="kv">
+          <span>실제 결과</span>
+          <span>{outcomeLabel(record.actualOutcome)}</span>
+        </div>
+        <div className="kv">
+          <span>비교</span>
+          <span>
+            {!record.actualOutcome
+              ? '미기록 — 정확도 집계 제외'
+              : recommendationCorrect(record) == null
+                ? '보류 판정 — 정확도 제외'
+                : recommendationCorrect(record)
+                  ? '추천 적중'
+                  : '추천 불일치'}
+          </span>
+        </div>
+        <p className="field-hint">
+          성공은 ‘실제 유지’로 정의합니다. 방향성 판정(달성·강력 추천·비추천·폐기)만 정확도에 포함하고, ‘가능’ 보류 판정과 미기록은 제외합니다.
+        </p>
+      </Card>
 
       <div className="grid grid-2">
         <Card title="부옵션 상태" subtitle="저장 시점의 초기/최종 부옵션과 배정 롤입니다.">

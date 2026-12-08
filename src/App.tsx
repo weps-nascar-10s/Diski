@@ -6,6 +6,7 @@ import PresetsScreen from './screens/PresetsScreen';
 import PresetEditorScreen from './screens/PresetEditorScreen';
 import CalculatorScreen from './screens/CalculatorScreen';
 import PlannerScreen from './screens/PlannerScreen';
+import FarmPlannerScreen from './screens/FarmPlannerScreen';
 import SimScreen from './screens/SimScreen';
 import RecordsScreen from './screens/RecordsScreen';
 import RecordDetailScreen from './screens/RecordDetailScreen';
@@ -25,6 +26,7 @@ const NAV = [
   { key: 'calculator', label: '계산기', ico: '▤' },
   { key: 'damage', label: '데미지·강습 계산기', ico: '⚔' },
   { key: 'planner', label: '플래너', ico: '◷' },
+  { key: 'farm', label: '파밍 플래너', ico: '⛏' },
   { key: 'sim', label: '가상 강화 시뮬', ico: '⟳' },
   { key: 'records', label: '강화 기록', ico: '▦' },
   { key: 'search', label: '디스크 데이터 검색', ico: '⌕' },
@@ -48,6 +50,8 @@ function Screen({ segs, params }: { segs: string[]; params: URLSearchParams }) {
       return <DamageScreen />;
     case 'planner':
       return <PlannerScreen />;
+    case 'farm':
+      return <FarmPlannerScreen />;
     case 'sim':
       return <SimScreen />;
     case 'records':
@@ -75,9 +79,24 @@ export default function App() {
   const { data, toast, setSettings, flash } = useStore();
   const route = useRoute();
   const [navOpen, setNavOpen] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('diski.net.nav.collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [online, setOnline] = useState(navigator.onLine);
   const topKey = route.segs[0] ?? '';
   const activePreset = data.presets.find((p) => p.id === data.activePresetId) ?? null;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('diski.net.nav.collapsed', navCollapsed ? '1' : '0');
+    } catch {
+      // 저장소를 쓸 수 없어도 접기 상태는 현재 화면에서 유지한다.
+    }
+  }, [navCollapsed]);
 
   useEffect(() => {
     const on = () => setOnline(navigator.onLine);
@@ -110,6 +129,7 @@ export default function App() {
 
   const isActive = (key: string) =>
     key === '' ? topKey === '' : topKey === key || (key === 'presets' && topKey === 'presets');
+  const badgeFor = (key: string) => (key === 'presets' ? data.presets.length : key === 'records' ? data.records.length : 0);
 
   return (
     <div className="app">
@@ -118,14 +138,23 @@ export default function App() {
           ☰
         </button>
         <a className="brand" href="#/" aria-label="Diski.net 홈">
-          <b>
-            Diski<span>.net</span>
-          </b>
-          <small>강화 보조</small>
+          <span className="brand-mark" aria-hidden="true">
+            IK
+          </span>
+          <span className="brand-text">
+            <b>
+              Diski<span>.net</span>
+            </b>
+            <small>INTER-KNOT TERMINAL</small>
+          </span>
         </a>
         <div className="topbar-right">
+          <span className={`link-status ${online ? 'on' : 'off'}`} title={online ? '로컬 저장소 연결됨' : '오프라인'}>
+            <span className="link-dot" aria-hidden="true" />
+            {online ? 'LINK' : 'OFFLINE'}
+          </span>
           {activePreset && (
-            <button className="chip clickable" onClick={() => navigate('presets')} title="활성 프리셋 변경">
+            <button className="chip chip-preset clickable" onClick={() => navigate('presets')} title="활성 프리셋 변경">
               {activePreset.name}
             </button>
           )}
@@ -138,19 +167,46 @@ export default function App() {
 
       <div className="layout">
         {navOpen && <button type="button" className="nav-backdrop" aria-label="메뉴 닫기" onClick={() => setNavOpen(false)} />}
-        <nav className={`sidebar ${navOpen ? 'open' : ''}`} aria-label="주 메뉴">
-          {NAV.map((n) => (
+        <nav className={`sidebar ${navOpen ? 'open' : ''} ${navCollapsed ? 'collapsed' : ''}`} aria-label="주 메뉴">
+          <div className="nav-head">
+            <div className="nav-head-text">
+              <span className="nav-head-kicker">INTER-KNOT</span>
+              <strong>DISKI.NET</strong>
+            </div>
             <button
-              key={n.key || 'home'}
-              className={`nav-item ${isActive(n.key) ? 'active' : ''}`}
-              onClick={() => go(n.key)}
+              type="button"
+              className="nav-collapse"
+              aria-label={navCollapsed ? '사이드 메뉴 펼치기' : '사이드 메뉴 접기'}
+              aria-expanded={!navCollapsed}
+              title={navCollapsed ? '메뉴 펼치기' : '메뉴 접기'}
+              onClick={() => setNavCollapsed((v) => !v)}
             >
-              <span className="nav-ico" aria-hidden="true">
-                {n.ico}
-              </span>
-              {n.label}
+              {navCollapsed ? '»' : '«'}
             </button>
-          ))}
+          </div>
+          <div className="nav-section-label">MAIN TERMINAL</div>
+          {NAV.map((n) => {
+            const badge = badgeFor(n.key);
+            return (
+              <button
+                key={n.key || 'home'}
+                className={`nav-item ${isActive(n.key) ? 'active' : ''}`}
+                onClick={() => go(n.key)}
+                aria-label={n.label}
+                title={navCollapsed ? n.label : undefined}
+              >
+                <span className="nav-ico" aria-hidden="true">
+                  {n.ico}
+                </span>
+                <span className="nav-label">{n.label}</span>
+                {badge > 0 && <span className="nav-badge">{badge > 99 ? '99+' : badge}</span>}
+              </button>
+            );
+          })}
+          <div className="nav-foot">
+            <span className="nav-foot-dot" aria-hidden="true" />
+            <span className="nav-foot-text">LOCAL DATA ONLY</span>
+          </div>
         </nav>
 
         <main className="main">

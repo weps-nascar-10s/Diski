@@ -15,6 +15,7 @@ import type {
   DiskState,
   EvaluationProfile,
   Preset,
+  RecordOutcome,
   Settings,
   UpgradeRecord,
 } from '../lib/types';
@@ -103,6 +104,7 @@ interface StoreCtx {
   deleteProfile: (id: string) => void;
   saveRecord: (r: UpgradeRecord) => void;
   deleteRecord: (id: string) => void;
+  setRecordOutcome: (id: string, outcome: RecordOutcome | undefined) => void;
   setDisk: (patch: Partial<DiskState> | ((d: DiskState) => DiskState)) => void;
   setSettings: (patch: Partial<Settings>) => void;
   bumpSimRuns: (n: number) => void;
@@ -263,6 +265,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setData((cur) => ({ ...cur, records: cur.records.filter((r) => r.id !== id) }));
   }, []);
 
+  const setRecordOutcome = useCallback((id: string, outcome: RecordOutcome | undefined) => {
+    setData((cur) => ({
+      ...cur,
+      records: cur.records.map((r) => {
+        if (r.id !== id) return r;
+        const { actualOutcome: _old, ...rest } = r;
+        return outcome ? { ...rest, actualOutcome: outcome } : rest;
+      }),
+    }));
+  }, []);
+
   const setDisk = useCallback((patch: Partial<DiskState> | ((d: DiskState) => DiskState)) => {
     setData((cur) => ({
       ...cur,
@@ -361,6 +374,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteProfile,
       saveRecord,
       deleteRecord,
+      setRecordOutcome,
       setDisk,
       setSettings,
       bumpSimRuns,
@@ -387,6 +401,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteProfile,
       saveRecord,
       deleteRecord,
+      setRecordOutcome,
       setDisk,
       setSettings,
       bumpSimRuns,

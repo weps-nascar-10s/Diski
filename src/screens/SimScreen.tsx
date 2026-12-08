@@ -24,7 +24,7 @@ import { evaluateStop, randomSeed, resolveEvent, runBatch, simStateIssues } from
 import { buildRecord } from '../lib/record';
 import { fmt, pct } from '../lib/format';
 import { navigate } from '../lib/router';
-import type { BatchSummary, DiskState, SimStep } from '../lib/types';
+import type { BatchSummary, DiskState, RecordOutcome, SimStep } from '../lib/types';
 import { useActivePreset, useActiveProfile, useStore } from '../store/store';
 
 const STOP_LABEL: Record<string, string> = {
@@ -261,7 +261,13 @@ export default function SimScreen() {
   const saveScore = saveCtx ? computeScore(saveCtx.disk, preset, profile, saveAnalysis!) : null;
   const saveBadge = saveCtx && saveAnalysis ? assess(saveCtx.disk, preset, saveAnalysis) : null;
 
-  const persistSession = (ctx: { steps: SimStep[]; disk: DiskState; seed: number; initial: DiskState }, name: string, notes: string, tags: string[]) => {
+  const persistSession = (
+    ctx: { steps: SimStep[]; disk: DiskState; seed: number; initial: DiskState },
+    name: string,
+    notes: string,
+    tags: string[],
+    actualOutcome?: RecordOutcome,
+  ) => {
     const a = analyze({ disk: ctx.disk, valid: preset.valid, target });
     const sc = computeScore(ctx.disk, preset, profile, a);
     const bd = assess(ctx.disk, preset, a);
@@ -281,6 +287,7 @@ export default function SimScreen() {
       badge: bd,
       seed: ctx.seed,
       modelVersion: MODEL_VERSION,
+      actualOutcome,
     });
     saveRecord(rec);
     setSaveCtx(null);
@@ -699,9 +706,9 @@ export default function SimScreen() {
             </div>
           ) : null
         }
-        onSave={(name, notes, tags) => {
+        onSave={(name, notes, tags, actualOutcome) => {
           if (!saveCtx) return;
-          persistSession(saveCtx, name, notes, tags);
+          persistSession(saveCtx, name, notes, tags, actualOutcome);
         }}
       />
     </div>

@@ -13,7 +13,7 @@ import { copyText, fmt, pct } from '../lib/format';
 import { MODEL_VERSION } from '../lib/defs';
 import { navigate } from '../lib/router';
 import { cloneHistory, diffDisk, makeSnapshot } from '../lib/history';
-import type { DiskSnapshotStep, DiskState } from '../lib/types';
+import type { DiskSnapshotStep, DiskState, RecordOutcome } from '../lib/types';
 import { useActivePreset, useActiveProfile, useStore } from '../store/store';
 
 export default function CalculatorScreen() {
@@ -178,7 +178,7 @@ export default function CalculatorScreen() {
 
   const fc = filterContext(disk, preset);
   const defaultRecordName = `${preset.name} ${disk.slot}번 · ${analysis.hits}/${analysis.target}명중`;
-  const persistRecord = (name: string, notes: string, tags: string[]) => {
+  const persistRecord = (name: string, notes: string, tags: string[], actualOutcome?: RecordOutcome) => {
     const historySteps = flushHistory();
     const rec = buildRecord({
       name,
@@ -197,6 +197,7 @@ export default function CalculatorScreen() {
       badge,
       seed: 0,
       modelVersion: `${MODEL_VERSION}+calc`,
+      actualOutcome,
     });
     saveRecord(rec);
     flash('기록을 저장했습니다. 기록·재현에서 확인할 수 있습니다.');

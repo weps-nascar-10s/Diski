@@ -4,6 +4,7 @@ import type {
   DiskSnapshotStep,
   DiskState,
   MainStatId,
+  RecordOutcome,
   SimStep,
   SubstatEntry,
   SubstatId,
@@ -109,6 +110,9 @@ export function normalizeImportedRecord(raw: unknown): UpgradeRecord | null {
         .filter((c) => c.label)
     : [];
   const initialLevel = LEVELS.includes(num(raw.initialLevel, 0)) ? num(raw.initialLevel, 0) : 0;
+  const outcomeRaw = str(raw.actualOutcome);
+  const actualOutcome: RecordOutcome | undefined =
+    outcomeRaw === 'keep' || outcomeRaw === 'discard' ? outcomeRaw : undefined;
   return {
     id: uid('rec'),
     name,
@@ -138,6 +142,7 @@ export function normalizeImportedRecord(raw: unknown): UpgradeRecord | null {
     seed: Math.max(0, Math.round(num(raw.seed, 0))),
     modelVersion: str(raw.modelVersion, 'imported'),
     badge,
+    ...(actualOutcome ? { actualOutcome } : {}),
     notes: str(raw.notes),
     tags,
   };
@@ -189,6 +194,7 @@ export function recordsToCsv(records: UpgradeRecord[]): string {
     '최종 유효 명중',
     '목표',
     '달성',
+    '실제 결과',
     '최종 점수',
     '등급',
     '프리셋',
@@ -225,6 +231,7 @@ export function recordsToCsv(records: UpgradeRecord[]): string {
       String(r.finalHits),
       String(r.target),
       r.goalAchieved ? 'Y' : 'N',
+      r.actualOutcome === 'keep' ? '유지' : r.actualOutcome === 'discard' ? '폐기' : '',
       String(r.finalScore),
       r.grade,
       r.presetName,
@@ -348,6 +355,13 @@ export function parseRecordsCsv(text: string): CsvImportResult {
       .map((x) => x.trim())
       .filter((x): x is SubstatId => SUBSTAT_IDS.includes(x as SubstatId));
     const goal = get('달성').toUpperCase() === 'Y';
+    const outcomeRaw = get('실제 결과');
+    const actualOutcome: RecordOutcome | undefined =
+      outcomeRaw === '유지' || outcomeRaw.toLowerCase() === 'keep'
+        ? 'keep'
+        : outcomeRaw === '폐기' || outcomeRaw.toLowerCase() === 'discard'
+          ? 'discard'
+          : undefined;
     const createdAt = Date.parse(get('날짜'));
     const restored = normalizeImportedRecord({
       name,
@@ -376,6 +390,7 @@ export function parseRecordsCsv(text: string): CsvImportResult {
       seed: Number(get('시드')) || 0,
       modelVersion: get('모델 버전') || 'csv-import',
       badge: goal ? 'achieved' : 'possible',
+      actualOutcome,
       notes: get('메모'),
       tags: ['CSV 가져옴'],
     });

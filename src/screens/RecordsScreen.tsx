@@ -1,14 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Button, Card, Empty, Modal, Stat } from '../components/ui';
+import { Button, Card, Chip, Empty, Modal, Stat } from '../components/ui';
 import { BADGE_LABEL } from '../lib/badge';
 import { fmt, fmtDateTime } from '../lib/format';
 import { navigate } from '../lib/router';
 import { ORIGIN_LABEL } from '../lib/record';
-import type { UpgradeRecord } from '../lib/types';
+import { outcomeCounts, recommendationCorrect } from '../lib/recordStats';
+import type { RecordOutcome, UpgradeRecord } from '../lib/types';
 import { useStore } from '../store/store';
 
 export default function RecordsScreen() {
-  const { data, deleteRecord, flash } = useStore();
+  const { data, deleteRecord, flash, setRecordOutcome } = useStore();
   const [query, setQuery] = useState('');
   const [presetFilter, setPresetFilter] = useState('');
   const [slotFilter, setSlotFilter] = useState('');
@@ -60,7 +61,10 @@ export default function RecordsScreen() {
       <div className="page-head">
         <div>
           <h1>강화 기록</h1>
-          <p>저장 버튼을 누른 기록만 표시됩니다 · {data.records.length}건</p>
+          <p>
+            저장 버튼을 누른 기록만 표시됩니다 · {data.records.length}건 · 실제 결과 기록{' '}
+            {outcomeCounts(data.records).recorded}건
+          </p>
         </div>
         <div className="btn-row" style={{ marginLeft: 'auto' }}>
           <Button
@@ -176,6 +180,7 @@ export default function RecordsScreen() {
               selected={selected.includes(r.id)}
               onSelect={() => toggleSelect(r.id)}
               onDelete={() => setDeleteId(r.id)}
+              onOutcome={(outcome) => setRecordOutcome(r.id, outcome)}
             />
           ))}
         </div>
@@ -217,12 +222,15 @@ function RecordRow({
   selected,
   onSelect,
   onDelete,
+  onOutcome,
 }: {
   record: UpgradeRecord;
   selected: boolean;
   onSelect: () => void;
   onDelete: () => void;
+  onOutcome: (outcome: RecordOutcome | undefined) => void;
 }) {
+  const correct = recommendationCorrect(r);
   return (
     <div className="list-item">
       <div className="row-between">
@@ -256,6 +264,27 @@ function RecordRow({
           ))}
         </div>
       )}
+      <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+        <span className="field-label">실제 결과</span>
+        <Chip active={r.actualOutcome === 'keep'} onClick={() => onOutcome('keep')}>
+          유지
+        </Chip>
+        <Chip active={r.actualOutcome === 'discard'} onClick={() => onOutcome('discard')}>
+          폐기
+        </Chip>
+        <Chip active={!r.actualOutcome} onClick={() => onOutcome(undefined)}>
+          미기록
+        </Chip>
+        <span className="tiny muted">
+          {!r.actualOutcome
+            ? '미기록 — 추천 정확도 집계 제외'
+            : correct == null
+              ? '보류 판정 — 정확도 제외'
+              : correct
+                ? '추천 적중'
+                : '추천 불일치'}
+        </span>
+      </div>
       <div className="btn-row" style={{ marginTop: 8 }}>
         <Button size="sm" variant="primary" onClick={() => navigate(`records/${r.id}`)}>
           상세

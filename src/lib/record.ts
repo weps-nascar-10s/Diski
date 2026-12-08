@@ -6,6 +6,7 @@ import type {
   EvaluationProfile,
   HitAnalysis,
   Preset,
+  RecordOutcome,
   ScoreResult,
   SimStep,
   UpgradeRecord,
@@ -29,6 +30,7 @@ export interface RecordArgs {
   badge: Badge;
   seed: number;
   modelVersion: string;
+  actualOutcome?: RecordOutcome;
 }
 
 /** 저장 버튼을 눌렀을 때만 호출된다. 모든 평가 기준을 스냅샷으로 동결한다. */
@@ -70,6 +72,7 @@ export function buildRecord(a: RecordArgs): UpgradeRecord {
     seed: a.seed,
     modelVersion: a.modelVersion,
     badge: a.badge.id,
+    ...(a.actualOutcome ? { actualOutcome: a.actualOutcome } : {}),
     notes: a.notes,
     tags: a.tags,
   };
