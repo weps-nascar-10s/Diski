@@ -247,6 +247,8 @@ export interface Settings {
   ocrInterval: 500 | 1000 | 2000 | 0;
   ocrPreprocess: boolean;
   ocrAutoApply: boolean;
+  /** 상세 화면 후보가 감지된 경우에만 자동 OCR을 실행한다. */
+  ocrAutoDetect: boolean;
   showEstChips: boolean;
   reducedMotion: boolean;
 }

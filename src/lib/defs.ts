@@ -226,6 +226,7 @@ export function makeSettings(): Settings {
     ocrInterval: 1000,
     ocrPreprocess: true,
     ocrAutoApply: false,
+    ocrAutoDetect: true,
     showEstChips: true,
     reducedMotion: false,
   };

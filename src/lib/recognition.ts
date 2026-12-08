@@ -1,0 +1,427 @@
+import { SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatLabel } from './defs';
+import { parseOcrText, type ParsedRow, type ParseResult } from './ocr';
+import type { DiskState, MainStatId, SubstatEntry, SubstatId } from './types';
+
+/**
+ * 플랫폼 공통 인식 결과.
+ *
+ * OCR 텍스트/행 파서는 기존 ocr.ts를 그대로 사용하고, 이 모듈은
+ *  - 화면이 디스크 상세 화면인지에 대한 이미지·텍스트 교차 신호
+ *  - 슬롯/레벨/주옵션/부옵션의 도메인 검증
+ *  - 필드별 신뢰도와 전체 신뢰도
+ *  - 동일 디스크 중복 방지용 fingerprint
+ * 를 담당한다. 계산 공식·추천 알고리즘은 포함하지 않는다.
+ */
+
+export type RecognitionSource = 'camera' | 'screen';
+
+export interface DiskMeta {
+  slot: number | null;
+  level: number | null;
+  grade: string | null;
+  name: string | null;
+}
+
+export interface RecognizedSubstat {
+  id: SubstatId;
+  label: string;
+  value: number;
+  rolls: number;
+  confidence: number;
+  needsReview: boolean;
+}
+
+export interface RecognitionConfidence {
+  overall: number;
+  text: number;
+  layout: number;
+  metadata: number;
+}
+
+export interface RecognizedDisk {
+  detected: boolean;
+  disk: DiskState | null;
+  source: RecognitionSource;
+  slot: number | null;
+  level: number;
+  grade: string | null;
+  name: string | null;
+  mainStat: MainStatId | null;
+  mainValue: number | null;
+  substats: RecognizedSubstat[];
+  confidence: RecognitionConfidence;
+  fieldConfidence: Record<string, number>;
+  warnings: string[];
+  needsReview: boolean;
+  rawText: string;
+  fingerprint: string;
+  reasons: string[];
+}
+
+export interface DetailFrameResult {
+  detected: boolean;
+  score: number;
+  edge: number;
+  contrast: number;
+  textLike: number;
+  reasons: string[];
+}
+
+export interface FrameMemo {
+  hash: number;
+  at: number;
+}
+
+const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/** OCR 결과에서 슬롯/레벨/등급을 보수적으로 추출한다. 못 찾으면 null. */
+export function parseDiskMeta(text: string): DiskMeta {
+  const meta: DiskMeta = { slot: null, level: null, grade: null, name: null };
+  const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  for (const line of lines) {
+    if (meta.grade == null) {
+      const grade = line.match(/^\s*([SABCD])\s*급/i);
+      if (grade) meta.grade = grade[1].toUpperCase();
+    }
+    if (meta.slot == null) {
+      // '4번', '4번 슬롯', '슬롯 4'만 인정한다. 옵션 수치의 숫자는 슬롯으로 쓰지 않는다.
+      const slot = line.match(/^\s*(?:슬롯\s*)?([1-6])\s*번(?:\s*슬롯)?\s*$/i) ?? line.match(/^\s*슬롯\s*([1-6])\s*$/i);
+      if (slot) meta.slot = Number(slot[1]);
+    }
+    if (meta.level == null) {
+      const plus = line.match(/^\s*\+\s*(\d{1,2})\s*$/);
+      const lv = line.match(/^\s*Lv\.?\s*(\d{1,2})\s*(?:급)?\s*$/i);
+      const n = plus ? Number(plus[1]) : lv ? Number(lv[1]) : null;
+      if (n != null && n >= 0 && n <= 15) meta.level = n;
+    }
+    if (meta.name == null) {
+      // 디스크 이름은 옵션명·UI 라벨과 구분하기 어렵기 때문에 명시적인 '디스크' 라벨 뒤만 사용한다.
+      const name = line.match(/^(?:디스크|드라이브\s*디스크)\s*[:：]\s*(.+)$/i);
+      if (name && name[1].trim().length >= 2) meta.name = name[1].trim().slice(0, 60);
+    }
+  }
+  return meta;
+}
+
+/** 픽셀을 읽지 않고 OCR 텍스트만으로 상세 화면일 가능성을 판정한다. */
+export function textDetailSignal(parsed: ParseResult, meta: DiskMeta): { score: number; reasons: string[] } {
+  const reasons: string[] = [];
+  const rows = parsed.rows.filter((r) => r.statId && SUBSTATS.some((s) => s.id === r.statId));
+  let score = 0;
+  if (rows.length >= 4) {
+    score += 0.42;
+    reasons.push('부옵션 4줄 인식');
+  } else if (rows.length === 3) {
+    score += 0.3;
+    reasons.push('부옵션 3줄 인식');
+  } else if (rows.length > 0) {
+    score += 0.1;
+    reasons.push(`부옵션 ${rows.length}줄만 인식`);
+  }
+  if (parsed.mainCandidate?.statId) {
+    score += 0.22;
+    reasons.push('주옵션 후보 인식');
+  }
+  if (meta.slot != null) {
+    score += 0.12;
+    reasons.push(`슬롯 ${meta.slot} 인식`);
+  }
+  if (meta.level != null) {
+    score += 0.1;
+    reasons.push(`레벨 +${meta.level} 인식`);
+  }
+  if (meta.grade) {
+    score += 0.04;
+    reasons.push(`${meta.grade}급 인식`);
+  }
+  return { score: clamp01(score), reasons };
+}
+
+/**
+ * 이미지에서 상세 패널의 질감/에지/대비를 계산한다.
+ * OCR을 돌리기 전에 화면 변화와 상세 화면 후보를 거르는 용도이며,
+ * 디스크 종류를 분류하는 모델은 아니다.
+ */
+export function analyzeFramePixels(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  source: RecognitionSource,
+): DetailFrameResult {
+  const w = Math.max(1, Math.floor(width));
+  const h = Math.max(1, Math.floor(height));
+  const stepX = Math.max(1, Math.floor(w / 96));
+  const stepY = Math.max(1, Math.floor(h / 54));
+  const sw = Math.max(2, Math.floor(w / stepX));
+  const sh = Math.max(2, Math.floor(h / stepY));
+  const gray = new Float32Array(sw * sh);
+  for (let y = 0; y < sh; y += 1) {
+    for (let x = 0; x < sw; x += 1) {
+      const i = (Math.min(h - 1, y * stepY) * w + Math.min(w - 1, x * stepX)) * 4;
+      const g = 0.299 * (data[i] ?? 0) + 0.587 * (data[i + 1] ?? 0) + 0.114 * (data[i + 2] ?? 0);
+      gray[y * sw + x] = g;
+    }
+  }
+  let min = 255;
+  let max = 0;
+  let sum = 0;
+  for (const g of gray) {
+    min = Math.min(min, g);
+    max = Math.max(max, g);
+    sum += g;
+  }
+  const contrast = max - min;
+  const mean = sum / gray.length;
+  const region = source === 'screen'
+    ? { x0: Math.floor(sw * 0.66), x1: sw - 1, y0: Math.floor(sh * 0.15), y1: Math.floor(sh * 0.8) }
+    : { x0: 0, x1: sw - 1, y0: 0, y1: sh - 1 };
+  let edges = 0;
+  let samples = 0;
+  let bright = 0;
+  for (let y = Math.max(1, region.y0); y < Math.min(sh, region.y1); y += 1) {
+    for (let x = Math.max(1, region.x0); x < Math.min(sw, region.x1); x += 1) {
+      const i = y * sw + x;
+      const dx = Math.abs(gray[i] - gray[i - 1]);
+      const dy = Math.abs(gray[i] - gray[i - sw]);
+      if (dx + dy > 34) edges += 1;
+      if (gray[i] > Math.max(145, mean + 35)) bright += 1;
+      samples += 1;
+    }
+  }
+  const edge = samples ? edges / samples : 0;
+  const textLike = samples ? bright / samples : 0;
+  // 상세 패널은 어두운 바탕에 밝은 글자가 많고, 화면 전체보다 에지가 촘촘하다.
+  const score = clamp01(edge * 5.2 + Math.min(0.42, contrast / 240) * 0.7 + Math.min(0.25, textLike * 1.4) * 0.5);
+  const reasons: string[] = [];
+  if (edge < 0.025) reasons.push('화면 질감이 너무 단조로움');
+  if (contrast < 28) reasons.push('명암 대비 부족');
+  if (source === 'screen' && textLike < 0.008) reasons.push('상세 패널 텍스트 밀도 낮음');
+  const detected = score >= 0.34 && edge >= 0.012 && contrast >= 24;
+  if (detected && reasons.length === 0) reasons.push('상세 패널 후보');
+  return { detected, score: round2(score), edge: round2(edge), contrast: Math.round(contrast), textLike: round2(textLike), reasons };
+}
+
+/** 같은 프레임을 연속 OCR하지 않도록 하는 저비용 해시. */
+export function frameHash(data: Uint8ClampedArray, size = 64): number {
+  let h = 2166136261;
+  const stride = Math.max(4, Math.floor(data.length / size) * 4);
+  for (let i = 0; i < data.length; i += stride) {
+    h ^= data[i] ^ (data[i + 1] << 3) ^ (data[i + 2] << 6);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * 프레임 중복/간격 가드. 화면이 바뀌었더라도 최소 간격 안에서는
+ * 같은 해시를 재분석하지 않는다.
+ */
+export function shouldAnalyzeFrame(
+  prev: FrameMemo | null,
+  hash: number,
+  now: number,
+  minIntervalMs: number,
+): { allowed: boolean; reason: string } {
+  if (!prev) return { allowed: true, reason: '첫 프레임' };
+  if (prev.hash === hash && now - prev.at < Math.max(minIntervalMs, 800)) {
+    return { allowed: false, reason: '동일 프레임 중복' };
+  }
+  if (now - prev.at < Math.max(250, minIntervalMs / 2)) {
+    return { allowed: false, reason: '분석 간격 대기' };
+  }
+  return { allowed: true, reason: '새 프레임' };
+}
+
+export function estimateRolls(id: SubstatId, value: number): number {
+  const roll = SUBSTATS.find((s) => s.id === id)?.roll ?? 1;
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.max(0, Math.min(5, Math.round(value / roll)));
+}
+
+function normalizeSubstats(rows: ParsedRow[], mainStat: MainStatId | null): { entries: SubstatEntry[]; recognized: RecognizedSubstat[]; dropped: string[] } {
+  const entries: SubstatEntry[] = [];
+  const recognized: RecognizedSubstat[] = [];
+  const dropped: string[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (!row.statId) continue;
+    if (!SUBSTATS.some((s) => s.id === row.statId)) continue;
+    const id = row.statId as SubstatId;
+    if (id === (mainStat as string)) {
+      dropped.push(`${substatLabel(id)}: 주옵션과 중복`);
+      continue;
+    }
+    if (seen.has(id)) {
+      dropped.push(`${substatLabel(id)}: 중복 행`);
+      continue;
+    }
+    if (entries.length >= 4) {
+      dropped.push(`${substatLabel(id)}: 부옵션 4줄 초과`);
+      continue;
+    }
+    seen.add(id);
+    const value = Math.max(0, Number(row.value ?? 0));
+    const rolls = estimateRolls(id, value);
+    entries.push({ id, rolls });
+    recognized.push({
+      id,
+      label: substatLabel(id),
+      value: round2(value),
+      rolls,
+      confidence: row.confidence,
+      needsReview: row.needsReview || row.confidence < 0.78,
+    });
+  }
+  return { entries, recognized, dropped };
+}
+
+export function recognitionFingerprint(input: {
+  slot: number | null;
+  mainStat: MainStatId | null;
+  level: number;
+  substats: { id: string; value: number }[];
+  rawText?: string;
+}): string {
+  const sub = input.substats
+    .map((s) => `${s.id}:${Number(s.value.toFixed(2))}`)
+    .sort()
+    .join('|');
+  return `${input.slot ?? '?'}/${input.mainStat ?? '?'}/${input.level}/${sub}`;
+}
+
+/**
+ * OCR/이미지 신호를 도메인 결과로 교차 검증한다.
+ * 3줄 미만이거나 슬롯·주옵션을 전혀 확정할 수 없으면 disk=null로 남긴다.
+ */
+export function recognizeParsed(
+  parsed: ParseResult,
+  opts: {
+    text: string;
+    source: RecognitionSource;
+    layoutScore?: number;
+    layoutDetected?: boolean;
+    fallbackDisk?: DiskState | null;
+    now?: number;
+  },
+): RecognizedDisk {
+  const meta = parseDiskMeta(opts.text);
+  const textSignal = textDetailSignal(parsed, meta);
+  const layout = clamp01(opts.layoutScore ?? (opts.layoutDetected ? 0.7 : 0));
+  const textConf = parsed.rows.length
+    ? parsed.rows.reduce((a, r) => a + r.confidence, 0) / parsed.rows.length
+    : 0;
+  const metadata = clamp01((meta.slot != null ? 0.35 : 0) + (meta.level != null ? 0.35 : 0) + (meta.grade ? 0.15 : 0) + (meta.name ? 0.15 : 0));
+  const fallback = opts.fallbackDisk ?? null;
+  const slot = meta.slot ?? fallback?.slot ?? null;
+  const allowed = slot ? SLOT_MAIN_STATS[slot] ?? [] : [];
+  const rawMain = parsed.mainCandidate?.statId as MainStatId | undefined;
+  let mainStat: MainStatId | null = rawMain && (allowed.length === 0 || allowed.includes(rawMain)) ? rawMain : null;
+  if (!mainStat && fallback && (allowed.length === 0 || allowed.includes(fallback.mainStat))) mainStat = fallback.mainStat;
+  if (!mainStat && rawMain && allowed.length > 0) {
+    mainStat = null;
+  }
+  const level = meta.level ?? fallback?.level ?? 0;
+  const { entries, recognized, dropped } = normalizeSubstats(parsed.rows, mainStat);
+  const warnings = [...parsed.warnings, ...dropped];
+  if (meta.slot == null && slot != null) warnings.push(`슬롯 번호 미확인 — 현재 계산기 슬롯 ${slot}을(를) 임시 사용`);
+  if (meta.level == null) warnings.push(`레벨 미확인 — +${level}은(는) 임시값`);
+  const mainConf = parsed.mainCandidate?.confidence ?? 0;
+  const fieldConfidence: Record<string, number> = {
+    slot: meta.slot != null ? 0.95 : fallback ? 0.45 : 0.2,
+    level: meta.level != null ? 0.95 : fallback ? 0.35 : 0.2,
+    mainStat: mainStat ? (rawMain ? mainConf : 0.55) : 0.2,
+    substats: textConf,
+  };
+  for (const sub of recognized) fieldConfidence[`sub.${sub.id}`] = sub.confidence;
+  const conflicts: string[] = [];
+  if (rawMain && allowed.length > 0 && !allowed.includes(rawMain)) {
+    conflicts.push(`주옵션 ${mainStatLabel(rawMain)}은 ${slot}번 슬롯에 올 수 없음`);
+  }
+  if (meta.slot != null && fallback && meta.slot !== fallback.slot && rawMain && !allowed.includes(rawMain)) {
+    conflicts.push('슬롯과 주옵션 정보가 서로 맞지 않음');
+  }
+  const overall = clamp01(
+    0.48 * textConf +
+      0.2 * textSignal.score +
+      0.18 * layout +
+      0.14 * metadata -
+      (conflicts.length ? 0.16 : 0) -
+      (entries.length < 3 ? 0.18 : 0),
+  );
+  const detected = textSignal.score >= 0.3 && (layout >= 0.3 || opts.source === 'camera' || entries.length >= 3);
+  const disk = entries.length >= 3 && mainStat && slot
+    ? {
+        slot,
+        mainStat,
+        level,
+        initialLines: (entries.length >= 4 ? 4 : 3) as 3 | 4,
+        setId: fallback?.setId ?? null,
+        substats: entries,
+      }
+    : null;
+  const fingerprint = recognitionFingerprint({
+    slot,
+    mainStat,
+    level,
+    substats: recognized.map((s) => ({ id: s.id, value: s.value })),
+  });
+  return {
+    detected,
+    disk,
+    source: opts.source,
+    slot,
+    level,
+    grade: meta.grade,
+    name: meta.name,
+    mainStat,
+    mainValue: parsed.mainCandidate?.value ?? null,
+    substats: recognized,
+    confidence: {
+      overall: round2(overall),
+      text: round2(textConf),
+      layout: round2(layout),
+      metadata: round2(metadata),
+    },
+    fieldConfidence,
+    warnings: [...warnings, ...conflicts],
+    needsReview:
+      !disk ||
+      overall < 0.72 ||
+      conflicts.length > 0 ||
+      recognized.some((s) => s.needsReview) ||
+      meta.slot == null ||
+      meta.level == null,
+    rawText: opts.text,
+    fingerprint,
+    reasons: [...textSignal.reasons, ...(layout >= 0.34 ? ['이미지 상세 패널 신호'] : []), ...conflicts],
+  };
+}
+
+/** OCR 텍스트를 바로 공통 인식 결과로 만든다(텍스트 붙여넣기·업로드·플랫폼 공통). */
+export function recognizeText(
+  text: string,
+  opts: {
+    source: RecognitionSource;
+    existing?: SubstatId[];
+    fallbackDisk?: DiskState | null;
+    layoutScore?: number;
+    layoutDetected?: boolean;
+  },
+): RecognizedDisk {
+  // fallbackDisk.mainStat를 파서에 넘기면 화면에서 읽은 주옵션과 다를 때
+  // 실제 부옵션 한 줄이 '주옵션 중복'으로 제거된다. 주옵션은 OCR이 직접 읽고,
+  // 읽지 못했을 때만 recognizeParsed가 fallback을 사용한다.
+  const parsed = parseOcrText(text, {
+    mainStat: null,
+    existing: opts.existing ?? [],
+  });
+  return recognizeParsed(parsed, { ...opts, text });
+}
+
+/** 인식 이력에 넣을지 판단한다. 같은 fingerprint는 새 이력으로 만들지 않는다. */
+export function isNewRecognition(history: { fingerprint: string }[], next: { fingerprint: string }): boolean {
+  return !history.some((h) => h.fingerprint === next.fingerprint);
+}
+
+export const RECOGNITION_MODEL = 'diski-recognition@1.0';

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Diski.net 인식 결과</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #0a0e14; color: #e8f2f0; padding: 16px; }
+      h1 { font-size: 15px; margin: 0 0 4px; letter-spacing: -0.02em; }
+      .muted { color: #8ea3ad; font-size: 11px; }
+      .card { border: 1px solid #24313d; border-radius: 12px; background: #111a26; padding: 14px; margin-top: 12px; }
+      .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+      .metric { border-radius: 8px; background: #0b121b; padding: 8px; }
+      .metric b { display: block; font-size: 17px; color: #c9ff3d; margin-top: 3px; }
+      .row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #1c2834; font-size: 12px; }
+      .row:last-child { border-bottom: 0; }
+      .warn { color: #ffd166; }
+      .ok { color: #5ee6b5; }
+      .bar { height: 6px; background: #1a2632; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+      .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #2de2c5, #c9ff3d); width: 0; }
+      #history { max-height: 130px; overflow: auto; }
+      .empty { color: #8ea3ad; font-size: 12px; line-height: 1.6; }
+    </style>
+  </head>
+  <body>
+    <h1>Diski.net · 실시간 인식 결과</h1>
+    <div class="muted">게임 창을 가리지 않는 독립 결과 창 · 값은 적용 전에 확인하세요.</div>
+    <div id="root" class="card">
+      <div class="empty">아직 인식 결과가 없습니다.<br />메인 창에서 감시를 시작하세요.</div>
+    </div>
+    <div class="card">
+      <div class="row"><span>최근 인식</span><span id="count">0건</span></div>
+      <div id="history" class="empty" style="margin-top: 8px">—</div>
+    </div>
+    <script>
+      const root = document.getElementById('root');
+      const history = [];
+      const count = document.getElementById('count');
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      function render(payload) {
+        if (!payload || typeof payload !== 'object') return;
+        const conf = Math.round((payload.confidence?.overall ?? 0) * 100);
+        const needsReview = Boolean(payload.needsReview);
+        const subs = Array.isArray(payload.substats) ? payload.substats : [];
+        root.innerHTML = `
+          <div class="row"><strong>${payload.slot ?? '?'}번 · +${payload.level ?? 0} · ${esc(payload.mainStat ?? '주옵션 미확인')}</strong><span class="${needsReview ? 'warn' : 'ok'}">${conf}% ${needsReview ? '확인 필요' : '확정 가능'}</span></div>
+          <div class="bar"><i style="width:${conf}%"></i></div>
+          <div class="metrics">
+            <div class="metric"><span class="muted">주옵션 값</span><b>${payload.mainValue ?? '—'}</b></div>
+            <div class="metric"><span class="muted">출처</span><b>${payload.source === 'screen' ? '화면' : '카메라'}</b></div>
+          </div>
+          <div style="margin-top:10px">${subs.map((s) => `<div class="row"><span>${esc(s.label)}</span><span>${s.value} <span class="muted">(${Math.round((s.confidence ?? 0) * 100)}%)</span></span></div>`).join('') || '<div class="empty">부옵션 미확인</div>'}</div>
+          ${Array.isArray(payload.warnings) && payload.warnings.length ? `<div class="muted" style="margin-top:8px">${payload.warnings.map(esc).join('<br />')}</div>` : ''}
+        `;
+        history.unshift(payload);
+        if (history.length > 8) history.pop();
+        count.textContent = history.length + '건';
+        document.getElementById('history').innerHTML = history
+          .map((h) => `<div class="row"><span>${h.slot ?? '?'}번 · +${h.level ?? 0} · ${esc(h.mainStat ?? '—')}</span><span>${Math.round((h.confidence?.overall ?? 0) * 100)}%</span></div>`)
+          .join('');
+      }
+      window.diskiDesktop?.onRecognition(render);
+    </script>
+  </body>
+</html>
