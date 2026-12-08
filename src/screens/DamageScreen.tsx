@@ -867,8 +867,19 @@ function AnomalyCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Dam
             {NANGAE_PRESETS.map((p) => (
               <Chip
                 key={p.name}
-                active={helper.mode === '난개' && helper.nanGaeCoefPct === p.coefficientPct}
-                onClick={() => setHelper((prev) => ({ ...prev, mode: '난개', nanGaeCoefPct: p.coefficientPct }))}
+                active={
+                  helper.mode === '난개' &&
+                  (helper.nanGaeCharacter ?? '직접 입력') === '직접 입력' &&
+                  helper.nanGaeCoefPct === p.coefficientPct
+                }
+                onClick={() =>
+                  setHelper((prev) => ({
+                    ...prev,
+                    mode: '난개',
+                    nanGaeCharacter: '직접 입력',
+                    nanGaeCoefPct: p.coefficientPct,
+                  }))
+                }
               >
                 {p.name} {p.coefficientPct}%
               </Chip>
