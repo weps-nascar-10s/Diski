@@ -83,9 +83,9 @@ function expectedFinal(hits: number, validLines: number, locked: boolean, events
     if (cached != null) return cached;
     let v: number;
     if (lock) {
-      v = pv * (1 + walk(h + 1, e + 1, false, r - 1)) + (1 - pv) * walk(h, e, false, r - 1);
+      v = pv * walk(h + 1, e + 1, false, r - 1) + (1 - pv) * walk(h, e, false, r - 1);
     } else {
-      v = q * (1 + walk(h + 1, e, false, r - 1)) + (1 - q) * walk(h, e, false, r - 1);
+      v = q * walk(h + 1, e, false, r - 1) + (1 - q) * walk(h, e, false, r - 1);
     }
     memo.set(key, v);
     return v;

@@ -20,6 +20,10 @@ const rel = (gain: number, total: number) => (total > 0 ? gain / total : 0);
 export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResult {
   const totals = addRolls(disk);
   const b = preset.base;
+  const hasAtk = b.atk > 0;
+  const hasDef = b.def > 0;
+  const hasHp = b.hp > 0;
+  const hasCrit = b.critDmg > 0;
 
   const atkPctVal = totals.atkPct;
   const atkFlatVal = totals.atkFlat;
@@ -54,8 +58,8 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
   const cr = b.critRate + totals.critRate;
   const cd = b.critDmg + totals.critDmg;
   const critExp = 1 + (Math.min(cr, 100) / 100) * (cd / 100);
-  const crGain = cr >= 100 ? 0 : ((cd / 10000) * 2.4) / critExp;
-  const cdGain = ((Math.min(cr, 100) / 10000) * 4.8) / critExp;
+  const crGain = !hasCrit ? null : cr >= 100 ? 0 : ((cd / 10000) * 2.4) / critExp;
+  const cdGain = !hasCrit ? null : ((Math.min(cr, 100) / 10000) * 4.8) / critExp;
 
   const options: OptionValue[] = SUBSTATS.map((meta) => {
     const roll = meta.roll;
@@ -63,36 +67,40 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
     let note = '';
     switch (meta.id) {
       case 'atkPct':
-        gain = rel((b.atk * roll) / 100, atkTotal);
-        note = `기초 공격력 ${b.atk} 기준 1롤 = +${((b.atk * roll) / 100).toFixed(1)}`;
+        gain = hasAtk ? rel((b.atk * roll) / 100, atkTotal) : null;
+        note = hasAtk ? `기초 공격력 ${b.atk} 기준 1롤 = +${((b.atk * roll) / 100).toFixed(1)}` : '기초 공격력 미입력 — 효율을 계산하지 않습니다';
         break;
       case 'atkFlat':
-        gain = rel(roll, atkTotal);
-        note = `1롤 = +${roll}`;
+        gain = hasAtk ? rel(roll, atkTotal) : null;
+        note = hasAtk ? `1롤 = +${roll}` : '기초 공격력 미입력 — 효율을 계산하지 않습니다';
         break;
       case 'critRate':
-        gain = cr >= 100 ? 0 : ((cd / 10000) * roll) / critExp;
-        note = cr >= 100 ? '치명타 확률 100% 이상: 초과분 효율 0' : `치피 ${cd.toFixed(0)}% 기준`;
+        gain = !hasCrit ? null : cr >= 100 ? 0 : ((cd / 10000) * roll) / critExp;
+        note = !hasCrit
+          ? '치명타 피해 미입력 — 효율을 계산하지 않습니다'
+          : cr >= 100
+            ? '치명타 확률 100% 이상: 초과분 효율 0'
+            : `치피 ${cd.toFixed(0)}% 기준`;
         break;
       case 'critDmg':
-        gain = ((Math.min(cr, 100) / 10000) * roll) / critExp;
-        note = `치확 ${Math.min(cr, 100).toFixed(0)}% 기준`;
+        gain = !hasCrit ? null : ((Math.min(cr, 100) / 10000) * roll) / critExp;
+        note = hasCrit ? `치확 ${Math.min(cr, 100).toFixed(0)}% 기준` : '치명타 피해 미입력 — 효율을 계산하지 않습니다';
         break;
       case 'hpPct':
-        gain = rel((b.hp * roll) / 100, hpTotal);
-        note = '생존 지표(피해 기여 공식 미확인)';
+        gain = hasHp ? rel((b.hp * roll) / 100, hpTotal) : null;
+        note = hasHp ? '생존 지표(피해 기여 공식 미확인)' : '기초 HP 미입력 — 효율을 계산하지 않습니다';
         break;
       case 'hpFlat':
-        gain = rel(roll, hpTotal);
-        note = '생존 지표(피해 기여 공식 미확인)';
+        gain = hasHp ? rel(roll, hpTotal) : null;
+        note = hasHp ? '생존 지표(피해 기여 공식 미확인)' : '기초 HP 미입력 — 효율을 계산하지 않습니다';
         break;
       case 'defPct':
-        gain = rel((b.def * roll) / 100, defTotal);
-        note = '생존 지표(피해 기여 공식 미확인)';
+        gain = hasDef ? rel((b.def * roll) / 100, defTotal) : null;
+        note = hasDef ? '생존 지표(피해 기여 공식 미확인)' : '기초 방어력 미입력 — 효율을 계산하지 않습니다';
         break;
       case 'defFlat':
-        gain = rel(roll, defTotal);
-        note = '생존 지표(피해 기여 공식 미확인)';
+        gain = hasDef ? rel(roll, defTotal) : null;
+        note = hasDef ? '생존 지표(피해 기여 공식 미확인)' : '기초 방어력 미입력 — 효율을 계산하지 않습니다';
         break;
       case 'anomalyMastery':
         gain = null;
@@ -137,7 +145,9 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
       pctGain: pctAbs,
       flatGain: flatAbs,
       better: pctAbs >= flatAbs ? 'pct' : 'flat',
-      note: `손익분기 기초 공격력 ${atkBreakEven.toFixed(0)} — 그보다 높으면 공% 1롤(+${pctAbs.toFixed(1)})이 정수 1롤(+${flatAbs})보다 큽니다.`,
+      note: hasAtk
+        ? `손익분기 기초 공격력 ${atkBreakEven.toFixed(0)} — 그보다 높으면 공% 1롤(+${pctAbs.toFixed(1)})이 정수 1롤(+${flatAbs})보다 큽니다.`
+        : '기초 공격력이 비어 있어 공% vs 정수 비교를 계산하지 않습니다. 기본 수치를 입력하면 자동 계산됩니다.',
     },
     def: {
       base: b.def,
@@ -145,7 +155,9 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
       flatRoll: defFlatRoll,
       breakEvenBase: defBreakEven,
       better: defPctAbs >= defFlatRoll ? 'pct' : 'flat',
-      note: `생존 비교용. 손익분기 기초 방어력 ${defBreakEven.toFixed(0)}(추정).`,
+      note: hasDef
+        ? `생존 비교용. 손익분기 기초 방어력 ${defBreakEven.toFixed(0)}(추정).`
+        : '기초 방어력이 비어 있어 방% vs 정수 비교를 계산하지 않습니다.',
     },
     pen: {
       rateRoll: penRateRoll,
@@ -157,7 +169,7 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
       flatGain,
       note: penApplicable
         ? `적 방어력 ${enemyDef} 기준: 관통률 1롤은 방어력 -${(rateGain ?? 0).toFixed(1)}, 관통 1롤은 -${flatGain}. 현재 유효 방어력 ${eff0.toFixed(1)}.`
-        : '미확인: 적 방어력이 입력되지 않아 관통 비교를 계산할 수 없습니다(값을 지어내지 않음).',
+        : `관통률 1롤 +${penRateRoll}%p · 관통 1롤 +${penFlatRoll}. 적 방어력은 미확인 항목이라 피해 감소량 비교는 계산하지 않습니다.`,
     },
     crit: {
       cr,
@@ -165,15 +177,18 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
       expMult: critExp,
       crGain,
       cdGain,
-      note: `현재 치명타 기대 배율 ${critExp.toFixed(3)}. 가치비(치피/치확) = ${(cr > 0 ? cd / cr : 0).toFixed(2)}.`,
+      note: hasCrit
+        ? `현재 치명타 기대 배율 ${critExp.toFixed(3)}. 가치비(치피/치확) = ${(cr > 0 ? cd / cr : 0).toFixed(2)}.`
+        : '치명타 수치가 비어 있어 기대 배율을 계산하지 않습니다.',
     },
     options,
     flags,
     assumptions: [
       '롤 수치는 추정 기본값(치확 2.4 / 치피 4.8 / 공% 3 / 공 19 / HP% 3 / HP 112 / 방% 4.8 / 방 23 / 이상마 9 / 관통 9)',
       '메인 옵션의 실제 수치는 반영하지 않습니다(직접 확인 필요)',
-      '관통-방어 피해 공식은 미확인 — 방어력 감소분으로 비교합니다',
+      '관통-방어 피해 공식은 미확인 — 적 방어력이 없으면 피해 감소량 비교를 계산하지 않습니다',
       '이상 마스터리·충격력·이상 장악력·에너지 회복은 피해 기여 공식 미확인으로 효율 순위에서 제외합니다',
+      '기본 수치는 입력한 항목만 사용하며, 미입력(0) 항목은 효율을 계산하지 않습니다',
     ],
   };
 }

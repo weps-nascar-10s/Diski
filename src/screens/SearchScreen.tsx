@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Button, Card, Empty, Stat } from '../components/ui';
+import { Button, Card, Empty, NumericInput, Stat } from '../components/ui';
+import { ContextBar } from '../components/ContextBar';
 import { analyze } from '../lib/prob';
 import { computeScore } from '../lib/score';
 import { resolveTarget } from '../lib/hits';
@@ -106,10 +107,12 @@ export default function SearchScreen() {
     <div className="stack">
       <div className="page-head">
         <div>
-          <h1>목표별 디스크 검색</h1>
+          <h1>디스크 데이터 검색</h1>
           <p>현재 입력 디스크와 저장 기록을 다중 조건으로 검색·정렬합니다.</p>
         </div>
       </div>
+
+      <ContextBar />
 
       <Card title="검색 조건">
         <div className="stack">
@@ -156,25 +159,11 @@ export default function SearchScreen() {
             </label>
             <label className="field">
               <span className="field-label">최소 유효 명중</span>
-              <input
-                className="input"
-                type="number"
-                min={0}
-                max={9}
-                value={minHits}
-                onChange={(e) => setMinHits(Math.max(0, Number(e.target.value) || 0))}
-              />
+              <NumericInput min={0} max={9} value={minHits} ariaLabel="최소 유효 명중" onChange={setMinHits} />
             </label>
             <label className="field">
               <span className="field-label">최소 복합 점수</span>
-              <input
-                className="input"
-                type="number"
-                min={0}
-                max={100}
-                value={minScore}
-                onChange={(e) => setMinScore(Math.max(0, Number(e.target.value) || 0))}
-              />
+              <NumericInput min={0} max={100} value={minScore} ariaLabel="최소 복합 점수" onChange={setMinScore} />
             </label>
             <label className="field">
               <span className="field-label">정렬</span>

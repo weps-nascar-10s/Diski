@@ -31,14 +31,26 @@ export interface SubstatEntry {
 }
 
 export interface BaseStats {
-  atk: number;
   hp: number;
+  atk: number;
   def: number;
-  penFlat: number;
-  penRate: number;
+  /** 충격력 */
+  impact: number;
+  /** 치명타 확률(%) */
   critRate: number;
+  /** 치명타 피해(%) */
   critDmg: number;
-  /** 추정 모델(관통 효율)용 적 방어력. 0 = 미입력(계산 불가, 값을 지어내지 않음) */
+  /** 이상 장악력 */
+  anomalyProficiency: number;
+  /** 이상 마스터리 */
+  anomalyMastery: number;
+  /** 관통률(%) */
+  penRate: number;
+  /** 에너지 자동 회복(소수점 한 자리) */
+  energyRegen: number;
+  /** 구버전 호환: 화면에서 입력받지 않는다. */
+  penFlat: number;
+  /** 구버전 호환: 화면에서 입력받지 않는다. */
   enemyDef: number;
 }
 

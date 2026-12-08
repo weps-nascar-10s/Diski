@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SCHEMA_VERSION,
+  emptyBase,
   makeDisk,
   makePreset,
   makeSet,
@@ -50,9 +51,12 @@ export function migrate(raw: unknown): { data: AppData; warning?: string } {
   }
   const profiles = Array.isArray(r.profiles) && r.profiles.length ? (r.profiles as EvaluationProfile[]) : base.profiles;
   const settings = { ...base.settings, ...(r.settings ?? {}) } as Settings;
+  const presetsRaw = Array.isArray(r.presets) ? (r.presets as Preset[]) : [];
+  // 구버전 프리셋에 없는 신규 기초 수치 필드를 0(미입력)으로 채운다.
+  const presets: Preset[] = presetsRaw.map((p) => ({ ...p, base: { ...emptyBase(), ...(p.base ?? {}) } }));
   const data: AppData = {
     version: SCHEMA_VERSION,
-    presets: Array.isArray(r.presets) ? (r.presets as Preset[]) : [],
+    presets,
     sets: Array.isArray(r.sets) ? (r.sets as DiscSet[]) : [],
     profiles,
     records: Array.isArray(r.records) ? (r.records as UpgradeRecord[]) : [],

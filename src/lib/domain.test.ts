@@ -21,7 +21,20 @@ function testPreset(): Preset {
   p.weights = { ...p.weights, critRate: 5, atkPct: 5, atkFlat: 4 };
   p.targetMode = 'uniform';
   p.uniformTarget = 5;
-  p.base = { atk: 1000, hp: 1000, def: 100, penFlat: 0, penRate: 0, critRate: 5, critDmg: 50, enemyDef: 0 };
+  p.base = {
+    hp: 1000,
+    atk: 1000,
+    def: 100,
+    impact: 100,
+    critRate: 5,
+    critDmg: 50,
+    anomalyProficiency: 0,
+    anomalyMastery: 0,
+    penRate: 0,
+    energyRegen: 0,
+    penFlat: 0,
+    enemyDef: 0,
+  };
   p.slotMainGoals = {};
   p.setIds = [];
   return p;
@@ -180,7 +193,7 @@ describe('OCR 파서', () => {
     ['관통 9', 'penFlat', 9],
     ['치명타 확률 2.4%', 'critRate', 2.4],
     ['치명타 피해 4.8%', 'critDmg', 4.8],
-    ['이상 마스터리 9', 'anomalyMastery', 9],
+    ['이상 장악력 9', 'anomalyMastery', 9],
   ];
 
   it.each(cases)('%s → %s %d', (line, id, value) => {

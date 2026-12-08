@@ -1,4 +1,4 @@
-import { SLOT_MAIN_STATS, SUBSTAT_IDS } from './defs';
+import { SLOT_MAIN_STATS, SUBSTAT_IDS, mainStatLabel, substatLabel } from './defs';
 import { candidates, maxRolls, maxSubstats } from './hits';
 import type { DiskState, SubstatEntry, SubstatId } from './types';
 
@@ -38,6 +38,34 @@ export function repairDisk(input: DiskState): DiskState {
 export function slotChange(disk: DiskState, slot: number): DiskState {
   const mainStat = (SLOT_MAIN_STATS[slot] ?? SLOT_MAIN_STATS[1])[0];
   return repairDisk({ ...disk, slot, mainStat });
+}
+
+/**
+ * 슬롯·주옵션 변경 시 repairDisk가 조용히 제거/추가/조정한 내용을 사용자에게 보여줄 문장으로 만든다.
+ * (자동 보정을 숨기지 않고 토스트로 알리기 위한 단일 설명 경로)
+ */
+export function describeDiskChange(before: DiskState, after: DiskState): string[] {
+  const notes: string[] = [];
+  if (before.slot !== after.slot) notes.push(`${after.slot}번 슬롯으로 변경`);
+  if (before.mainStat !== after.mainStat) {
+    notes.push(`주옵션 ${mainStatLabel(before.mainStat)} → ${mainStatLabel(after.mainStat)}`);
+  }
+  const afterIds = new Set(after.substats.map((s) => s.id));
+  const beforeIds = new Set(before.substats.map((s) => s.id));
+  for (const s of before.substats) {
+    if (!afterIds.has(s.id)) {
+      const reason = s.id === (after.mainStat as SubstatId) ? '주옵션과 중복' : '중복/불가 조합';
+      notes.push(`부옵션 ${substatLabel(s.id)} 제거(${reason})`);
+    }
+  }
+  for (const s of after.substats) {
+    if (!beforeIds.has(s.id)) notes.push(`부옵션 ${substatLabel(s.id)} 자동 추가`);
+  }
+  for (const s of after.substats) {
+    const prev = before.substats.find((x) => x.id === s.id);
+    if (prev && prev.rolls !== s.rolls) notes.push(`${substatLabel(s.id)} 강화 ${prev.rolls}→${s.rolls}회 조정`);
+  }
+  return notes;
 }
 
 export function setLevel(disk: DiskState, level: number): DiskState {

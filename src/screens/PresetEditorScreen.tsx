@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Chip, Empty, Field, IssueList, Modal, NumberInput, Segment, Stepper } from '../components/ui';
+import { Button, Card, Chip, Empty, Field, IssueList, Modal, NumberInput, RangeInput, Segment } from '../components/ui';
 import { CharacterCatalogPicker, SetCatalogPicker } from '../components/CatalogPickers';
-import { SLOT_LABEL, SLOT_MAIN_STATS, SET_TAGS, SUBSTATS, mainStatLabel, makeSet, substatLabel } from '../lib/defs';
+import { BASE_STAT_FIELDS, SLOT_LABEL, SLOT_MAIN_STATS, SET_TAGS, SUBSTATS, mainStatLabel, makeSet, substatLabel } from '../lib/defs';
+import { findSetByName } from '../lib/catalog';
+import { GUIDE_CHECKLIST, GUIDE_DISCLAIMER, guideFor, guideMainSummary, guideSetSummary, guideSubSummary } from '../lib/guides';
 import { navigate } from '../lib/router';
-import { copyText } from '../lib/format';
+import { copyText, downloadText } from '../lib/format';
 import { buildPresetPayload } from '../lib/share';
 import type { MainStatId, Preset, SubstatId } from '../lib/types';
 import type { SetCatalogEntry } from '../lib/catalog';
@@ -32,14 +34,17 @@ export default function PresetEditorScreen({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  const guide = useMemo(() => guideFor(draft?.name ?? ''), [draft?.name]);
+
   const issues = useMemo(() => {
     if (!draft) return [];
     const list: { code: string; message: string }[] = [];
     if (!draft.name.trim()) list.push({ code: 'E-PRESET-001', message: '캐릭터 이름을 입력해주세요.' });
-    if (draft.base.atk <= 0 || draft.base.hp <= 0 || draft.base.def <= 0)
-      list.push({ code: 'E-PRESET-002', message: '기초 공격력·HP·방어력은 0보다 커야 합니다.' });
-    if (draft.base.penRate < 0 || draft.base.penRate > 100)
-      list.push({ code: 'E-PRESET-003', message: '기본 관통률은 0~100 사이여야 합니다.' });
+    // 기본 수치는 선택 입력이다 — 0(미입력)을 허용하고 음수만 막는다.
+    if (BASE_STAT_FIELDS.some((f) => (draft.base[f.key] ?? 0) < 0))
+      list.push({ code: 'E-PRESET-002', message: '기본 수치에는 0 이상의 값만 입력할 수 있습니다.' });
+    if (draft.base.penRate > 100 || draft.base.critRate > 100)
+      list.push({ code: 'E-PRESET-003', message: '치명타 확률·관통률은 0~100(%) 사이여야 합니다.' });
     if (draft.valid.length === 0) list.push({ code: 'E-PRESET-005', message: '유효 옵션을 1개 이상 선택해주세요.' });
     if (draft.targetMode === 'perSlot' && draft.slotTargets.some((v) => !Number.isInteger(v) || v < 1 || v > 9))
       list.push({ code: 'E-PRESET-004', message: '슬롯별 목표는 1~9 사이 정수여야 합니다.' });
@@ -126,6 +131,39 @@ export default function PresetEditorScreen({ id }: { id: string }) {
 
   const quickFill = (v: number) => setDraft((d) => (d ? withAllSlotTargets(d, v) : d));
 
+  const dirty = !!source && JSON.stringify(source) !== JSON.stringify(draft);
+  const resetDraft = () => {
+    const saved = data.presets.find((p) => p.id === id);
+    if (!saved) return;
+    setDraft(clone(saved));
+    flash('저장된 프리셋 값으로 입력을 되돌렸습니다.');
+  };
+
+  const applyGuideSets = () => {
+    if (!draft) return;
+    const names = Array.from(new Set([guide.entry.sets4[0], guide.entry.sets2[0]].filter(Boolean)));
+    const ids: string[] = [];
+    for (const name of names) {
+      const existing = data.sets.find((s) => s.name.trim().toLowerCase() === name.toLowerCase());
+      if (existing) {
+        ids.push(existing.id);
+        continue;
+      }
+      const catalog = findSetByName(name);
+      const s = makeSet(uid('set'), catalog?.name ?? name, catalog?.tags ?? []);
+      upsertSet(s);
+      ids.push(s.id);
+    }
+    patch({ setIds: Array.from(new Set([...draft.setIds, ...ids])) });
+    flash(`추천 세트 ${names.length}개를 ④ 권장 세트에 추가했습니다.`);
+  };
+
+  const applyGuideSubs = () => {
+    if (!draft) return;
+    patch({ valid: [...guide.entry.subs] });
+    flash('추천 부옵션을 유효 옵션으로 적용했습니다. 가중치는 기존 값을 유지합니다.');
+  };
+
   return (
     <div className="stack">
       <div className="page-head">
@@ -139,12 +177,21 @@ export default function PresetEditorScreen({ id }: { id: string }) {
           </Button>
           <Button
             size="sm"
+            variant="ghost"
+            disabled={!dirty}
+            title="저장된 프리셋 값으로 입력을 되돌립니다. 저장 전 변경 사항만 사라집니다."
+            onClick={resetDraft}
+          >
+            입력 초기화
+          </Button>
+          <Button
+            size="sm"
             onClick={() => {
               setShareText(buildPresetPayload([draft], data.sets));
               setShareOpen(true);
             }}
           >
-            공유
+            내보내기
           </Button>
           <Button size="sm" variant="danger" onClick={() => setConfirmDelete(true)}>
             삭제
@@ -155,8 +202,17 @@ export default function PresetEditorScreen({ id }: { id: string }) {
         </div>
       </div>
 
-      <Card title="① 기본 정보" subtitle="기초 스탯은 스탯 효율·손익분기 계산의 기준입니다.">
+      <Card title="① 기본 정보" subtitle="기초 스탯은 스탯 효율·손익분기 계산의 기준입니다. 입력한 항목만 사용합니다.">
         <div className="stack">
+          <div className="banner">
+            <span aria-hidden="true">ⓘ</span>
+            <div>
+              <b>기본 수치는 엔진 60레벨과 핵심 스킬 F를 달성한 뒤의 값으로 등록하세요.</b>
+              <br />
+              캐릭터 상세 화면의 최종 수치를 그대로 입력하면 됩니다. 비워 둔 항목은 0(미입력)으로 저장되고 계산에서 제외되며,
+              입력을 강제하지 않습니다.
+            </div>
+          </div>
           <Field label="캐릭터 이름" hint="한국어 표기 목록에서 선택하거나 직접 입력할 수 있습니다.">
             <div className="row">
               <input
@@ -176,34 +232,22 @@ export default function PresetEditorScreen({ id }: { id: string }) {
             <input className="input" value={draft.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="선택" />
           </Field>
           <div className="grid grid-2">
-            <Field label="기초 공격력">
-              <NumberInput value={draft.base.atk} min={1} max={999999} onChange={(v) => patchBase({ atk: v })} />
-            </Field>
-            <Field label="기초 HP">
-              <NumberInput value={draft.base.hp} min={1} max={999999} onChange={(v) => patchBase({ hp: v })} />
-            </Field>
-            <Field label="기초 방어력">
-              <NumberInput value={draft.base.def} min={1} max={999999} onChange={(v) => patchBase({ def: v })} />
-            </Field>
-            <Field label="기본 관통 수치" hint="관통(정수) — 관통률과 별개입니다.">
-              <NumberInput value={draft.base.penFlat} min={0} max={999} onChange={(v) => patchBase({ penFlat: v })} />
-            </Field>
-            <Field label="기본 관통률 (%)" hint="관통률(%) — 부옵션이 아닌 별도 스탯입니다.">
-              <NumberInput value={draft.base.penRate} min={0} max={100} step={0.1} onChange={(v) => patchBase({ penRate: v })} />
-            </Field>
-            <Field label="기본 치명타 확률 (%)">
-              <NumberInput value={draft.base.critRate} min={0} max={100} step={0.1} onChange={(v) => patchBase({ critRate: v })} />
-            </Field>
-            <Field label="기본 치명타 피해 (%)">
-              <NumberInput value={draft.base.critDmg} min={0} max={999} step={0.1} onChange={(v) => patchBase({ critDmg: v })} />
-            </Field>
-            <Field
-              label="적 방어력 (관통 효율용)"
-              hint="미확인 항목입니다. 입력하지 않으면 관통 비교를 계산하지 않습니다."
-            >
-              <NumberInput value={draft.base.enemyDef} min={0} max={99999} onChange={(v) => patchBase({ enemyDef: v })} />
-            </Field>
+            {BASE_STAT_FIELDS.map((f) => (
+              <Field key={f.key} label={f.label} hint={f.hint}>
+                <NumberInput
+                  value={draft.base[f.key] ?? 0}
+                  min={0}
+                  max={f.max}
+                  step={f.step}
+                  ariaLabel={f.label}
+                  onChange={(v) => patchBase({ [f.key]: v } as Partial<Preset['base']>)}
+                />
+              </Field>
+            ))}
           </div>
+          <p className="field-hint">
+            표시되지 않은 항목(관통 수치·적 방어력 등)은 더 이상 입력받지 않습니다. 관통률은 부옵션이 아닌 별도 스탯입니다.
+          </p>
         </div>
       </Card>
 
@@ -257,36 +301,37 @@ export default function PresetEditorScreen({ id }: { id: string }) {
       </Card>
 
       <Card
-        title="③ 목표 유효 명중"
-        subtitle="전체 동일 목표와 1~6번 슬롯별 개별 목표를 토글로 전환합니다. 양쪽 값은 모두 보존됩니다."
-        right={<span className="chip">현재 적용: {draft.targetMode === 'uniform' ? '전체 동일' : '슬롯별'}</span>}
+        title="③ 목표 명중"
+        subtitle="디스크 번호 전체에 같은 목표를 지정하거나, 1~6번 디스크마다 다른 목표를 지정할 수 있습니다. 두 방식의 값은 모두 보존됩니다."
+        right={<span className="chip">현재 적용: {draft.targetMode === 'uniform' ? '디스크 번호 전체' : '디스크 번호마다'}</span>}
       >
         <div className="stack">
           <Segment
-            ariaLabel="목표 명중 모드"
+            ariaLabel="목표 명중 지정 방식"
             value={draft.targetMode}
             options={[
-              { value: 'uniform', label: '전체 동일 목표' },
-              { value: 'perSlot', label: '슬롯별 개별 설정' },
+              { value: 'uniform', label: '디스크 번호 전체에 지정하기' },
+              { value: 'perSlot', label: '디스크 번호마다 지정하기' },
             ]}
             onChange={(v) => setDraft((d) => (d ? withTargetMode(d, v as Preset['targetMode']) : d))}
           />
 
           {draft.targetMode === 'uniform' ? (
-            <div className="row">
-              <Stepper
-                ariaLabel="전체 목표 명중"
+            <div className="stack">
+              <RangeInput
+                ariaLabel="목표 명중"
                 value={draft.uniformTarget}
                 min={1}
                 max={9}
                 onChange={(v) => setDraft((d) => (d ? withUniformTarget(d, v) : d))}
+                suffix="명중"
               />
-              <span className="field-hint">1~9명중 · 모든 슬롯에 동일 적용</span>
+              <span className="field-hint">1~9명중 · 1~6번 모든 디스크에 동일 적용</span>
             </div>
           ) : (
             <div className="stack">
               <div className="row">
-                <span className="small muted">빠른 채우기</span>
+                <span className="small muted">전체에 적용할 값</span>
                 {[2, 3, 4, 5].map((v) => (
                   <Chip key={v} onClick={() => quickFill(v)} title="1~6번 전체에 적용">
                     {v}
@@ -301,21 +346,22 @@ export default function PresetEditorScreen({ id }: { id: string }) {
                       {SLOT_LABEL[slot]}
                       <small>{draft.slotMainGoals[slot]?.map((m) => mainStatLabel(m)).join(' · ') || '권장 주옵션 없음'}</small>
                     </div>
-                    <div className="row">
-                      <Stepper
+                    <div className="stack" style={{ gap: 4, minWidth: 220, flex: 1 }}>
+                      <RangeInput
                         ariaLabel={`${slot}번 목표 명중`}
                         value={draft.slotTargets[slot - 1]}
                         min={1}
                         max={9}
                         onChange={(v) => setDraft((d) => (d ? withSlotTarget(d, slot, v) : d))}
+                        suffix="명중"
                       />
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => quickFill(draft.slotTargets[slot - 1])}
-                        title="이 값을 전체 슬롯에 적용"
+                        title="이 값을 전체 디스크 번호에 적용"
                       >
-                        전체
+                        이 값을 전체에 적용
                       </Button>
                     </div>
                   </div>
@@ -447,6 +493,87 @@ export default function PresetEditorScreen({ id }: { id: string }) {
         </div>
       </Card>
 
+      <Card
+        title="⑥ 육성 가이드 · 디스크 추천"
+        subtitle="한국어 위키·정보 사이트에서 통용되는 육성 방향을 참고해 정리했습니다. 캐릭터 이름을 바꾸면 해당 캐릭터 기준으로 갱신됩니다."
+        right={<Chip tone={guide.specific ? 'ok' : 'unconfirmed'}>{guide.specific ? '캐릭터별 정리' : '역할 기반 일반 가이드'}</Chip>}
+      >
+        <div className="stack">
+          <div className="row">
+            {guide.character ? (
+              <>
+                <span className="chip chip-ok">{guide.character.element}</span>
+                <span className="chip">{guide.character.role}</span>
+                <span className="chip">{guide.character.faction}</span>
+              </>
+            ) : (
+              <span className="chip chip-unconfirmed">카탈로그에 없는 이름 — {guide.role} 역할 기준</span>
+            )}
+          </div>
+
+          <div className="grid grid-2">
+            <div className="list-item">
+              <strong className="small">추천 디스크 세트 (4 + 2)</strong>
+              <div className="tiny muted" style={{ marginTop: 4 }}>
+                {guideSetSummary(guide.entry)}
+              </div>
+            </div>
+            <div className="list-item">
+              <strong className="small">추천 주옵션</strong>
+              <div className="tiny muted" style={{ marginTop: 4 }}>
+                {guideMainSummary(guide.entry)}
+              </div>
+            </div>
+            <div className="list-item">
+              <strong className="small">추천 부옵션 우선순위</strong>
+              <div className="chip-row" style={{ marginTop: 6 }}>
+                {guide.entry.subs.map((s) => (
+                  <span className="chip" key={s}>
+                    {substatLabel(s)}
+                  </span>
+                ))}
+              </div>
+              <div className="tiny muted" style={{ marginTop: 4 }}>
+                {guideSubSummary(guide.entry)}
+              </div>
+            </div>
+            <div className="list-item">
+              <strong className="small">육성 체크리스트</strong>
+              <ul className="small" style={{ paddingLeft: 16, margin: '6px 0 0' }}>
+                {GUIDE_CHECKLIST.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {guide.entry.notes.length > 0 && (
+            <ul className="small" style={{ paddingLeft: 18, margin: 0 }}>
+              {guide.entry.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
+
+          <div className="banner">
+            <span aria-hidden="true">⚠</span>
+            <div>{GUIDE_DISCLAIMER}</div>
+          </div>
+
+          <div className="btn-row">
+            <Button size="sm" onClick={applyGuideSets}>
+              추천 세트를 ④에 추가
+            </Button>
+            <Button size="sm" variant="ghost" onClick={applyGuideSubs}>
+              추천 부옵션을 유효 옵션에 적용
+            </Button>
+            <a className="btn btn-sm btn-ghost" href={guide.sourceUrl} target="_blank" rel="noreferrer">
+              한국어 위키에서 보기
+            </a>
+          </div>
+        </div>
+      </Card>
+
       {issues.length > 0 && <IssueList issues={issues} />}
 
       <div className="btn-row">
@@ -504,7 +631,7 @@ export default function PresetEditorScreen({ id }: { id: string }) {
 
       <Modal
         open={shareOpen}
-        title="프리셋 JSON"
+        title="프리셋 내보내기"
         onClose={() => setShareOpen(false)}
         wide
         footer={
@@ -512,13 +639,14 @@ export default function PresetEditorScreen({ id }: { id: string }) {
             <Button variant="ghost" onClick={() => setShareOpen(false)}>
               닫기
             </Button>
+            <Button onClick={() => downloadText('diski-net-preset.json', shareText)}>JSON 파일 저장</Button>
             <Button
               onClick={async () => {
                 const ok = await copyText(shareText);
-                flash(ok ? '복사했습니다.' : '복사 실패 — 직접 선택해 복사하세요.');
+                flash(ok ? '프리셋 코드를 복사했습니다.' : '복사 실패 — 직접 선택해 복사하세요.');
               }}
             >
-              복사
+              코드 복사
             </Button>
           </>
         }

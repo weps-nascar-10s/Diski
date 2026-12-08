@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Button, Card, Chip, Empty, Field, Modal } from '../components/ui';
 import { SetCatalogPicker } from '../components/CatalogPickers';
-import { SET_TAGS, makeSet } from '../lib/defs';
-import { pct } from '../lib/format';
-import { uid } from '../lib/util';
+import { SET_TAGS, makePreset, makeSet } from '../lib/defs';
+import { copyText, downloadText, pct, readTextFile } from '../lib/format';
+import { GUIDE_DISCLAIMER } from '../lib/guides';
+import { buildSetSharePayload, parseSetSharePayload, type SetShareRecommendation } from '../lib/setShare';
+import { uid, uniqueName } from '../lib/util';
 import type { Axis, DiscSet, Preset, StatVector } from '../lib/types';
 import type { SetCatalogEntry } from '../lib/catalog';
 import { useStore } from '../store/store';
@@ -76,7 +78,16 @@ interface Combo {
 }
 
 export default function SetsScreen() {
-  const { data, upsertSet, deleteSet, flash } = useStore();
+  const { data, upsertSet, deleteSet, flash, update } = useStore();
+  const [shareOpen, setShareOpen] = useState(false);
+  const [exportSel, setExportSel] = useState<string[]>([]);
+  const [importText, setImportText] = useState('');
+  const [exportPreview, setExportPreview] = useState<{
+    recommendations: SetShareRecommendation[];
+    sets: { name: string; tags: string[]; note: string }[];
+    warnings: string[];
+  } | null>(null);
+  const [importChoices, setImportChoices] = useState<Record<string, 'overwrite' | 'new'>>({});
   const [editing, setEditing] = useState<DiscSet | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [form, setForm] = useState({ name: '', tags: [] as string[], note: '' });
@@ -108,6 +119,83 @@ export default function SetsScreen() {
   }, [data.sets, importance]);
 
   const best = combos[0]?.score ?? 0;
+
+  const exportText = useMemo(
+    () => buildSetSharePayload(data.presets.filter((p) => exportSel.includes(p.id)), data.sets),
+    [data.presets, data.sets, exportSel],
+  );
+
+  const openShare = () => {
+    const withSets = data.presets.filter((p) => p.setIds.length > 0).map((p) => p.id);
+    setExportSel(withSets.length ? withSets : data.presets.map((p) => p.id));
+    setImportText('');
+    setExportPreview(null);
+    setImportChoices({});
+    setShareOpen(true);
+  };
+
+  const doPreview = (text: string) => {
+    const res = parseSetSharePayload(text);
+    if (!res.ok) {
+      flash(res.error ?? '가져오기 실패');
+      setExportPreview(null);
+      return;
+    }
+    const choices: Record<string, 'overwrite' | 'new'> = {};
+    for (const r of res.recommendations) {
+      choices[r.character] = data.presets.some((p) => p.name.trim().toLowerCase() === r.character.trim().toLowerCase())
+        ? 'overwrite'
+        : 'new';
+    }
+    setImportChoices(choices);
+    setExportPreview({ recommendations: res.recommendations, sets: res.sets, warnings: res.warnings });
+  };
+
+  const applyImport = () => {
+    if (!exportPreview) return;
+    update((cur) => {
+      const sets = [...cur.sets];
+      const ensure = (name: string, tags: string[], note: string): string | null => {
+        const trimmed = name.trim();
+        if (!trimmed) return null;
+        const existing = sets.find((s) => s.name.trim().toLowerCase() === trimmed.toLowerCase());
+        if (existing) return existing.id;
+        const created = makeSet(uid('set'), trimmed, tags);
+        created.note = note;
+        sets.push(created);
+        return created.id;
+      };
+      const presets = [...cur.presets];
+      for (const rec of exportPreview.recommendations) {
+        const ids = rec.sets
+          .map((name) => {
+            const meta = exportPreview.sets.find((s) => s.name === name);
+            return ensure(name, meta?.tags ?? [], meta?.note ?? '');
+          })
+          .filter((x): x is string => !!x);
+        const existing = presets.find((p) => p.name.trim().toLowerCase() === rec.character.trim().toLowerCase());
+        const mode = importChoices[rec.character] ?? 'overwrite';
+        if (existing && mode === 'overwrite') {
+          const idx = presets.findIndex((p) => p.id === existing.id);
+          presets[idx] = { ...existing, setIds: ids, updatedAt: Date.now() };
+        } else if (existing) {
+          const name = uniqueName(
+            rec.character.trim(),
+            (n) => presets.some((p) => p.name.trim().toLowerCase() === n.toLowerCase()),
+          );
+          const copy = makePreset(uid('pre'), name);
+          presets.push({ ...copy, setIds: ids, notes: rec.note });
+        } else {
+          const created = makePreset(uid('pre'), rec.character.trim());
+          presets.push({ ...created, setIds: ids, notes: rec.note });
+        }
+      }
+      return { ...cur, presets, sets };
+    });
+    flash(`${exportPreview.recommendations.length}개 캐릭터의 세트 추천을 가져왔습니다.`);
+    setShareOpen(false);
+    setExportPreview(null);
+  };
 
   const addCatalog = (entry: SetCatalogEntry) => {
     const existing = data.sets.find((s) => s.name.trim().toLowerCase() === entry.name.toLowerCase());
@@ -157,6 +245,9 @@ export default function SetsScreen() {
           </p>
         </div>
         <div className="btn-row" style={{ marginLeft: 'auto' }}>
+          <Button size="sm" variant="ghost" onClick={openShare}>
+            내보내기 / 가져오기
+          </Button>
           <Button size="sm" variant="ghost" onClick={() => setCatalogOpen(true)}>
             카탈로그에서 추가
           </Button>
@@ -303,6 +394,10 @@ export default function SetsScreen() {
             추천은 “어떤 태그를 가진 세트를 우선 검토할지”를 정하는 보조 지표입니다. 실제 4세트/2세트 발동 조건과 수치는
             게임에서 직접 확인해야 하며, 이 화면은 그 값을 추정하지 않습니다.
           </div>
+          <div className="banner">
+            <span aria-hidden="true">⚠</span>
+            <div>{GUIDE_DISCLAIMER}</div>
+          </div>
         </div>
       </Card>
 
@@ -375,6 +470,166 @@ export default function SetsScreen() {
           flash('세트 이름과 추정 태그를 채웠습니다. 저장 전에 직접 수정할 수 있습니다.');
         }}
       />
+
+      <Modal
+        open={shareOpen}
+        title="세트 추천 내보내기 / 가져오기"
+        onClose={() => setShareOpen(false)}
+        wide
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setShareOpen(false)}>
+              닫기
+            </Button>
+            {exportPreview && (
+              <Button variant="primary" onClick={applyImport}>
+                {exportPreview.recommendations.length}개 캐릭터 추천 가져오기
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="stack">
+          <Field
+            label="내보내기 — 캐릭터 선택 (복수 선택)"
+            hint="선택한 캐릭터의 디스크 세트를 한 코드로 묶어 내보냅니다. 상대방은 이 코드를 그대로 불러올 수 있습니다."
+          >
+            <div className="stack" style={{ gap: 6 }}>
+              <div className="row">
+                <Button size="sm" variant="ghost" onClick={() => setExportSel(data.presets.map((p) => p.id))}>
+                  전체 선택
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setExportSel([])}>
+                  선택 해제
+                </Button>
+                <span className="tiny muted">{exportSel.length} / {data.presets.length} 선택</span>
+              </div>
+              {data.presets.length === 0 && <p className="field-hint">프리셋이 없습니다. 먼저 캐릭터 프리셋을 만들어 주세요.</p>}
+              {data.presets.map((p) => (
+                <label className="chip clickable" key={p.id}>
+                  <input
+                    type="checkbox"
+                    checked={exportSel.includes(p.id)}
+                    onChange={(e) =>
+                      setExportSel((cur) => (e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id)))
+                    }
+                  />{' '}
+                  {p.name} · 세트 {p.setIds.length}개
+                </label>
+              ))}
+            </div>
+          </Field>
+          <textarea className="input" readOnly value={exportText} rows={6} aria-label="세트 추천 내보내기 코드" />
+          <div className="btn-row">
+            <Button
+              size="sm"
+              onClick={async () => {
+                const ok = await copyText(exportText);
+                flash(ok ? '세트 추천 코드를 복사했습니다.' : '복사에 실패했습니다. 직접 선택해 복사하세요.');
+              }}
+            >
+              코드 복사
+            </Button>
+            <Button size="sm" onClick={() => downloadText('diski-net-set-recommendations.json', exportText)}>
+              JSON 파일 저장
+            </Button>
+          </div>
+
+          <hr style={{ border: 'none', borderTop: '1px solid var(--border)' }} />
+
+          <Field
+            label="가져오기"
+            hint="diski.net/sets 코드 또는 diski.net/preset 코드를 붙여넣으세요. 파일 선택도 가능합니다. 이름이 같으면 아래 미리보기에서 덮어쓰기/새 프리셋을 선택합니다."
+          >
+            <textarea
+              className="input"
+              rows={5}
+              value={importText}
+              placeholder='{"format":"diski.net/sets","version":1,...}'
+              onChange={(e) => setImportText(e.target.value)}
+            />
+          </Field>
+          <div className="btn-row">
+            <Button size="sm" onClick={() => doPreview(importText)} disabled={!importText.trim()}>
+              미리보기
+            </Button>
+            <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+              파일 선택
+              <input
+                type="file"
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  try {
+                    const text = await readTextFile(f);
+                    setImportText(text);
+                    doPreview(text);
+                  } catch (err) {
+                    flash((err as Error).message);
+                  }
+                }}
+              />
+            </label>
+          </div>
+
+          {exportPreview && (
+            <div className="stack">
+              <div className="banner">
+                <span aria-hidden="true">⚠</span>
+                <div>
+                  미리보기 — 캐릭터 {exportPreview.recommendations.length}명, 세트 {exportPreview.sets.length}종. 이름이 같은
+                  프리셋은 덮어쓰기 또는 새 프리셋으로 가져올 수 있습니다.
+                </div>
+              </div>
+              {exportPreview.warnings.length > 0 && (
+                <ul className="small" style={{ paddingLeft: 18, margin: 0 }}>
+                  {exportPreview.warnings.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              )}
+              {exportPreview.recommendations.map((r) => {
+                const conflict = data.presets.some(
+                  (p) => p.name.trim().toLowerCase() === r.character.trim().toLowerCase(),
+                );
+                return (
+                  <div className="list-item" key={r.character}>
+                    <div className="row-between">
+                      <strong>{r.character}</strong>
+                      {conflict ? <span className="chip chip-warn">같은 이름의 프리셋 있음</span> : <span className="chip chip-ok">신규</span>}
+                    </div>
+                    <div className="tiny muted">{r.sets.join(' · ') || '세트 없음'}</div>
+                    {conflict && (
+                      <div className="btn-row">
+                        <label className="chip clickable">
+                          <input
+                            type="radio"
+                            name={`set-conflict-${r.character}`}
+                            checked={(importChoices[r.character] ?? 'overwrite') === 'overwrite'}
+                            onChange={() => setImportChoices((c) => ({ ...c, [r.character]: 'overwrite' }))}
+                          />{' '}
+                          세트 목록 덮어쓰기
+                        </label>
+                        <label className="chip clickable">
+                          <input
+                            type="radio"
+                            name={`set-conflict-${r.character}`}
+                            checked={importChoices[r.character] === 'new'}
+                            onChange={() => setImportChoices((c) => ({ ...c, [r.character]: 'new' }))}
+                          />{' '}
+                          새 프리셋으로
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </Modal>
 
       <Modal
         open={!!deleteTarget}

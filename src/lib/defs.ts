@@ -1,5 +1,6 @@
 import type {
   Axis,
+  BaseStats,
   DiscSet,
   DiskState,
   EvaluationProfile,
@@ -34,7 +35,8 @@ export const SUBSTATS: SubstatMeta[] = [
   { id: 'hpFlat', label: 'HP', short: 'HP', kind: 'flat', roll: 112, axis: 'survival' },
   { id: 'defPct', label: '방어력%', short: '방%', kind: 'percent', roll: 4.8, axis: 'survival' },
   { id: 'defFlat', label: '방어력', short: '방어', kind: 'flat', roll: 23, axis: 'survival' },
-  { id: 'anomalyMastery', label: '이상 마스터리', short: '이상마', kind: 'flat', roll: 9, axis: 'anomaly' },
+  // id는 구버전 호환을 위해 유지한다. 인게임 부옵션 명칭은 '이상 장악력'(Anomaly Proficiency)이다.
+  { id: 'anomalyMastery', label: '이상 장악력', short: '이상장', kind: 'flat', roll: 9, axis: 'anomaly' },
   { id: 'penFlat', label: '관통', short: '관통', kind: 'flat', roll: 9, axis: 'composite' },
 ];
 
@@ -52,7 +54,7 @@ export const MAIN_STAT_LABEL: Record<MainStatId, string> = {
   hpFlat: 'HP',
   defPct: '방어력%',
   defFlat: '방어력',
-  anomalyMastery: '이상 마스터리',
+  anomalyMastery: '이상 장악력',
   penFlat: '관통',
   dmgPhysical: '물리 속성 피해 보너스',
   dmgFire: '불 속성 피해 보너스',
@@ -62,7 +64,7 @@ export const MAIN_STAT_LABEL: Record<MainStatId, string> = {
   dmgWind: '바람 속성 피해 보너스',
   penRate: '관통률',
   impactPct: '충격력%',
-  anomalyProficiencyPct: '이상 장악력%',
+  anomalyProficiencyPct: '이상 마스터리%',
   energyRegenPct: '에너지 자동 회복%',
 };
 
@@ -92,9 +94,9 @@ export const SLOT_LABEL: Record<number, string> = {
   1: '1번 · HP 정수 고정',
   2: '2번 · 공격력 정수 고정',
   3: '3번 · 방어력 정수 고정',
-  4: '4번 · 치확/치피/공%/HP%/방%/이상마',
+  4: '4번 · 치확/치피/공%/HP%/방%/이상 장악력',
   5: '5번 · 속성 피해/관통률/공%/HP%/방%',
-  6: '6번 · 충격력/이상 장악력/에너지/공%/HP%/방%',
+  6: '6번 · 충격력%/이상 마스터리%/에너지/공%/HP%/방%',
 };
 
 export const SLOT_SHORT: Record<number, string> = { 1: '1번', 2: '2번', 3: '3번', 4: '4번', 5: '5번', 6: '6번' };
@@ -139,13 +141,51 @@ export const defaultSlotMainGoals = (): Record<number, MainStatId[]> => ({
   6: ['impactPct', 'energyRegenPct'],
 });
 
+/** 기본 수치 입력 항목 — 화면에 표시하는 정확한 10종. 0 = 미입력. */
+export interface BaseStatField {
+  key: 'hp' | 'atk' | 'def' | 'impact' | 'critRate' | 'critDmg' | 'anomalyProficiency' | 'anomalyMastery' | 'penRate' | 'energyRegen';
+  label: string;
+  hint?: string;
+  max: number;
+  step: number;
+  percent?: boolean;
+}
+
+export const BASE_STAT_FIELDS: BaseStatField[] = [
+  { key: 'hp', label: 'HP', max: 999999, step: 1 },
+  { key: 'atk', label: '공격력', max: 99999, step: 1 },
+  { key: 'def', label: '방어력', max: 99999, step: 1 },
+  { key: 'impact', label: '충격력', max: 9999, step: 1, hint: '격파 캐릭터의 주요 수치입니다.' },
+  { key: 'critRate', label: '치명타 확률 (%)', max: 100, step: 0.1, percent: true },
+  { key: 'critDmg', label: '치명타 피해 (%)', max: 999, step: 0.1, percent: true },
+  { key: 'anomalyProficiency', label: '이상 장악력', max: 999, step: 1, hint: '이상 피해·축적 효율에 관여합니다(공식 미확인).' },
+  { key: 'anomalyMastery', label: '이상 마스터리', max: 999, step: 1, hint: '이상 축적 효율에 관여합니다(공식 미확인).' },
+  { key: 'penRate', label: '관통률 (%)', max: 100, step: 0.1, percent: true },
+  { key: 'energyRegen', label: '에너지 자동 회복', max: 99.9, step: 0.1, hint: '소수점 한 자리까지 입력할 수 있습니다.' },
+];
+
+export const emptyBase = (): BaseStats => ({
+  hp: 0,
+  atk: 0,
+  def: 0,
+  impact: 0,
+  critRate: 0,
+  critDmg: 0,
+  anomalyProficiency: 0,
+  anomalyMastery: 0,
+  penRate: 0,
+  energyRegen: 0,
+  penFlat: 0,
+  enemyDef: 0,
+});
+
 export function makePreset(id: string, name = '새 캐릭터'): Preset {
   const now = Date.now();
   return {
     id,
     name,
     notes: '',
-    base: { atk: 800, hp: 8000, def: 700, penFlat: 0, penRate: 0, critRate: 5, critDmg: 50, enemyDef: 0 },
+    base: emptyBase(),
     weights: defaultWeights(),
     valid: ['critRate', 'critDmg', 'atkPct', 'atkFlat'],
     targetMode: 'uniform',

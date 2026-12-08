@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { SLOT_LABEL, SLOT_MAIN_STATS, mainStatLabel, substatLabel, SUBSTATS, UPGRADE_LEVELS } from '../lib/defs';
 import { maxRolls, maxSubstats, totalRolls, validateDisk } from '../lib/hits';
-import { optionsFor, repairDisk, setLevel, setRolls, setSubstat, slotChange } from '../lib/disk';
+import { describeDiskChange, optionsFor, repairDisk, setLevel, setRolls, setSubstat, slotChange } from '../lib/disk';
 import type { DiskState, MainStatId, SubstatId } from '../lib/types';
 import { Button, Card, Field, IssueList, Segment, Stepper } from './ui';
 import { SetCatalogPicker } from './CatalogPickers';
@@ -13,6 +13,7 @@ export function DiskEditor({
   sets,
   showSet = true,
   onEnsureSet,
+  onNotice,
 }: {
   disk: DiskState;
   onChange: (d: DiskState) => void;
@@ -20,10 +21,18 @@ export function DiskEditor({
   showSet?: boolean;
   /** 카탈로그/커스텀 세트 이름을 실제 세트로 등록하고 id를 반환한다. */
   onEnsureSet?: (name: string, tags?: string[]) => string | null;
+  /** 슬롯·주옵션 변경으로 repairDisk가 자동 보정한 내용을 알린다. */
+  onNotice?: (message: string) => void;
 }) {
   const issues = validateDisk(disk);
   const maxSubs = maxSubstats(disk.level, disk.initialLines);
   const cap = maxRolls(disk.level, disk.initialLines);
+  const change = (next: DiskState) => {
+    const notes = describeDiskChange(disk, next);
+    onChange(next);
+    if (notes.length > 0 && onNotice) onNotice(notes.join(' · '));
+  };
+
   const [setText, setSetText] = useState(() => sets.find((s) => s.id === disk.setId)?.name ?? '');
   const [setPickerOpen, setSetPickerOpen] = useState(false);
   const lastSetId = useRef(disk.setId);
@@ -64,7 +73,7 @@ export function DiskEditor({
             ariaLabel="슬롯 선택"
             value={disk.slot}
             options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: `${n}` }))}
-            onChange={(n) => onChange(slotChange(disk, n))}
+            onChange={(n) => change(slotChange(disk, n))}
           />
         </Field>
 
@@ -73,7 +82,7 @@ export function DiskEditor({
             <select
               className="select"
               value={disk.mainStat}
-              onChange={(e) => onChange(repairDisk({ ...disk, mainStat: e.target.value as MainStatId }))}
+                              onChange={(e) => change(repairDisk({ ...disk, mainStat: e.target.value as MainStatId }))}
             >
               {SLOT_MAIN_STATS[disk.slot].map((id) => (
                 <option key={id} value={id}>
@@ -132,7 +141,7 @@ export function DiskEditor({
               ariaLabel="강화 레벨"
               value={disk.level}
               options={UPGRADE_LEVELS.map((l) => ({ value: l, label: `+${l}` }))}
-              onChange={(l) => onChange(setLevel(disk, l))}
+              onChange={(l) => change(setLevel(disk, l))}
             />
           </Field>
           <Field label="최초 부옵션 줄 수" hint="3줄은 +3에서 4번째 옵션이 해금됩니다.">
@@ -143,7 +152,7 @@ export function DiskEditor({
                 { value: 3, label: '3줄' },
                 { value: 4, label: '4줄' },
               ]}
-              onChange={(n) => onChange(repairDisk({ ...disk, initialLines: n as 3 | 4 }))}
+              onChange={(n) => change(repairDisk({ ...disk, initialLines: n as 3 | 4 }))}
             />
           </Field>
         </div>
@@ -161,7 +170,7 @@ export function DiskEditor({
                 className="select"
                 aria-label={`${i + 1}번째 부옵션`}
                 value={s.id}
-                onChange={(e) => onChange(setSubstat(disk, i, e.target.value as SubstatId))}
+                onChange={(e) => change(setSubstat(disk, i, e.target.value as SubstatId))}
               >
                 {optionsFor(disk, i).map((id) => (
                   <option key={id} value={id}>
@@ -175,7 +184,7 @@ export function DiskEditor({
                   value={s.rolls}
                   min={0}
                   max={5}
-                  onChange={(v) => onChange(setRolls(disk, i, v))}
+                  onChange={(v) => change(setRolls(disk, i, v))}
                 />
               </span>
               <span className="chip tiny">{s.rolls > 0 ? `+${s.rolls}회` : '미강화'}</span>

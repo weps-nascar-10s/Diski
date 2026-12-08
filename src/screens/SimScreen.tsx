@@ -7,18 +7,19 @@ import {
   Disclosure,
   Empty,
   IssueList,
+  NumericInput,
   Progress,
   Segment,
   Stat,
 } from '../components/ui';
-import { DiskEditor } from '../components/DiskEditor';
 import { StopRulesEditor } from '../components/StopRules';
+import { ContextBar } from '../components/ContextBar';
 import { SaveRecordModal } from '../components/SaveRecordModal';
 import { analyze } from '../lib/prob';
 import { assess } from '../lib/badge';
 import { computeScore } from '../lib/score';
 import { resolveTarget, validateDisk } from '../lib/hits';
-import { MODEL_VERSION, substatLabel } from '../lib/defs';
+import { MODEL_VERSION, mainStatLabel, substatLabel } from '../lib/defs';
 import { evaluateStop, randomSeed, resolveEvent, runBatch, simStateIssues } from '../lib/sim';
 import { buildRecord } from '../lib/record';
 import { fmt, pct } from '../lib/format';
@@ -54,12 +55,11 @@ function diskFromSteps(start: DiskState, sts: SimStep[]): DiskState {
 }
 
 export default function SimScreen() {
-  const { data, setDisk, saveRecord, bumpSimRuns, update, flash, ensureSet } = useStore();
+  const { data, saveRecord, bumpSimRuns, update, flash } = useStore();
   const preset = useActivePreset();
   const profile = useActiveProfile();
   const configDisk = data.disk;
 
-  const [targetOverride, setTargetOverride] = useState<number | null>(null);
   const [seed, setSeed] = useState<number>(() => randomSeed());
   const [repeat, setRepeat] = useState<100 | 1000 | 10000>(data.settings.defaultRepeat);
   const [simDisk, setSimDisk] = useState<DiskState>(configDisk);
@@ -75,7 +75,7 @@ export default function SimScreen() {
   const abortRef = useRef(false);
   const stepRef = useRef<() => void>(() => {});
 
-  const target = preset ? resolveTarget(preset, configDisk.slot, targetOverride) : 3;
+  const target = preset ? resolveTarget(preset, configDisk.slot) : 3;
 
   const resetSession = (d: DiskState) => {
     setSimDisk({ ...d, substats: d.substats.map((s) => ({ ...s })) });
@@ -302,79 +302,41 @@ export default function SimScreen() {
         </div>
       </div>
 
+      <ContextBar />
+
       <div className="grid grid-2">
         <Card
           title="설정"
-          subtitle="초기 디스크·시드·목표·스탑 룰을 지정합니다. 설정 변경 시 세션이 초기화됩니다."
+          subtitle="초기 디스크·시드·스탑 룰을 지정합니다. 설정 변경 시 세션이 초기화됩니다."
           right={<Button size="sm" variant="ghost" onClick={() => resetSession(configDisk)}>세션 초기화</Button>}
         >
           <div className="stack">
-            <div className="grid grid-2">
-              <label className="field">
-                <span className="field-label">프리셋</span>
-                <select
-                  className="select"
-                  value={preset.id}
-                  onChange={(e) => update((cur) => ({ ...cur, activePresetId: e.target.value }))}
-                >
-                  {data.presets.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span className="field-label">평가 프로필</span>
-                <select
-                  className="select"
-                  value={profile.id}
-                  onChange={(e) => update((cur) => ({ ...cur, activeProfileId: e.target.value }))}
-                >
-                  {data.profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div className="row-between">
-              <span className="field-label">목표 명중</span>
-              <div className="row">
-                <span className="chip">프리셋 {resolveTarget(preset, configDisk.slot)}</span>
-                <input
-                  className="step-input"
-                  type="number"
-                  min={1}
-                  max={9}
-                  value={target}
-                  aria-label="시뮬 목표 명중"
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (Number.isFinite(n)) setTargetOverride(Math.min(9, Math.max(1, Math.round(n))));
-                  }}
-                />
-                <Chip active={targetOverride == null} onClick={() => setTargetOverride(null)}>
-                  자동
-                </Chip>
-              </div>
-            </div>
+            <label className="field">
+              <span className="field-label">평가 프로필</span>
+              <select
+                className="select"
+                value={profile.id}
+                onChange={(e) => update((cur) => ({ ...cur, activeProfileId: e.target.value }))}
+              >
+                {data.profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <div className="row-between">
               <span className="field-label">난수 시드</span>
               <div className="row">
-                <input
+                <NumericInput
                   className="input"
-                  style={{ width: 130, minHeight: 36, fontFamily: 'var(--mono)' }}
-                  type="number"
+                  min={1}
+                  max={4294967295}
                   value={seed}
-                  aria-label="난수 시드"
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (!Number.isFinite(n)) return;
-                    setSeed(Math.max(1, Math.floor(n)));
+                  ariaLabel="난수 시드"
+                  onChange={(v) => {
+                    setSeed(Math.max(1, Math.floor(v)));
                     rngRef.current = null;
                     resetSession(configDisk);
                   }}
@@ -408,8 +370,33 @@ export default function SimScreen() {
               />
             </div>
 
-            <Disclosure summary="초기 디스크 상태 편집">
-              <DiskEditor disk={configDisk} onChange={setDisk} sets={data.sets} onEnsureSet={ensureSet} />
+            <Disclosure summary="초기 디스크 상태 (읽기 전용)">
+              <div className="stack" style={{ gap: 6 }}>
+                <div className="kv">
+                  <span>슬롯 / 주옵션</span>
+                  <span>
+                    {configDisk.slot}번 · {mainStatLabel(configDisk.mainStat)}
+                  </span>
+                </div>
+                <div className="kv">
+                  <span>레벨 / 최초 줄 수</span>
+                  <span>
+                    +{configDisk.level} · {configDisk.initialLines}줄
+                  </span>
+                </div>
+                <div className="kv">
+                  <span>부옵션</span>
+                  <span className="tiny">
+                    {configDisk.substats.map((s) => `${substatLabel(s.id)} ${s.rolls}회`).join(' · ') || '없음'}
+                  </span>
+                </div>
+                <Button size="sm" variant="ghost" onClick={() => navigate('calculator')}>
+                  계산기에서 디스크 수정
+                </Button>
+                <p className="field-hint">
+                  시뮬레이션은 계산기의 현재 디스크를 그대로 사용합니다. 디스크 입력은 계산기 한 곳으로 통일했습니다.
+                </p>
+              </div>
             </Disclosure>
 
             <Disclosure summary={`스탑 룰 ${data.stopRules.enabled ? '(사용 중)' : '(꺼짐)'}`}>

@@ -8,6 +8,17 @@ export function uid(prefix = ''): string {
 
 export const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
 
+/** 가져오기 이름 충돌 시 "(가져옴)", "(가져옴 2)"처럼 겹치지 않는 이름을 만든다. */
+export function uniqueName(base: string, exists: (name: string) => boolean): string {
+  const first = `${base} (가져옴)`;
+  if (!exists(first)) return first;
+  for (let i = 2; i < 100; i += 1) {
+    const next = `${base} (가져옴 ${i})`;
+    if (!exists(next)) return next;
+  }
+  return `${base} (가져옴 ${Date.now()})`;
+}
+
 export function roundTo(v: number, digits = 2): number {
   const f = 10 ** digits;
   return Math.round(v * f) / f;

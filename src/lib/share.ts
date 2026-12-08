@@ -40,18 +40,25 @@ export function validatePresetShape(raw: unknown, index: number): { preset?: Pre
   if (!name) return { warnings, error: `프리셋 ${index + 1}: name이 없습니다.` };
   const baseRaw = isObj(raw.base) ? raw.base : {};
   const base = {
-    atk: num(baseRaw.atk, 0),
     hp: num(baseRaw.hp, 0),
+    atk: num(baseRaw.atk, 0),
     def: num(baseRaw.def, 0),
-    penFlat: num(baseRaw.penFlat, 0),
-    penRate: num(baseRaw.penRate, 0),
+    impact: num(baseRaw.impact, 0),
     critRate: num(baseRaw.critRate, 0),
     critDmg: num(baseRaw.critDmg, 0),
+    anomalyProficiency: num(baseRaw.anomalyProficiency, 0),
+    anomalyMastery: num(baseRaw.anomalyMastery, 0),
+    penRate: num(baseRaw.penRate, 0),
+    energyRegen: num(baseRaw.energyRegen, 0),
+    penFlat: num(baseRaw.penFlat, 0),
     enemyDef: num(baseRaw.enemyDef, 0),
   };
-  if (base.atk <= 0 || base.hp <= 0 || base.def <= 0) {
-    warnings.push(`${name}: 기초 스탯이 0 이하입니다 — 저장 후 직접 수정하세요.`);
+  const negative = Object.entries(base).filter(([, v]) => v < 0);
+  if (negative.length) {
+    for (const k of Object.keys(base) as (keyof typeof base)[]) if (base[k] < 0) base[k] = 0;
+    warnings.push(`${name}: 음수 기초 수치(${negative.map(([k]) => k).join(', ')})를 0으로 보정했습니다.`);
   }
+  if (base.critRate > 100 || base.penRate > 100) warnings.push(`${name}: 치명타 확률·관통률은 0~100(%) 범위를 확인하세요.`);
   const validRaw = Array.isArray(raw.valid) ? raw.valid : [];
   const valid = validRaw.filter((v): v is SubstatId => typeof v === 'string') as SubstatId[];
   if (valid.length === 0) warnings.push(`${name}: 유효 옵션이 비어 있습니다.`);

@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgePill, Button, Card, Chip, Disclosure, Empty, IssueList, Stat } from '../components/ui';
+import { ContextBar } from '../components/ContextBar';
 import { DiskEditor } from '../components/DiskEditor';
 import { SaveRecordModal } from '../components/SaveRecordModal';
-import { analyze, analyzeWithPreset } from '../lib/prob';
+import { analyze } from '../lib/prob';
 import { assess, filterContext } from '../lib/badge';
 import { computeScore } from '../lib/score';
 import { statEfficiency } from '../lib/eff';
@@ -12,7 +13,7 @@ import { copyText, fmt, pct } from '../lib/format';
 import { MODEL_VERSION } from '../lib/defs';
 import { navigate } from '../lib/router';
 import { cloneHistory, diffDisk, makeSnapshot } from '../lib/history';
-import type { DiskSnapshotStep } from '../lib/types';
+import type { DiskSnapshotStep, DiskState } from '../lib/types';
 import { useActivePreset, useActiveProfile, useStore } from '../store/store';
 
 export default function CalculatorScreen() {
@@ -20,13 +21,15 @@ export default function CalculatorScreen() {
   const preset = useActivePreset();
   const profile = useActiveProfile();
   const disk = data.disk;
-  const [override, setOverride] = useState<number | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
+  // 입력 초기화 기준: 화면 진입 시점, 그리고 기록 저장 직후의 디스크.
+  const [baseline, setBaseline] = useState<DiskState>(() => JSON.parse(JSON.stringify(data.disk)) as DiskState);
+  const recordCountRef = useRef(data.records.length);
 
-  const target = preset ? resolveTarget(preset, disk.slot, override) : 3;
+  const target = preset ? resolveTarget(preset, disk.slot) : 3;
   const analysis = useMemo(
-    () => (preset ? analyzeWithPreset(disk, preset, override) : analyze({ disk, valid: [], target: 3 })),
-    [disk, preset, override],
+    () => (preset ? analyze({ disk, valid: preset.valid, target }) : analyze({ disk, valid: [], target: 3 })),
+    [disk, preset, target],
   );
   const eff = useMemo(() => (preset ? statEfficiency(preset, disk) : null), [preset, disk]);
   const score = useMemo(
@@ -68,9 +71,17 @@ export default function CalculatorScreen() {
     writeHistory(next);
   };
 
+  // 기록을 저장하면 그 상태를 새 ‘입력 초기화’ 기준으로 삼는다.
+  useEffect(() => {
+    if (data.records.length > recordCountRef.current) {
+      setBaseline(JSON.parse(JSON.stringify(disk)) as DiskState);
+    }
+    recordCountRef.current = data.records.length;
+  }, [data.records.length, disk]);
+
   useEffect(() => {
     if (!preset) return;
-    // 임시 목표 조정은 디스크 변경이 아니므로 이력을 초기화하지 않는다(프리셋/프로필 전환만 초기화).
+    // 프리셋/프로필 전환 시에만 이력을 초기화한다.
     const key = `${preset.id}|${profile.id}`;
     if (key !== baselineRef.current) {
       baselineRef.current = key;
@@ -97,7 +108,7 @@ export default function CalculatorScreen() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [disk, preset, profile, target, override]);
+  }, [disk, preset, profile, target]);
 
   const flushHistory = (): DiskSnapshotStep[] => {
     if (historyTimer.current) {
@@ -150,6 +161,21 @@ export default function CalculatorScreen() {
     );
   }
 
+  const dirty = JSON.stringify(disk) !== JSON.stringify(baseline);
+  const resetInput = () => {
+    const nextDisk = JSON.parse(JSON.stringify(baseline)) as DiskState;
+    if (historyTimer.current) {
+      window.clearTimeout(historyTimer.current);
+      historyTimer.current = null;
+    }
+    pendingRef.current = null;
+    setDisk(nextDisk);
+    writeHistory([
+      makeSnapshot(nextDisk, preset, profile, resolveTarget(preset, nextDisk.slot), '초기 상태', [], 0),
+    ]);
+    flash('입력값을 초기화 기준(화면 진입 또는 마지막 저장) 상태로 되돌렸습니다.');
+  };
+
   const fc = filterContext(disk, preset);
   const defaultRecordName = `${preset.name} ${disk.slot}번 · ${analysis.hits}/${analysis.target}명중`;
   const persistRecord = (name: string, notes: string, tags: string[]) => {
@@ -198,19 +224,15 @@ export default function CalculatorScreen() {
           <p>유효 명중 규칙은 계산기·플래너·기록·통계에 동일하게 적용됩니다.</p>
         </div>
         <div className="row" style={{ marginLeft: 'auto' }}>
-          <select
-            className="select"
-            style={{ width: 'auto', minWidth: 150 }}
-            value={preset.id}
-            aria-label="프리셋 선택"
-            onChange={(e) => update((cur) => ({ ...cur, activePresetId: e.target.value }))}
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!dirty}
+            title="화면에 들어왔을 때 또는 마지막으로 기록을 저장한 디스크 상태로 되돌립니다."
+            onClick={resetInput}
           >
-            {data.presets.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            입력 초기화
+          </Button>
           <select
             className="select"
             style={{ width: 'auto', minWidth: 140 }}
@@ -227,8 +249,16 @@ export default function CalculatorScreen() {
         </div>
       </div>
 
+      <ContextBar />
+
       <div className="grid grid-2">
-        <DiskEditor disk={disk} onChange={setDisk} sets={data.sets} onEnsureSet={ensureSet} />
+        <DiskEditor
+          disk={disk}
+          onChange={setDisk}
+          sets={data.sets}
+          onEnsureSet={ensureSet}
+          onNotice={(m) => flash(`자동 보정 · ${m}`)}
+        />
         <div className="stack">
           <Card title="판정" subtitle={`목표 ${target}명중 · ${preset.targetMode === 'uniform' ? '전체 동일 목표' : '슬롯별 목표'} 자동 적용`}>
             <div className="stack">
@@ -242,28 +272,13 @@ export default function CalculatorScreen() {
                 </span>
                 {set && <span className="chip">{set.name}</span>}
               </div>
-              <div className="row-between">
-                <span className="small muted">목표 명중 (임시 조정)</span>
-                <div className="row">
-                  <input
-                    className="step-input"
-                    type="number"
-                    min={1}
-                    max={9}
-                    value={target}
-                    aria-label="목표 명중 임시 조정"
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (Number.isFinite(n)) setOverride(Math.min(9, Math.max(1, Math.round(n))));
-                    }}
-                  />
-                  <Chip onClick={() => setOverride(null)} active={override == null}>
-                    프리셋 값
-                  </Chip>
-                </div>
-              </div>
               <p className="field-hint">
-                임시 조정은 저장되지 않습니다. 프리셋의 {preset.targetMode === 'uniform' ? `전체 목표 ${preset.uniformTarget}` : `${disk.slot}번 목표 ${resolveTarget(preset, disk.slot)}`}이 기본값입니다.
+                목표 {target}명중은 상단 ‘현재 기준’ 바에서 바로 바꿀 수 있으며 프리셋에 저장됩니다. 디스크 번호마다 다른
+                목표는{' '}
+                <button type="button" className="link-btn" onClick={() => navigate(`presets/${preset.id}`)}>
+                  프리셋 편집 ③
+                </button>
+                에서 지정하세요.
               </p>
             </div>
           </Card>
@@ -396,15 +411,15 @@ export default function CalculatorScreen() {
               <strong className="small">관통률 vs 관통 (별개 스탯)</strong>
               <div className="kv">
                 <span>관통률 1롤</span>
-                <span>{eff.pen.rateGain == null ? '계산 불가' : `방어력 -${fmt(eff.pen.rateGain, 1)}`}</span>
+                <span>{eff.pen.rateGain == null ? `+${eff.pen.rateRoll}%p` : `방어력 -${fmt(eff.pen.rateGain, 1)}`}</span>
               </div>
               <div className="kv">
                 <span>관통 1롤</span>
-                <span>{eff.pen.flatGain == null ? '계산 불가' : `방어력 -${fmt(eff.pen.flatGain, 1)}`}</span>
+                <span>{eff.pen.flatGain == null ? `+${eff.pen.flatRoll}` : `방어력 -${fmt(eff.pen.flatGain, 1)}`}</span>
               </div>
               <div className="kv">
-                <span>손익분기 적 방어력</span>
-                <span>{fmt(eff.pen.breakEvenDef, 0)}</span>
+                <span>관통 효율 기준</span>
+                <span>{eff.pen.applicable ? `적 방어력 ${fmt(eff.pen.enemyDef, 0)}` : '미확인(비교 안 함)'}</span>
               </div>
               <p className="field-hint">{eff.pen.note}</p>
             </div>

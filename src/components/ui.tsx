@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import type { Badge, ValidationIssueLike } from './ui-types';
 
 export function Card({
@@ -7,25 +7,48 @@ export function Card({
   right,
   children,
   className = '',
+  collapsible,
 }: {
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
   right?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  /** 제목이 있으면 기본으로 접기 토글을 제공한다. 초기 상태는 항상 펼침. */
+  collapsible?: boolean;
 }) {
+  const [open, setOpen] = useState(true);
+  const bodyId = useId();
+  const canCollapse = collapsible ?? Boolean(title);
   return (
-    <section className={`card ${className}`}>
+    <section className={`card ${className} ${canCollapse && !open ? 'card-closed' : ''}`}>
       {(title || right) && (
         <header className="card-head">
-          <div>
-            {title && <h2 className="card-title">{title}</h2>}
-            {subtitle && <p className="card-sub">{subtitle}</p>}
+          <div className="card-head-main">
+            {canCollapse ? (
+              <button
+                type="button"
+                className="card-toggle"
+                aria-expanded={open}
+                aria-controls={bodyId}
+                onClick={() => setOpen((o) => !o)}
+              >
+                <span className="card-chevron" aria-hidden="true">
+                  {open ? '▾' : '▸'}
+                </span>
+                {title && <h2 className="card-title">{title}</h2>}
+              </button>
+            ) : (
+              title && <h2 className="card-title">{title}</h2>
+            )}
+            {subtitle && open && <p className="card-sub">{subtitle}</p>}
           </div>
           {right && <div className="card-right">{right}</div>}
         </header>
       )}
-      <div className="card-body">{children}</div>
+      <div className="card-body" id={bodyId} hidden={canCollapse && !open}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -84,6 +107,82 @@ export function Field({
   );
 }
 
+/**
+ * 숫자 입력의 단일 구현.
+ * 포커스 시 기존 값을 비우고, 블러/Enter에서만 확정한다.
+ * → 0/1 같은 앞자리가 남아 "07673"처럼 이어 찍히는 문제를 막는다.
+ */
+export function NumericInput({
+  value,
+  onChange,
+  min = 0,
+  max = 999999,
+  step = 1,
+  ariaLabel,
+  disabled,
+  className = 'input',
+  placeholder,
+  decimals,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  ariaLabel?: string;
+  disabled?: boolean;
+  className?: string;
+  placeholder?: string;
+  /** 소수 표시 자릿수. 기본값은 step>=1이면 0, 아니면 1. */
+  decimals?: number;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft !== null ? draft : Number.isFinite(value) ? String(value) : '';
+
+  const commit = (raw: string) => {
+    const text = raw.trim();
+    setDraft(null);
+    if (!text || text === '-' || text === '.' || text === '-.') return;
+    const n = Number(text.replace(',', '.'));
+    if (!Number.isFinite(n)) return;
+    const clamped = Math.min(max, Math.max(min, n));
+    const digits = decimals ?? (step >= 1 ? 0 : 1);
+    const factor = 10 ** Math.max(0, digits);
+    const rounded = step >= 1 && digits === 0 ? Math.round(clamped) : Math.round(clamped * factor) / factor;
+    if (rounded !== value) onChange(rounded);
+  };
+
+  return (
+    <input
+      className={className}
+      type="text"
+      inputMode={step >= 1 ? 'numeric' : 'decimal'}
+      value={shown}
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+      disabled={disabled}
+      onFocus={(e) => {
+        setDraft('');
+        e.currentTarget.select();
+      }}
+      onChange={(e) => {
+        let raw = e.target.value.replace(/[^\d.,-]/g, '');
+        const sep = raw.search(/[.,]/);
+        if (sep >= 0) raw = raw.slice(0, sep + 1) + raw.slice(sep + 1).replace(/[.,]/g, '');
+        raw = raw.replace(/^0+(?=\d)/, '');
+        setDraft(raw);
+      }}
+      onBlur={() => commit(draft ?? '')}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
 export function NumberInput({
   value,
   onChange,
@@ -93,6 +192,7 @@ export function NumberInput({
   suffix,
   ariaLabel,
   disabled,
+  decimals,
 }: {
   value: number;
   onChange: (v: number) => void;
@@ -102,24 +202,19 @@ export function NumberInput({
   suffix?: string;
   ariaLabel?: string;
   disabled?: boolean;
+  decimals?: number;
 }) {
   return (
     <span className="num-wrap">
-      <input
-        className="input"
-        type="number"
-        inputMode="decimal"
-        value={Number.isFinite(value) ? value : 0}
+      <NumericInput
+        value={value}
+        onChange={onChange}
         min={min}
         max={max}
         step={step}
-        aria-label={ariaLabel}
+        ariaLabel={ariaLabel}
         disabled={disabled}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (!Number.isFinite(n)) return;
-          onChange(Math.min(max, Math.max(min, n)));
-        }}
+        decimals={decimals}
       />
       {suffix && <span className="num-suffix">{suffix}</span>}
     </span>
@@ -153,20 +248,15 @@ export function Stepper({
       >
         −
       </button>
-      <input
+      <NumericInput
         className="step-input"
-        type="number"
-        inputMode="numeric"
         value={value}
+        onChange={onChange}
         min={min}
         max={max}
-        aria-label={ariaLabel}
+        step={1}
+        ariaLabel={ariaLabel}
         disabled={disabled}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (!Number.isFinite(n)) return;
-          onChange(Math.min(max, Math.max(min, Math.round(n))));
-        }}
       />
       <button
         type="button"
@@ -179,6 +269,45 @@ export function Stepper({
         +
       </button>
     </span>
+  );
+}
+
+export function RangeInput({
+  value,
+  onChange,
+  min = 1,
+  max = 9,
+  step = 1,
+  ariaLabel,
+  disabled,
+  suffix,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  ariaLabel?: string;
+  disabled?: boolean;
+  suffix?: string;
+}) {
+  return (
+    <div className="range-row">
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-label={ariaLabel}
+        disabled={disabled}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <span className="range-value">
+        {value}
+        {suffix}
+      </span>
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@ import { buildBackup, buildPresetPayload, parseBackup } from '../lib/share';
 import { parseRecordsCsv, recordsToCsv } from '../lib/csv';
 import { bytes, downloadText, fmtDateTime, readTextFile } from '../lib/format';
 import { SCHEMA_VERSION } from '../lib/defs';
+import { navigate } from '../lib/router';
 import type { AppData, UpgradeRecord } from '../lib/types';
 import { useStore } from '../store/store';
 
@@ -107,44 +108,12 @@ export default function SettingsScreen() {
         </div>
       </Card>
 
-      <Card title="OCR 설정" subtitle="카메라/이미지 인식 기본값입니다. 텍스트 붙여넣기 분석은 설정과 무관하게 동작합니다.">
-        <div className="stack">
-          <div className="grid grid-2">
-            <Field label="인식 언어">
-              <select
-                className="select"
-                value={data.settings.ocrLanguage}
-                onChange={(e) => setSettings({ ocrLanguage: e.target.value as 'ko' | 'en' })}
-              >
-                <option value="ko">한국어 + 영어 (kor+eng)</option>
-                <option value="en">영어 (eng)</option>
-              </select>
-            </Field>
-            <Field label="자동 분석 간격">
-              <select
-                className="select"
-                value={data.settings.ocrInterval}
-                onChange={(e) => setSettings({ ocrInterval: Number(e.target.value) as 0 | 500 | 1000 | 2000 })}
-              >
-                <option value={0}>수동만</option>
-                <option value={500}>0.5초</option>
-                <option value={1000}>1초</option>
-                <option value={2000}>2초</option>
-              </select>
-            </Field>
-          </div>
-          <Toggle
-            label="흑백 대비 전처리"
-            hint="촬영 이미지를 흑백으로 변환해 인식률을 보정합니다. 원본은 저장하지 않습니다."
-            checked={data.settings.ocrPreprocess}
-            onChange={(v) => setSettings({ ocrPreprocess: v })}
-          />
-          <Toggle
-            label="확인된 결과 자동 적용"
-            hint="모든 행이 ‘확인됨’이고 3줄 이상일 때만 계산기 디스크를 자동 교체합니다. 불확실한 행이 있으면 적용하지 않습니다."
-            checked={data.settings.ocrAutoApply}
-            onChange={(v) => setSettings({ ocrAutoApply: v })}
-          />
+      <Card title="OCR 설정" subtitle="카메라·화면 공유 OCR 설정은 사용하는 화면에서 바로 바꿀 수 있습니다(중복 설정 제거).">
+        <div className="row-between">
+          <span className="small muted">인식 언어 · 자동 분석 간격 · 흑백 전처리 · 확인된 결과 자동 적용</span>
+          <Button size="sm" onClick={() => navigate('ocr')}>
+            카메라 · 화면 OCR로 이동
+          </Button>
         </div>
       </Card>
 

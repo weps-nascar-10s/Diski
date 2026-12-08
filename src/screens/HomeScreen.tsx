@@ -1,13 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Button, Card, Empty, Stat } from '../components/ui';
+import { CharacterCatalogPicker } from '../components/CatalogPickers';
 import { navigate } from '../lib/router';
 import { resolveTarget } from '../lib/hits';
 import { fmtDateTime } from '../lib/format';
+import { makePreset } from '../lib/defs';
+import { uid } from '../lib/util';
 import { useActivePreset, useStore } from '../store/store';
 
 export default function HomeScreen() {
-  const { data, createPreset, flash } = useStore();
+  const { data, createPreset, upsertPreset, flash } = useStore();
   const preset = useActivePreset();
+  const [charOpen, setCharOpen] = useState(false);
   const bestScore = data.records.length ? Math.max(...data.records.map((r) => r.finalScore)) : 0;
   const goalRate = data.records.length
     ? data.records.filter((r) => r.goalAchieved).length / data.records.length
@@ -41,14 +45,14 @@ export default function HomeScreen() {
         <Card title="시작하기" subtitle="프리셋을 먼저 만들면 계산기·플래너·시뮬레이션이 목표 명중을 자동으로 사용합니다.">
           <Empty
             title="아직 캐릭터 프리셋이 없습니다"
-            desc="캐릭터 이름, 기초 스탯, 유효 옵션, 슬롯별 목표 유효 명중을 설정하세요."
+            desc="캐릭터 목록에서 이름을 고르면 바로 시작할 수 있습니다. 기초 수치는 비워 두어도 되고, ③ 목표 명중과 ⑥ 육성 가이드·추천 세트를 확인하면 됩니다."
             action={
               <>
-                <Button variant="primary" onClick={startPreset}>
-                  새 프리셋 만들기
+                <Button variant="primary" onClick={() => setCharOpen(true)}>
+                  캐릭터 목록에서 시작
                 </Button>
-                <Button variant="ghost" onClick={() => navigate('presets')}>
-                  프리셋 화면으로
+                <Button variant="ghost" onClick={startPreset}>
+                  빈 프리셋 만들기
                 </Button>
               </>
             }
@@ -74,15 +78,15 @@ export default function HomeScreen() {
           }
         >
           <div className="stat-grid">
-            <Stat label="기초 공격력" value={preset.base.atk} />
-            <Stat label="기초 HP" value={preset.base.hp} />
-            <Stat label="기초 방어력" value={preset.base.def} />
-            <Stat label="기본 관통 / 관통률" value={`${preset.base.penFlat} / ${preset.base.penRate}%`} />
+            <Stat label="기초 HP / 공격력" value={`${preset.base.hp || '미입력'} / ${preset.base.atk || '미입력'}`} />
+            <Stat label="기초 방어력 / 충격력" value={`${preset.base.def || '미입력'} / ${preset.base.impact || '미입력'}`} />
+            <Stat label="치명타 확률 / 피해" value={`${preset.base.critRate || 0}% / ${preset.base.critDmg || 0}%`} />
+            <Stat label="관통률 / 에너지 회복" value={`${preset.base.penRate || 0}% / ${preset.base.energyRegen || 0}`} />
           </div>
           <div className="chip-row" style={{ marginTop: 10 }}>
             {preset.valid.map((v) => (
               <span className="chip chip-ok" key={v}>
-                유효 · {v === 'critRate' ? '치확' : v === 'critDmg' ? '치피' : v === 'atkPct' ? '공%' : v === 'atkFlat' ? '공격' : v === 'hpPct' ? 'HP%' : v === 'hpFlat' ? 'HP' : v === 'defPct' ? '방%' : v === 'defFlat' ? '방어' : v === 'anomalyMastery' ? '이상마' : '관통'}
+                유효 · {v === 'critRate' ? '치확' : v === 'critDmg' ? '치피' : v === 'atkPct' ? '공%' : v === 'atkFlat' ? '공격' : v === 'hpPct' ? 'HP%' : v === 'hpFlat' ? 'HP' : v === 'defPct' ? '방%' : v === 'defFlat' ? '방어' : v === 'anomalyMastery' ? '이상장' : '관통'}
               </span>
             ))}
           </div>
@@ -130,6 +134,18 @@ export default function HomeScreen() {
           </div>
         </Card>
       </div>
+
+      <CharacterCatalogPicker
+        open={charOpen}
+        onClose={() => setCharOpen(false)}
+        onPick={(c) => {
+          const p = makePreset(uid('pre'), c.name);
+          p.notes = `${c.element} · ${c.role} · ${c.faction}`;
+          upsertPreset(p);
+          navigate(`presets/${p.id}`);
+          flash(`"${c.name}" 프리셋을 만들었습니다. 목표 명중과 추천 세트를 확인하세요.`);
+        }}
+      />
 
       <Card title="데이터 안내">
         <ul className="small" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.7 }}>

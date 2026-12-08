@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { BadgePill, Button, Card, Chip, Disclosure, Empty, Stat } from '../components/ui';
-import { StopRulesEditor } from '../components/StopRules';
+import { ContextBar } from '../components/ContextBar';
 import { analyze } from '../lib/prob';
 import { buildPlan } from '../lib/planner';
 import { assess } from '../lib/badge';
 import { computeScore } from '../lib/score';
 import { resolveTarget } from '../lib/hits';
+import { withTargetForSlot } from '../lib/preset';
 import { fmt, pct } from '../lib/format';
 import { navigate } from '../lib/router';
 import { useActivePreset, useActiveProfile, useStore } from '../store/store';
@@ -15,9 +16,7 @@ export default function PlannerScreen() {
   const preset = useActivePreset();
   const profile = useActiveProfile();
   const disk = data.disk;
-  const [target, setTarget] = useState<number | null>(null);
-
-  const activeTarget = preset ? resolveTarget(preset, disk.slot, target) : 3;
+  const activeTarget = preset ? resolveTarget(preset, disk.slot) : 3;
   const analysis = useMemo(
     () => analyze({ disk, valid: preset?.valid ?? [], target: activeTarget }),
     [disk, preset, activeTarget],
@@ -66,9 +65,7 @@ export default function PlannerScreen() {
       <div className="page-head">
         <div>
           <h1>목표 달성 · 손익분기 플래너</h1>
-          <p>
-            {preset.name} · {disk.slot}번 슬롯 · 목표 {analysis.target}명중 · 프로필 {profile.name}
-          </p>
+          <p>남은 강화 기회와 목표 명중으로 계속/중단 판단 근거를 계산합니다 · 프로필 {profile.name}</p>
         </div>
         <div className="row" style={{ marginLeft: 'auto' }}>
           <Button size="sm" onClick={() => navigate('calculator')}>
@@ -79,6 +76,8 @@ export default function PlannerScreen() {
           </Button>
         </div>
       </div>
+
+      <ContextBar />
 
       <div className="stat-grid">
         <Stat label="현재 유효 명중" value={`${analysis.hits} / ${analysis.target}`} tone={analysis.hits >= analysis.target ? 'ok' : undefined} />
@@ -108,34 +107,35 @@ export default function PlannerScreen() {
         </Card>
 
         <Card
-          title="손익분기 (계속 vs 중단)"
-          subtitle="목표 달성 시 점수(V_ok)와 실패 시 점수(V_bad) 사이에서 현재 점수(V_now)의 위치로 손익분기 확률 P*를 계산합니다."
+          title="계속 강화할 가치가 있나요?"
+          subtitle="목표를 달성했을 때의 점수와 실패했을 때의 점수 사이에서, 현재 점수가 어디에 있는지로 ‘계속할 가치가 있는 최소 확률’을 계산합니다."
         >
           <div className="stack">
             <div className="kv">
-              <span>V_now (현재 점수)</span>
+              <span>현재 점수</span>
               <span>{fmt(be.vNow)}</span>
             </div>
             <div className="kv">
-              <span>V_ok (목표 달성 시)</span>
+              <span>목표 달성 시 점수</span>
               <span>{fmt(be.vOk)}</span>
             </div>
             <div className="kv">
-              <span>V_bad (실패 시)</span>
+              <span>실패 시 점수</span>
               <span>{fmt(be.vBad)}</span>
             </div>
             <div className="kv">
-              <span>손익분기 확률 P*</span>
+              <span>계속할 가치가 있는 최소 확률</span>
               <span>{be.pStar == null ? '계산 불가' : pct(be.pStar)}</span>
             </div>
             <div className="kv">
-              <span>현재 추정 달성 확률 P</span>
+              <span>현재 목표 달성 확률(추정)</span>
               <span>{pct(be.p)}</span>
             </div>
             <div className={`badge-pill ${be.verdict === 'continue' ? 'badge-good' : 'badge-warn'}`}>
-              <div className="badge-verdict">{be.verdict === 'continue' ? '계속 강화 근거 있음' : '중단·임시 착용 검토'}</div>
+              <div className="badge-verdict">{be.verdict === 'continue' ? '계속 강화할 근거가 있습니다' : '중단·임시 착용을 검토하세요'}</div>
               <div className="badge-prob">
-                P {pct(be.p)} vs P* {be.pStar == null ? '—' : pct(be.pStar)} · 차이 {be.pStar == null ? '—' : `${(be.gap * 100).toFixed(1)}%p`}
+                현재 확률 {pct(be.p)} · 기준 확률 {be.pStar == null ? '—' : pct(be.pStar)} · 차이{' '}
+                {be.pStar == null ? '—' : `${(be.gap * 100).toFixed(1)}%p`}
               </div>
             </div>
             <p className="small muted">{be.note}</p>
@@ -185,7 +185,7 @@ export default function PlannerScreen() {
         </div>
       </Card>
 
-      <div className="grid grid-2">
+      <div className="stack">
         <Card title="목표 명중 기준 비교" subtitle="목표를 바꾸면 달성 확률과 손익분기가 어떻게 달라지는지 비교합니다.">
           <div className="table-wrap">
             <table className="table">
@@ -193,7 +193,7 @@ export default function PlannerScreen() {
                 <tr>
                   <th>목표</th>
                   <th className="num">달성 확률</th>
-                  <th className="num">P*</th>
+                  <th className="num">기준 확률</th>
                   <th>판단</th>
                   <th />
                 </tr>
@@ -216,8 +216,13 @@ export default function PlannerScreen() {
                         type="button"
                         className="chip clickable"
                         onClick={() => {
-                          setTarget(t.target);
-                          flash(`플래너 임시 목표를 ${t.target}명중으로 변경했습니다(저장 안 됨).`);
+                          update((cur) => ({
+                            ...cur,
+                            presets: cur.presets.map((p) =>
+                              p.id === preset.id ? withTargetForSlot(p, disk.slot, t.target) : p,
+                            ),
+                          }));
+                          flash(`목표 명중을 ${t.target}명중으로 변경했습니다(프리셋에 저장).`);
                         }}
                       >
                         적용
@@ -228,23 +233,9 @@ export default function PlannerScreen() {
               </tbody>
             </table>
           </div>
-          {target != null && (
-            <div className="row" style={{ marginTop: 8 }}>
-              <Chip onClick={() => setTarget(null)}>프리셋 목표로 복원 ({resolveTarget(preset, disk.slot)})</Chip>
-            </div>
-          )}
           <p className="field-hint" style={{ marginTop: 6 }}>
-            여기서의 적용은 플래너 화면의 임시 비교값입니다. 프리셋 저장 값은 변경되지 않습니다.
+            ‘적용’은 현재 슬롯의 프리셋 목표를 바꾸며, 상단 ‘현재 기준’ 바·계산기·시뮬레이션에 함께 반영됩니다.
           </p>
-        </Card>
-
-        <Card title="스탑 룰" subtitle="시뮬레이션과 공유되는 규칙입니다. 변경 즉시 저장됩니다.">
-          <StopRulesEditor
-            rules={data.stopRules}
-            onChange={(r) => {
-              update((cur) => ({ ...cur, stopRules: r }));
-            }}
-          />
         </Card>
       </div>
 
@@ -262,10 +253,13 @@ export default function PlannerScreen() {
 
       <Disclosure summary="이 플래너의 계산 가정과 한계">
         <ul className="small" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.7 }}>
-          <li>손익분기 P* = (V_now − V_bad) / (V_ok − V_bad). V는 선택한 평가 프로필의 복합 점수입니다.</li>
-          <li>P*가 계산 불가(분모 0 이하)이면 중단으로 표시하며, 0으로 나누지 않습니다.</li>
+          <li>
+            계속할 가치가 있는 최소 확률 = (현재 점수 − 실패 시 점수) ÷ (목표 달성 시 점수 − 실패 시 점수). 점수는 선택한 평가
+            프로필의 복합 점수입니다.
+          </li>
+          <li>기준 확률을 계산할 수 없으면(분모가 0 이하) 중단으로 표시하며, 0으로 나누지 않습니다.</li>
           <li>달성 확률은 부옵션 균등 가정의 추정 DP 모델(prob-dp@1.0)입니다.</li>
-          <li>세트 효과·관통 공식은 미확인이며, 적 방어력 미입력 시 관통 효율 비교가 제한됩니다.</li>
+          <li>세트 효과·관통 피해 공식은 미확인이라 점수에 반영하지 않습니다.</li>
           <li>보관/폐기 판단은 점수 외에 실제 캐릭터 조합·다른 슬롯 상황을 함께 고려해야 합니다.</li>
         </ul>
       </Disclosure>

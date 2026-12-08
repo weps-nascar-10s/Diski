@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { navigate, useRoute } from './lib/router';
 import { useStore } from './store/store';
-import { Modal } from './components/ui';
 import HomeScreen from './screens/HomeScreen';
 import PresetsScreen from './screens/PresetsScreen';
 import PresetEditorScreen from './screens/PresetEditorScreen';
@@ -18,26 +17,23 @@ import StatsScreen from './screens/StatsScreen';
 import OcrScreen from './screens/OcrScreen';
 import ProfilesScreen from './screens/ProfilesScreen';
 import SettingsScreen from './screens/SettingsScreen';
+import DamageScreen from './screens/DamageScreen';
 
-const MAIN_NAV = [
+const NAV = [
   { key: '', label: '홈', ico: '⌂' },
   { key: 'presets', label: '프리셋', ico: '◈' },
   { key: 'calculator', label: '계산기', ico: '▤' },
+  { key: 'damage', label: '데미지·강습 계산기', ico: '⚔' },
   { key: 'planner', label: '플래너', ico: '◷' },
-];
-
-const MORE_NAV = [
   { key: 'sim', label: '가상 강화 시뮬', ico: '⟳' },
   { key: 'records', label: '강화 기록', ico: '▦' },
-  { key: 'search', label: '목표별 검색', ico: '⌕' },
+  { key: 'search', label: '디스크 데이터 검색', ico: '⌕' },
   { key: 'sets', label: '세트 추천', ico: '❖' },
   { key: 'stats', label: '통계 대시보드', ico: '▥' },
   { key: 'ocr', label: '카메라 OCR', ico: '◎' },
   { key: 'profiles', label: '평가 프로필', ico: '◐' },
   { key: 'settings', label: '설정 · 데이터', ico: '⚙' },
 ];
-
-const ALL_NAV = [...MAIN_NAV, ...MORE_NAV];
 
 function Screen({ segs, params }: { segs: string[]; params: URLSearchParams }) {
   const [a, b] = segs;
@@ -48,6 +44,8 @@ function Screen({ segs, params }: { segs: string[]; params: URLSearchParams }) {
       return b ? <PresetEditorScreen id={b} /> : <PresetsScreen />;
     case 'calculator':
       return <CalculatorScreen />;
+    case 'damage':
+      return <DamageScreen />;
     case 'planner':
       return <PlannerScreen />;
     case 'sim':
@@ -76,7 +74,7 @@ function Screen({ segs, params }: { segs: string[]; params: URLSearchParams }) {
 export default function App() {
   const { data, toast, setSettings, flash } = useStore();
   const route = useRoute();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const topKey = route.segs[0] ?? '';
   const activePreset = data.presets.find((p) => p.id === data.activePresetId) ?? null;
@@ -94,6 +92,7 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    setNavOpen(false);
   }, [route.path]);
 
   const cycleTheme = () => {
@@ -105,7 +104,7 @@ export default function App() {
   };
 
   const go = (key: string) => {
-    setMoreOpen(false);
+    setNavOpen(false);
     navigate(key);
   };
 
@@ -115,6 +114,9 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
+        <button className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="메뉴 열기" title="메뉴">
+          ☰
+        </button>
         <a className="brand" href="#/" aria-label="Diski.net 홈">
           <b>
             Diski<span>.net</span>
@@ -135,8 +137,9 @@ export default function App() {
       </header>
 
       <div className="layout">
-        <nav className="sidebar" aria-label="주 메뉴">
-          {ALL_NAV.map((n) => (
+        {navOpen && <button type="button" className="nav-backdrop" aria-label="메뉴 닫기" onClick={() => setNavOpen(false)} />}
+        <nav className={`sidebar ${navOpen ? 'open' : ''}`} aria-label="주 메뉴">
+          {NAV.map((n) => (
             <button
               key={n.key || 'home'}
               className={`nav-item ${isActive(n.key) ? 'active' : ''}`}
@@ -160,40 +163,6 @@ export default function App() {
           </p>
         </main>
       </div>
-
-      <nav className="bottomnav" aria-label="하단 메뉴">
-        {MAIN_NAV.map((n) => (
-          <button
-            key={n.key || 'home'}
-            className={`bnav-btn ${isActive(n.key) ? 'active' : ''}`}
-            onClick={() => go(n.key)}
-          >
-            <span className="ico" aria-hidden="true">
-              {n.ico}
-            </span>
-            {n.label}
-          </button>
-        ))}
-        <button className={`bnav-btn ${MORE_NAV.some((m) => topKey === m.key) ? 'active' : ''}`} onClick={() => setMoreOpen(true)}>
-          <span className="ico" aria-hidden="true">
-            ⋯
-          </span>
-          더보기
-        </button>
-      </nav>
-
-      <Modal open={moreOpen} title="더보기" onClose={() => setMoreOpen(false)}>
-        <div className="grid grid-2">
-          {MORE_NAV.map((n) => (
-            <button key={n.key} className="nav-item" onClick={() => go(n.key)}>
-              <span className="nav-ico" aria-hidden="true">
-                {n.ico}
-              </span>
-              {n.label}
-            </button>
-          ))}
-        </div>
-      </Modal>
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">

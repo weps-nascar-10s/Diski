@@ -24,3 +24,8 @@ export function withAllSlotTargets(preset: Preset, value: number): Preset {
   const v = clampTarget(value);
   return { ...preset, slotTargets: [v, v, v, v, v, v] };
 }
+
+/** 공통 목표/슬롯별 목표 중 현재 모드에 맞는 한 곳만 바꾼다(화면 상단 공통 컨텍스트 바용). */
+export function withTargetForSlot(preset: Preset, slot: number, value: number): Preset {
+  return preset.targetMode === 'uniform' ? withUniformTarget(preset, value) : withSlotTarget(preset, slot, value);
+}

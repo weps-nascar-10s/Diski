@@ -85,7 +85,9 @@ export function buildPlan(
   if (analysis.unlockPending) notes.push('4번째 옵션 해금 이벤트 1회가 남아 있어 이번 이벤트는 롤이 아니라 해금입니다(해금 자체는 명중이 아님).');
   if (missBudget != null) notes.push(`남은 이벤트 ${analysis.eventsLeft}회 중 ${analysis.needMore}회를 명중해야 하므로, ${missBudget}회까지 빗나가도 목표 도달이 가능합니다.`);
   if (analysis.hits >= target) notes.push('이미 목표를 달성했습니다 — 손익분기보다 중단(보관/장착) 판단이 우선입니다.');
-  if (preset.base.enemyDef <= 0) notes.push('적 방어력이 입력되지 않아 관통 효율/일부 점수 해석이 제한됩니다(미확인).');
+  if (preset.base.atk <= 0 || preset.base.critDmg <= 0) {
+    notes.push('기본 수치(공격력·치명타 피해 등)가 비어 있으면 점수·손익분기 해석이 제한됩니다. 프리셋에서 입력할 수 있습니다.');
+  }
 
   return { missBudget, maxReachable: analysis.maxReachable, stopPoints, breakEven, targetComparison, notes };
 }
