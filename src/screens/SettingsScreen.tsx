@@ -20,7 +20,7 @@ export default function SettingsScreen() {
   const [confirmText, setConfirmText] = useState('');
 
   const storageBytes = useMemo(() => new Blob([JSON.stringify(data)]).size, [data]);
-  const backupName = `diski-net-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const backupName = `diski-backup-${new Date().toISOString().slice(0, 10)}.json`;
 
   return (
     <div className="stack">
@@ -32,9 +32,18 @@ export default function SettingsScreen() {
         <Chip tone="unconfirmed">서버 전송 없음</Chip>
       </div>
 
+      <Card title="사용 편의" subtitle="처음 쓰는 사람은 간단 모드를 켜 두세요. 메뉴가 6개로 줄어듭니다.">
+        <Toggle
+          label="간단 모드 (초보자 추천)"
+          hint="홈 · 프리셋 · 카메라 OCR · 계산기 · 강화 기록 · 설정만 보입니다. 왼쪽 메뉴 아래 버튼으로 언제든 끌 수 있습니다."
+          checked={data.settings.simpleMode}
+          onChange={(v) => setSettings({ simpleMode: v })}
+        />
+      </Card>
+
       <Card title="화면 · 테마">
         <div className="stack">
-          <Field label="테마" hint="로프넷(기본) · 화이트 · 블랙. 상단 ◐ 버튼으로도 전환할 수 있습니다.">
+          <Field label="테마" hint="로프넷(기본) · 화이트 · 블랙 · 그린. 테마는 이 설정 화면에서만 바꿀 수 있습니다.">
             <Segment
               ariaLabel="테마"
               value={data.settings.theme}

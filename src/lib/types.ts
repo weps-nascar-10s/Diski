@@ -251,6 +251,8 @@ export interface Settings {
   ocrAutoDetect: boolean;
   showEstChips: boolean;
   reducedMotion: boolean;
+  /** 초보자 모드: 자주 쓰는 메뉴만 보여 준다. */
+  simpleMode: boolean;
 }
 
 export interface Meta {

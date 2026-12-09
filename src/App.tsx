@@ -21,6 +21,8 @@ import ProfilesScreen from './screens/ProfilesScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import DamageScreen from './screens/DamageScreen';
 
+const SIMPLE_KEYS = new Set(['', 'presets', 'ocr', 'calculator', 'records', 'settings']);
+
 const NAV = [
   { key: '', label: '홈', ico: '⌂' },
   { key: 'presets', label: '프리셋', ico: '◈' },
@@ -209,8 +211,8 @@ export default function App() {
               {navCollapsed ? '»' : '«'}
             </button>
           </div>
-          <div className="nav-section-label">MAIN TERMINAL</div>
-          {NAV.map((n) => {
+          <div className="nav-section-label">{data.settings.simpleMode ? '간단 메뉴' : 'MAIN TERMINAL'}</div>
+          {(data.settings.simpleMode ? NAV.filter((n) => SIMPLE_KEYS.has(n.key)) : NAV).map((n) => {
             const badge = badgeFor(n.key);
             return (
               <button
@@ -232,6 +234,15 @@ export default function App() {
             <span className="nav-foot-dot" aria-hidden="true" />
             <span className="nav-foot-text">LOCAL DATA ONLY</span>
           </div>
+          <button
+            type="button"
+            className="nav-item nav-mode"
+            onClick={() => setSettings({ simpleMode: !data.settings.simpleMode })}
+            title={data.settings.simpleMode ? '모든 메뉴를 보여 줍니다' : '자주 쓰는 메뉴만 보여 줍니다'}
+          >
+            <span className="nav-ico" aria-hidden="true">{data.settings.simpleMode ? '＋' : '−'}</span>
+            <span className="nav-label">{data.settings.simpleMode ? '고급 기능 보기' : '간단 모드로'}</span>
+          </button>
         </nav>
 
         <main className="main">

@@ -33,6 +33,44 @@ export default function HomeScreen() {
       </div>
 
       <Card
+        title="다음 할 일"
+        subtitle="지금 상태에서 하나만 하면 됩니다."
+        right={<span className="chip">{!preset ? '1 / 3' : data.records.length === 0 ? '2 / 3' : '3 / 3'}</span>}
+      >
+        {!preset ? (
+          <div className="stack">
+            <p className="small" style={{ margin: 0 }}>
+              <b>1단계 · 캐릭터를 고릅니다.</b> 캐릭터를 고르면 유효 옵션과 목표가 자동으로 준비됩니다.
+            </p>
+            <div className="btn-row">
+              <Button variant="primary" onClick={() => setCharOpen(true)}>캐릭터 고르기</Button>
+              <Button variant="ghost" onClick={startPreset}>빈 프리셋으로 시작</Button>
+            </div>
+          </div>
+        ) : data.records.length === 0 ? (
+          <div className="stack">
+            <p className="small" style={{ margin: 0 }}>
+              <b>2단계 · 카메라로 디스크를 읽습니다.</b> “카메라 OCR”에서 엔진을 불러오고 카메라를 켜세요.
+            </p>
+            <div className="btn-row">
+              <Button variant="primary" onClick={() => navigate('ocr')}>카메라로 디스크 읽기</Button>
+              <Button variant="ghost" onClick={() => navigate('calculator')}>직접 입력하기</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="stack">
+            <p className="small" style={{ margin: 0 }}>
+              <b>3단계 · 계산기에서 판정을 봅니다.</b> 유효 명중·달성 확률·점수를 확인하고 기록을 저장하세요.
+            </p>
+            <div className="btn-row">
+              <Button variant="primary" onClick={() => navigate('calculator')}>계산기 열기</Button>
+              <Button variant="ghost" onClick={() => navigate('records')}>저장한 기록 보기</Button>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <Card
         title="처음이세요? 이 순서만 따라 하세요"
         subtitle="잘 모르면 버튼만 누르면 됩니다. 5단계면 카메라로 디스크를 읽고 계산까지 끝납니다."
         right={

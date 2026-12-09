@@ -229,6 +229,7 @@ export function makeSettings(): Settings {
     ocrAutoDetect: true,
     showEstChips: true,
     reducedMotion: false,
+    simpleMode: true,
   };
 }
 
