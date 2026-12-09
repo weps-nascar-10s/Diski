@@ -25,21 +25,21 @@ import DiskCompareScreen from './screens/DiskCompareScreen';
 const SIMPLE_KEYS = new Set(['', 'presets', 'ocr', 'calculator', 'damage', 'records', 'settings']);
 
 const NAV = [
-  { key: '', label: '홈', ico: '⌂' },
-  { key: 'presets', label: '프리셋', ico: '◈' },
-  { key: 'calculator', label: '계산기', ico: '▤' },
-  { key: 'damage', label: '데미지·강습 계산기', ico: '⚔' },
-  { key: 'planner', label: '플래너', ico: '◷' },
-  { key: 'farm', label: '파밍 플래너', ico: '⛏' },
-  { key: 'sim', label: '가상 강화 시뮬', ico: '⟳' },
-  { key: 'diskcompare', label: '디스크 비교', ico: '⇄' },
-  { key: 'records', label: '강화 기록', ico: '▦' },
-  { key: 'search', label: '디스크 데이터 검색', ico: '⌕' },
-  { key: 'sets', label: '세트 추천', ico: '❖' },
-  { key: 'stats', label: '통계 대시보드', ico: '▥' },
-  { key: 'ocr', label: '카메라 OCR', ico: '◎' },
-  { key: 'profiles', label: '평가 프로필', ico: '◐' },
-  { key: 'settings', label: '설정 · 데이터', ico: '⚙' },
+  { key: '', label: '홈', ico: '🏠' },
+  { key: 'presets', label: '프리셋', ico: '🎯' },
+  { key: 'calculator', label: '계산기', ico: '🧮' },
+  { key: 'damage', label: '데미지·강습 계산기', ico: '⚔️' },
+  { key: 'planner', label: '플래너', ico: '🗓️' },
+  { key: 'farm', label: '파밍 플래너', ico: '⛏️' },
+  { key: 'sim', label: '가상 강화 시뮬', ico: '🎲' },
+  { key: 'diskcompare', label: '디스크 비교', ico: '⚖️' },
+  { key: 'records', label: '강화 기록', ico: '🗂️' },
+  { key: 'search', label: '디스크 데이터 검색', ico: '🔍' },
+  { key: 'sets', label: '세트 추천', ico: '🧩' },
+  { key: 'stats', label: '통계 대시보드', ico: '📊' },
+  { key: 'ocr', label: '카메라 OCR', ico: '📷' },
+  { key: 'profiles', label: '평가 프로필', ico: '👤' },
+  { key: 'settings', label: '설정 · 데이터', ico: '⚙️' },
 ];
 
 function Screen({ segs, params }: { segs: string[]; params: URLSearchParams }) {
@@ -255,7 +255,7 @@ export default function App() {
         <main className="main">
           <Screen segs={route.segs} params={route.params} />
           <p className="footer-note">
-            Diski는 팬메이드 보조 도구입니다. 인게임 계정·HoYoLAB 연동 및 디스크 인벤토리 관리는 제공하지 않습니다.
+            <strong style={{ fontSize: '1.15em' }}>Diski는 팬메이드 보조 도구입니다.</strong> 인게임 계정·HoYoLAB 연동 및 디스크 인벤토리 관리는 제공하지 않습니다.
             <br />
             표시되는 확률·기대값·효율은 <b>추정 모델</b>이며, 실제 게임 통계가 아닙니다. 세트 효과 수치는 확인되지 않아
             저장하지 않습니다.
