@@ -44,6 +44,8 @@ const CONFUSIONS: [RegExp, string][] = [
 const cleanLine = (s: string): string => {
   let out = s.normalize('NFKC');
   for (const [re, rep] of CONFUSIONS) out = out.replace(re, rep);
+  // OCR이 자주 끼워 넣는 키보드/특수문자 잡음을 제거한다 (# * ( ) ₩ < , > & 등).
+  out = out.replace(/[#*₩<>()\[\]{}&^~`|\\/@$!?%]/g, (ch) => (ch === '%' ? '%' : ' '));
   return out.replace(/\s+/g, ' ').trim();
 };
 
@@ -299,7 +301,12 @@ export function parseOcrText(
     .map(cleanLine)
     .map(stripUiNoise)
     .map(normalizeNumberSpacing)
-    .filter(Boolean);
+    .filter((line) => {
+      if (!line) return false;
+      // 특수문자만 남은 잡음 줄(예: "#*(#₩<,)₩&")은 버린다.
+      const meaningful = line.replace(/[^\p{L}\p{N}%]/gu, '');
+      return meaningful.length >= 2;
+    });
   const lines = mergeSplitLines(rawLines);
 
   let pendingName: NameMatch | null = null;

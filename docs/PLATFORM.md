@@ -8,10 +8,10 @@ Diski은 Zenless Zone Zero의 디스크 상세 화면을 화면 캡처(Windows) 
 
 | 플랫폼 | 파일 | 상태 |
 | --- | --- | --- |
-| Windows 설치형 | `release/Diski-0.6.1-setup.exe` | NSIS 설치 프로그램, 179MB, 서명 없음 |
-| Windows 실행형 | `release/Diski-0.6.1-portable.exe` | 단일 portable EXE, 409MB, 서명 없음 |
-| Windows 폴더 실행 | `release/win-unpacked/Diski.exe` | 압축 해제된 실행 폴더, 409MB |
-| Android | `release/Diski-0.6.1-debug.apk` | debug 서명 APK, 33MB |
+| Windows 폴더 실행 (portable) | `release/win-unpacked/Diski.exe` | 압축 해제된 실행 폴더, 410MB, 서명 없음 |
+| Windows 설치형 (NSIS) | `release/Diski Setup 0.6.2.exe` | Windows PC에서 `npm run electron:build:win`으로 생성 |
+| Android | `release/Diski-0.6.2-debug.apk` | debug 서명 APK, 35MB (설치 후 약 40MB) |
+| Web 빌드 | `dist/` | 44MB |
 | iOS | `ios/App/App.xcodeproj` | Xcode 프로젝트, macOS에서 빌드 필요 |
 
 Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. 설치 파일은 `makensis`로 `win-unpacked`를 직접 패키징한 것이며, Electron-builder의 Wine 후처리는 사용하지 않았습니다.

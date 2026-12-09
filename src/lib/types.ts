@@ -257,6 +257,8 @@ export interface Settings {
   ocrAutoApply: boolean;
   /** 상세 화면 후보가 감지된 경우에만 자동 OCR을 실행한다. */
   ocrAutoDetect: boolean;
+  /** 화면/카메라 캡처 동의 (최초 1회). 동의해야 캡처를 시작한다. */
+  ocrCaptureConsent: boolean;
   showEstChips: boolean;
   reducedMotion: boolean;
   /** 초보자 모드: 자주 쓰는 메뉴만 보여 준다. */

@@ -11,14 +11,17 @@ Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 And
 
 ## 바로 받기
 
-최신 통합 릴리즈: [v.0.61.zip](v.0.61.zip) (소스·문서·Android/iOS 프로젝트)
+최신 통합 릴리즈: [v.0.62](release/) (소스·문서·Android/iOS/Windows 프로젝트)
 
-| 플랫폼 | 파일 |
-| --- | --- |
-| Android APK (0.6.1) | [Diski-0.6.1-debug.apk](release/Diski-0.6.1-debug.apk) |
-| Windows 설치형 | `release/Diski-0.6.1-setup.exe` (이번 빌드에는 미포함) |
-| Windows portable | `release/Diski-0.6.1-portable.exe` (이번 빌드에는 미포함) |
-| iOS 프로젝트 | [ios/App/App.xcodeproj](ios/App/App.xcodeproj) |
+| 플랫폼 | 파일 | 다운로드 크기 | 설치 후 크기 (완전 압축 해제 기준) |
+| --- | --- | --- | --- |
+| Android APK (0.6.2) | [Diski-0.6.2-debug.apk](release/Diski-0.6.2-debug.apk) | 35 MB | 약 40 MB |
+| Windows 실행 폴더 (portable) | [release/win-unpacked/Diski.exe](release/win-unpacked/Diski.exe) | 410 MB (폴더) | 약 410 MB |
+| Windows 설치형 (NSIS) | `release/Diski Setup 0.6.2.exe` (Windows PC에서 빌드) | — | 약 410 MB |
+| Web 빌드 | dist/ | 44 MB | 44 MB |
+| iOS 프로젝트 | [ios/App/App.xcodeproj](ios/App/App.xcodeproj) | — | macOS/Xcode에서 빌드 |
+
+Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다. iOS는 macOS + Xcode에서 서명 후 빌드해야 합니다.
 
 Windows 파일은 서명되지 않아 SmartScreen 경고가 날 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다. iOS는 macOS + Xcode에서 서명 후 빌드해야 합니다.
 
@@ -76,10 +79,12 @@ npm test          # 단위 테스트
 
 ## 한계
 
-- 실제 ZZZ 화면과 실제 기기에서의 정확도·카메라·캡처 테스트는 아직 수행하지 못했습니다.
+- 실제 ZZZ 화면과 실제 기기에서의 정확도·카메라·캡처 테스트는 아직 수행하지 못했습니다(사용자 PC/폰에서 검증 예정).
 - 디스크 아이콘/종류를 분류하는 이미지 모델은 포함하지 않았습니다. 이름/종류는 OCR 기반입니다.
-- Android MediaProjection 화면 공유와 iOS ReplayKit은 이번 빌드에 포함하지 않았습니다.
-- Windows 설치 프로그램은 이 Linux VM에서 `makensis`로 생성했으며, 실제 Windows 설치·제거 실행은 검증하지 못했습니다.
+- 화면/카메라 캡처는 최초 1회 동의 체크박스를 통해 동의한 뒤에만 시작됩니다. 촬영 이미지는 메모리에서만 처리되며 디스크에 저장하지 않습니다.
+- OCR 인식률 개선: 키보드/특수문자 잡음(# * ₩ < 등)을 제거하고, 의미 없는 줄은 버립니다.
+- Android MediaProjection 화면 공유와 iOS ReplayKit은 이번 빌드에 포함하지 않았습니다(후면 카메라 방식).
+- Windows 설치 프로그램(NSIS)은 이 Linux VM에서 wine 라이브러리(libunwind) 부족으로 빌드하지 못했습니다. Windows PC에서 `npm run electron:build:win`으로 빌드하세요. portable 폴더(`release/win-unpacked`)는 빌드되어 있습니다.
 - iOS는 프로젝트와 권한 설정만 준비되어 있고, macOS/Xcode 빌드는 검증하지 못했습니다.
 
 이 도구는 HoYoLAB/게임 계정과 연동하지 않으며, 표시되는 확률·기대값은 추정 모델입니다.

@@ -200,7 +200,20 @@ export default function OcrScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const ensureCaptureConsent = (): boolean => {
+    if (data.settings.ocrCaptureConsent) return true;
+    const ok = window.confirm(
+      '화면/카메라 캡처 동의\n\n' +
+        'Diski는 디스크 인식을 위해 카메라 또는 화면/창 공유 스트림의 픽셀만 읽습니다.\n' +
+        '촬영 이미지는 서버로 전송되지 않으며, 메모리에서만 처리되고 디스크에 저장되지 않습니다.\n' +
+        '게임 메모리·계정 데이터는 읽지 않습니다.\n\n동의하시겠습니까?',
+    );
+    if (ok) setSettings({ ocrCaptureConsent: true });
+    return ok;
+  };
+
   const startCamera = async (mode: 'environment' | 'user' = facing) => {
+    if (!ensureCaptureConsent()) return;
     setCamError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setCamState('error');
@@ -249,6 +262,7 @@ export default function OcrScreen() {
 
   /** Windows Chrome/Edge: 화면·창·영역 공유 스트림으로 같은 OCR 파이프라인을 사용한다. */
   const startScreen = async () => {
+    if (!ensureCaptureConsent()) return;
     setCamError(null);
     if (!navigator.mediaDevices?.getDisplayMedia) {
       setCamState('error');
