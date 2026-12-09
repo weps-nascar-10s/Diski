@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Chip, Empty, Field, IssueList, Modal, NumberInput, RangeInput, Segment } from '../components/ui';
 import { CharacterCatalogPicker, SetCatalogPicker, EngineCatalogPicker } from '../components/CatalogPickers';
-import { fetchCharacterBaseStats, fetchEngineBaseStats, applyEngineToBase } from '../lib/nanoka';
+import { CHARACTER_BASE_STATS } from '../lib/data/characterBaseStats';
+import { applyEngineToBase } from '../lib/nanoka';
+import { defaultWeights } from '../lib/defs';
 import { BASE_STAT_FIELDS, SLOT_LABEL, SLOT_MAIN_STATS, SET_TAGS, SUBSTATS, mainStatLabel, makeSet, substatLabel } from '../lib/defs';
 import { CHARACTER_ELEMENTS, CHARACTER_ROLES, findSetByName } from '../lib/catalog';
 import { GUIDE_CHECKLIST, GUIDE_DISCLAIMER, guideFor, guideMainSummary, guideSetSummary, guideSubSummary } from '../lib/guides';
@@ -732,35 +734,26 @@ export default function PresetEditorScreen({ id }: { id: string }) {
       <CharacterCatalogPicker
         open={charOpen}
         onClose={() => setCharOpen(false)}
-        onPick={async (entry) => {
+        onPick={(entry) => {
           patch({ name: entry.name, element: entry.element, role: entry.role });
-          flash('기본 수치를 불러오는 중입니다…');
-          try {
-            const fetched = await fetchCharacterBaseStats(entry.name, entry.aliases ?? [], entry.role);
-            if (fetched) {
-              patchBase(fetched.base as Partial<Preset['base']>);
-              flash(`기본 수치를 불러왔습니다 (${fetched.version}). 엔진을 선택해 추가하세요.`);
-            } else {
-              flash('캐릭터 이름을 입력했습니다. 기본 수치는 찾지 못해 직접 입력하세요.');
-            }
-          } catch (error) {
-            flash(error instanceof Error ? `기본 수치 불러오기 실패: ${error.message}` : '기본 수치 불러오기 실패');
-          }
+          const base = CHARACTER_BASE_STATS[entry.id];
+          if (base) patchBase(base as Partial<Preset['base']>);
+          const guide = guideFor(entry.name);
+          const recWeights = defaultWeights();
+          const zeroWeights = Object.fromEntries(Object.keys(recWeights).map((k) => [k, 0])) as Preset['weights'];
+          const recommendedWeights = { ...zeroWeights };
+          for (const sub of guide.entry.subs) recommendedWeights[sub] = defaultWeights()[sub] ?? 5;
+          patch({ valid: [...guide.entry.subs], weights: recommendedWeights });
+          flash(`캐릭터 기본 수치와 추천 가중치를 적용했습니다. 엔진을 선택해 추가하세요.`);
         }}
       />
 
       <EngineCatalogPicker
         open={engineOpen}
         onClose={() => setEngineOpen(false)}
-        onPick={async (entry) => {
-          flash('엔진 기본 수치를 불러오는 중입니다…');
-          try {
-            const engine = await fetchEngineBaseStats(entry.id);
-            setDraft((d) => (d ? { ...d, base: applyEngineToBase(d.base, engine) } : d));
-            flash(`엔진 "${entry.name}" 기본 수치를 적용했습니다.`);
-          } catch (error) {
-            flash(error instanceof Error ? `엔진 불러오기 실패: ${error.message}` : '엔진 불러오기 실패');
-          }
+        onPick={(engine) => {
+          setDraft((d) => (d ? { ...d, base: applyEngineToBase(d.base, engine) } : d));
+          flash(`엔진 "${engine.name}" 기본 수치를 적용했습니다.`);
         }}
       />
 

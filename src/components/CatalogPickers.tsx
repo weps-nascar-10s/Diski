@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Chip, Field, Modal } from './ui';
-import { fetchEngineIndex, fetchEngineBaseStats, type NanokaEngineBase } from '../lib/nanoka';
+import { ENGINE_BASE_STATS } from '../lib/data/engineBaseStats';
+import { applyEngineToBase } from '../lib/nanoka';
+import type { NanokaEngineBase } from '../lib/nanoka';
 import {
   CATALOG_NOTE,
   CHARACTER_ELEMENTS,
@@ -264,36 +266,21 @@ export function EngineCatalogPicker({
 }: {
   open: boolean;
   onClose: () => void;
-  onPick: (entry: { id: string; name: string }) => void | Promise<void>;
+  onPick: (engine: NanokaEngineBase) => void | Promise<void>;
 }) {
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [items, setItems] = useState<{ id: string; name: string; rank: number; sub: string }[]>([]);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
-    setError(null);
-    setLoading(true);
-    fetchEngineIndex()
-      .then(({ index }) => {
-        const list = Object.entries(index).map(([id, entry]) => ({
-          id,
-          name: (entry?.ko || entry?.en || id) as string,
-          rank: Number(entry?.rank ?? 0),
-          sub: String(entry?.sub ?? ''),
-        }));
-        setItems(list);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : '엔진 목록을 불러오지 못했습니다.'))
-      .finally(() => setLoading(false));
   }, [open]);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items.filter((item) => (q ? item.name.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) : true));
-  }, [items, query]);
+    return ENGINE_BASE_STATS.filter((item) =>
+      q ? item.name.toLowerCase().includes(q) || item.secondary.name.toLowerCase().includes(q) : true,
+    );
+  }, [query]);
 
   return (
     <Modal open={open} title="엔진 목록에서 선택" onClose={onClose} wide>
@@ -308,32 +295,28 @@ export function EngineCatalogPicker({
             autoFocus
           />
         </Field>
-        {loading && <p className="field-hint">엔진 목록을 불러오는 중입니다…</p>}
-        {error && <p className="field-error">{error}</p>}
-        {!loading && !error && (
-          <div className="grid grid-2">
-            {list.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="list-item"
-                style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
-                onClick={() => {
-                  onPick({ id: item.id, name: item.name });
-                  onClose();
-                }}
-              >
-                <div className="row-between">
-                  <strong>{item.name}</strong>
-                  <span className="chip tiny">{item.rank === 4 ? 'S' : item.rank === 3 ? 'A' : 'B'}</span>
-                </div>
-                <div className="chip-row" style={{ marginTop: 6 }}>
-                  <span className="chip">{item.sub}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="grid grid-2">
+          {list.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="list-item"
+              style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+              onClick={() => {
+                onPick(item);
+                onClose();
+              }}
+            >
+              <div className="row-between">
+                <strong>{item.name}</strong>
+                <span className="chip tiny">{item.baseAtk}</span>
+              </div>
+              <div className="chip-row" style={{ marginTop: 6 }}>
+                <span className="chip">{item.secondary.name}</span>
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
     </Modal>
   );

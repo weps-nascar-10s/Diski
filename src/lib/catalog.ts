@@ -31,6 +31,7 @@ export const CHARACTER_FACTIONS = [
   '다야트 결사단',
   '외무전략국',
   '로스캘리퍼',
+  '알 수 없는 영역',
 ] as const;
 
 export type CharacterElement = (typeof CHARACTER_ELEMENTS)[number];
@@ -112,6 +113,8 @@ export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
   { id: 'claret', name: '클라렛·플린트', element: '전기', role: '단조', faction: '플린트 공방', aliases: ['클라렛', 'Claret Flint'] },
   { id: 'severian', name: '세베리안 로웰', element: '바람', role: '강공', faction: '크람푸스의 검은 가지', aliases: ['세베리안', 'Severian Lowell'] },
   { id: 'sunbringer', name: '태양을 가져온 자', element: '요원', role: '단조', faction: '로스캘리퍼', aliases: ['선브링어', 'Sunbringer'] },
+  { id: 'kafka', name: '카프카', element: '전기', role: '이상', faction: '알 수 없는 영역', aliases: ['Kafka'] },
+  { id: 'robin', name: '로빈', element: '에테르', role: '방어', faction: '알 수 없는 영역', aliases: ['Robin'] },
 ];
 
 export interface SetCatalogEntry {
