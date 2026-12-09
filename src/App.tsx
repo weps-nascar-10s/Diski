@@ -20,6 +20,7 @@ import OcrScreen from './screens/OcrScreen';
 import ProfilesScreen from './screens/ProfilesScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import DamageScreen from './screens/DamageScreen';
+import DiskCompareScreen from './screens/DiskCompareScreen';
 
 const SIMPLE_KEYS = new Set(['', 'presets', 'ocr', 'calculator', 'damage', 'records', 'settings']);
 
@@ -31,6 +32,7 @@ const NAV = [
   { key: 'planner', label: '플래너', ico: '◷' },
   { key: 'farm', label: '파밍 플래너', ico: '⛏' },
   { key: 'sim', label: '가상 강화 시뮬', ico: '⟳' },
+  { key: 'diskcompare', label: '디스크 비교', ico: '⇄' },
   { key: 'records', label: '강화 기록', ico: '▦' },
   { key: 'search', label: '디스크 데이터 검색', ico: '⌕' },
   { key: 'sets', label: '세트 추천', ico: '❖' },
@@ -51,6 +53,8 @@ function Screen({ segs, params }: { segs: string[]; params: URLSearchParams }) {
       return <CalculatorScreen />;
     case 'damage':
       return <DamageScreen />;
+    case 'diskcompare':
+      return <DiskCompareScreen />;
     case 'planner':
       return <PlannerScreen />;
     case 'farm':
