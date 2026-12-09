@@ -57,10 +57,10 @@ export const CAMERA_CROP: OcrCrop = {
 };
 
 export function cropsFor(source: 'camera' | 'screen', aspect: number): OcrCrop[] {
-  if (source === 'screen' && aspect >= 1.4) {
-    return [SCREEN_DETAIL_CROP, SCREEN_DETAIL_WIDE_CROP, SCREEN_CENTER_CROP];
-  }
-  return source === 'screen' ? [SCREEN_CENTER_CROP] : [CAMERA_CROP];
+  // 오른쪽 상세 패널 위치가 환경마다 달라 오탐이 많아,
+  // 화면 공유는 전체 화면에 가까운 중앙 크롭만 사용한다.
+  if (source === 'screen') return [SCREEN_CENTER_CROP];
+  return [CAMERA_CROP];
 }
 
 export function cropPixels(

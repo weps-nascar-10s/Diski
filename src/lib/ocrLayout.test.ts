@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { CAMERA_CROP, SCREEN_DETAIL_CROP, cropPixels, cropsFor } from './ocrLayout';
 
 describe('OCR 화면 영역', () => {
-  it('16:9 화면 공유는 오른쪽 상세 패널을 먼저 읽는다', () => {
+  it('화면 공유는 전체 화면에 가까운 중앙 크롭을 사용한다', () => {
     const crops = cropsFor('screen', 16 / 9);
-    expect(crops[0].id).toBe('detail');
-    expect(crops[0].x).toBeGreaterThan(0.6);
-    expect(crops[0].x + crops[0].w).toBeLessThanOrEqual(1);
+    expect(crops).toHaveLength(1);
+    expect(crops[0].id).toBe('center');
   });
 
   it('세로 화면 공유는 중앙 크롭으로 안전하게 대체한다', () => {
