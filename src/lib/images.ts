@@ -5,21 +5,70 @@ export const IMAGE_SOURCE = 'Enka.Network';
 export const IMAGE_SOURCE_URL = 'https://enka.network';
 
 export const CHARACTER_IMAGE_BY_ID: Record<string, string> = {
-  'miyabi': 'https://enka.network/ui/zzz/IconRole13.png', // 미야비
+  'sunbringer': 'https://enka.network/ui/zzz/IconRole1601.png', // 태양을 가져온 자
+  'kafka': 'https://enka.network/ui/zzz/IconRole1651.png', // 카프카
+  'robin': 'https://enka.network/ui/zzz/IconRole1661.png', // 로빈
+  'severian': 'https://enka.network/ui/zzz/IconRole1631.png', // 세베리안
+  'phoenix': 'https://enka.network/ui/zzz/IconRole1641.png', // 피닉스
+  'roxy': 'https://enka.network/ui/zzz/IconRole68.png', // 록시
+  'claret': 'https://enka.network/ui/zzz/IconRole1611.png', // 클라렛
+  'remielle': 'https://enka.network/ui/zzz/IconRole67.png', // 레미엘
+  'sigrid': 'https://enka.network/ui/zzz/IconRole66.png', // 시그리드
+  'velina': 'https://enka.network/ui/zzz/IconRole64.png', // 벨리나
+  'aria': 'https://enka.network/ui/zzz/IconRole57.png', // 아리아
+  'pyrois': 'https://enka.network/ui/zzz/IconRole63.png', // 피로이스
+  'norma': 'https://enka.network/ui/zzz/IconRole65.png', // 노르마
+  'zhuyuan': 'https://enka.network/ui/zzz/IconRole23.png', // 주연
   'ellen': 'https://enka.network/ui/zzz/IconRole21.png', // 엘렌
-  'zhu-yuan': 'https://enka.network/ui/zzz/IconRole23.png', // 주연
-  'jane': 'https://enka.network/ui/zzz/IconRole24.png', // 제인
+  'miyabi': 'https://enka.network/ui/zzz/IconRole13.png', // 미야비
   'yanagi': 'https://enka.network/ui/zzz/IconRole31.png', // 야나기
-  'burnice': 'https://enka.network/ui/zzz/IconRole32.png', // 버니스
-  'caesar': 'https://enka.network/ui/zzz/IconRole25.png', // 카이사르
+  'evelyn': 'https://enka.network/ui/zzz/IconRole37.png', // 이블린
+  'lighter': 'https://enka.network/ui/zzz/IconRole26.png', // 라이터
   'qingyi': 'https://enka.network/ui/zzz/IconRole29.png', // 청의
   'lycaon': 'https://enka.network/ui/zzz/IconRole18.png', // 리카온
-  'harumasa': 'https://enka.network/ui/zzz/IconRole35.png', // 하루마사
-  'astra': 'https://enka.network/ui/zzz/IconRole36.png', // 아스트라
-  'evelyn': 'https://enka.network/ui/zzz/IconRole37.png', // 이블린
   'soldier-11': 'https://enka.network/ui/zzz/IconRole05.png', // 「11호」
+  'jane': 'https://enka.network/ui/zzz/IconRole24.png', // 제인
+  'astra': 'https://enka.network/ui/zzz/IconRole36.png', // 아스트라
+  'rina': 'https://enka.network/ui/zzz/IconRole22.png', // 리나
+  'vivian': 'https://enka.network/ui/zzz/IconRole41.png', // 비비안
+  'trigger': 'https://enka.network/ui/zzz/IconRole39.png', // 「트리거」
+  'ss-anby': 'https://enka.network/ui/zzz/IconRole40.png', // 0호·엔비
+  'harumasa': 'https://enka.network/ui/zzz/IconRole35.png', // 하루마사
+  'cissia': 'https://enka.network/ui/zzz/IconRole60.png', // 시시아
+  'promeia': 'https://enka.network/ui/zzz/IconRole61.png', // 프로미아
+  'dialyn': 'https://enka.network/ui/zzz/IconRole54.png', // 다이아린
+  'ju-fufu': 'https://enka.network/ui/zzz/IconRole43.png', // 귤복복
+  'manato': 'https://enka.network/ui/zzz/IconRole51.png', // 마나토
+  'orphie': 'https://enka.network/ui/zzz/IconRole49.png', // 오피&「도깨비불」
+  'sunna': 'https://enka.network/ui/zzz/IconRole58.png', // 수나
+  'hugo': 'https://enka.network/ui/zzz/IconRole42.png', // 휴고
+  'cesar': 'https://enka.network/ui/zzz/IconRole25.png', // 카이사르
+  'lucia': 'https://enka.network/ui/zzz/IconRole50.png', // 루시아
+  'nangong-yu': 'https://enka.network/ui/zzz/IconRole59.png', // 남궁우
+  'ye-shunguang': 'https://enka.network/ui/zzz/IconRole55.png', // 엽빛나
+  'banyue': 'https://enka.network/ui/zzz/IconRole53.png', // 반악
+  'yidhari': 'https://enka.network/ui/zzz/IconRole52.png', // 이드하리
+  'yi-xuan': 'https://enka.network/ui/zzz/IconRole44.png', // 의현
+  'zhao': 'https://enka.network/ui/zzz/IconRole56.png', // 자오
+  'starlight-billy': 'https://enka.network/ui/zzz/IconRole10.png', // 빌리
+  'nicole': 'https://enka.network/ui/zzz/IconRole12.png', // 니콜
+  'soukaku': 'https://enka.network/ui/zzz/IconRole17.png', // 소우카쿠
+  'lucy': 'https://enka.network/ui/zzz/IconRole27.png', // 루시
+  'burnice': 'https://enka.network/ui/zzz/IconRole32.png', // 버니스
+  'piper': 'https://enka.network/ui/zzz/IconRole28.png', // 파이퍼
   'grace': 'https://enka.network/ui/zzz/IconRole20.png', // 그레이스
+  'koleda': 'https://enka.network/ui/zzz/IconRole14.png', // 콜레다
+  'anby': 'https://enka.network/ui/zzz/IconRole01.png', // 엔비
+  'seth': 'https://enka.network/ui/zzz/IconRole30.png', // 세스
+  'pan-yinhu': 'https://enka.network/ui/zzz/IconRole45.png', // 반인호
+  'yuzuha': 'https://enka.network/ui/zzz/IconRole47.png', // 유즈하
   'nekomata': 'https://enka.network/ui/zzz/IconRole11.png', // 네코마타
+  'corin': 'https://enka.network/ui/zzz/IconRole09.png', // 코린
+  'billy': 'https://enka.network/ui/zzz/IconRole10.png', // 빌리
+  'anton': 'https://enka.network/ui/zzz/IconRole15.png', // 앤톤
+  'ben': 'https://enka.network/ui/zzz/IconRole16.png', // 벤
+  'pulchra': 'https://enka.network/ui/zzz/IconRole38.png', // 펄크라
+  'seed': 'https://enka.network/ui/zzz/IconRole48.png', // 「시드」
   'alice': 'https://enka.network/ui/zzz/IconRole46.png', // 앨리스
 };
 

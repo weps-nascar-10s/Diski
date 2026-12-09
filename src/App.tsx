@@ -154,7 +154,7 @@ export default function App() {
         </button>
         <a className="brand" href="#/" aria-label="Diski 홈">
           <span className="brand-mark" aria-hidden="true">
-            ◉
+            <img src="./icon-64.png" alt="" width={28} height={28} style={{ borderRadius: 6, display: 'block' }} />
           </span>
           <span className="brand-text">
             <b>Diski</b>
