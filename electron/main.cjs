@@ -69,10 +69,10 @@ function appUrl() {
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 960,
-    minWidth: 920,
-    minHeight: 640,
+    width: 1680,
+    height: 1050,
+    minWidth: 1024,
+    minHeight: 720,
     title: 'Diski',
     backgroundColor: '#0a0e14',
     webPreferences: {
@@ -83,6 +83,7 @@ function createMainWindow() {
     },
   });
   mainWindow.loadURL(appUrl());
+  mainWindow.maximize();
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
     return { action: 'deny' };

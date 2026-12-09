@@ -18,14 +18,14 @@ const STEPS = [
     go: () => navigate('ocr'),
   },
   {
-    title: '3. 카메라 권한을 허용합니다',
-    body: '“카메라 켜기”를 누르고 브라우저가 물으면 “허용”을 누릅니다. 후면 카메라가 기본입니다.',
-    action: '카메라 OCR 열기',
+    title: '3. 카메라 또는 창 선택',
+    body: '카메라를 쓰지 않아도 됩니다. Windows에서는 “창 선택”으로 게임 창을 고르고 “화면/창 공유”를 누릅니다. 카메라를 쓰면 “카메라 켜기” 후 브라우저 허용을 누릅니다.',
+    action: 'OCR 화면 열기',
     go: () => navigate('ocr'),
   },
   {
-    title: '4. 디스크 상세 화면을 비춥니다',
-    body: '게임에서 디스크 상세 화면을 엽니다. 화면의 네모 가이드 안에 주옵션과 부옵션이 크게 들어오게 맞춥니다. 밝은 곳에서 흔들리지 않게 잡으세요.',
+    title: '4. 게임을 창모드로 바꾸고 디스크 상세 화면을 엽니다',
+    body: '게임을 창모드로 바꾼 뒤 디스크 상세 화면을 엽니다. 화면의 네모 가이드 안에 주옵션과 부옵션이 크게 들어오게 맞춥니다. 밝은 곳에서 흔들리지 않게 잡으세요.',
     action: '카메라 OCR 열기',
     go: () => navigate('ocr'),
   },
@@ -60,7 +60,7 @@ export function BeginnerGuide({ open, onClose }: { open: boolean; onClose: () =>
             닫기
           </Button>
           <Button variant="primary" onClick={() => { close(); navigate('ocr'); }}>
-            카메라 OCR 시작
+            OCR 시작
           </Button>
         </>
       }
