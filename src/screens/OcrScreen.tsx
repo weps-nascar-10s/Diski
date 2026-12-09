@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgePill, Button, Card, Chip, Empty, Field, IssueList, NumericInput, Progress, Stat, Toggle } from '../components/ui';
 import { MAIN_STAT_LABEL, SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatLabel } from '../lib/defs';
-import { OCR_PROVIDER_NOTE, mergeParseResults, parseOcrText, type ParsedRow, type ParseResult } from '../lib/ocr';
+import { OCR_PROVIDER_NOTE, mergeParseResults, parseCharacterSpec, parseOcrText, type ParsedRow, type ParseResult } from '../lib/ocr';
 import { buildOcrVariants, readFramePixels } from '../lib/imagePrep';
 import {
   RECOGNITION_MODEL,
@@ -89,7 +89,7 @@ function loadImageFile(file: File): Promise<HTMLImageElement> {
 }
 
 export default function OcrScreen() {
-  const { data, setDisk, setSettings, update, flash } = useStore();
+  const { data, setDisk, setSettings, update, flash, upsertPreset } = useStore();
   const preset = useActivePreset();
   const profile = useActiveProfile();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -1153,6 +1153,22 @@ export default function OcrScreen() {
               disabled={!rawText.trim()}
             >
               텍스트 복사
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const spec = parseCharacterSpec(rawText);
+                if (!preset) {
+                  flash('활성 프리셋이 없습니다. 프리셋 화면에서 캐릭터를 먼저 만드세요.');
+                  return;
+                }
+                const next = { ...preset, base: { ...preset.base, ...spec }, updatedAt: Date.now() };
+                upsertPreset(next);
+                flash('OCR 텍스트에서 캐릭터 기본 수치를 읽어 프리셋에 적용했습니다. 강공 계산기에서 “활성 프리셋”을 누르면 불러옵니다.');
+              }}
+              disabled={!rawText.trim()}
+            >
+              캐릭터 스펙으로 적용
             </Button>
             <Button
               variant="ghost"

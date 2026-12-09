@@ -1,5 +1,5 @@
 import { MAIN_STAT_LABEL, SUBSTATS, substatLabel } from './defs';
-import type { MainStatId, SubstatId } from './types';
+import type { BaseStats, MainStatId, SubstatId } from './types';
 
 export interface ParsedRow {
   raw: string;
@@ -462,3 +462,42 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
 
 export const OCR_PROVIDER_NOTE =
   '이미지/카메라 인식은 앱에 포함된 로컬 OCR 엔진을 우선 사용하고, 로컬 엔진을 읽을 수 없을 때만 CDN으로 폴백합니다. 엔진이 없거나 실패하면 상태를 표시하고, 텍스트 붙여넣기 분석은 항상 동작합니다.';
+
+
+/** 캐릭터 스펙 화면 OCR 텍스트에서 기본 수치를 읽는다. */
+export function parseCharacterSpec(text: string): Partial<BaseStats> {
+  const out: Partial<BaseStats> = {};
+  const combined = text.replace(/\r?\n/g, ' ');
+  const find = (labels: string[]): number | undefined => {
+    for (const label of labels) {
+      const re = new RegExp(label + '\\s*[:：]?\\s*(-?\\d+(?:[.,]\\d+)?)', 'i');
+      const m = combined.match(re);
+      if (m) {
+        const v = Number(m[1].replace(',', '.'));
+        if (Number.isFinite(v)) return v;
+      }
+    }
+    return undefined;
+  };
+  const atk = find(['공격력', 'ATK', 'Attack']);
+  if (atk !== undefined) out.atk = atk;
+  const def = find(['방어력', 'DEF', 'Defense']);
+  if (def !== undefined) out.def = def;
+  const hp = find(['HP', '체력', '생명력', 'Health']);
+  if (hp !== undefined) out.hp = hp;
+  const critRate = find(['치명타\\s*확률', '치확', 'Crit\\s*Rate']);
+  if (critRate !== undefined) out.critRate = critRate;
+  const critDmg = find(['치명타\\s*피해', '치피', 'Crit\\s*Dmg', 'Crit\\s*Damage']);
+  if (critDmg !== undefined) out.critDmg = critDmg;
+  const penRate = find(['관통률', '관통율', 'Pen\\s*Rate', 'Penetration\\s*Rate']);
+  if (penRate !== undefined) out.penRate = penRate;
+  const impact = find(['충격력', 'Impact']);
+  if (impact !== undefined) out.impact = impact;
+  const anomalyProficiency = find(['이상\\s*마스터리', '이상마스터리', 'Anomaly\\s*Proficiency']);
+  if (anomalyProficiency !== undefined) out.anomalyProficiency = anomalyProficiency;
+  const anomalyMastery = find(['이상\\s*장악력', '이상장악력', 'Anomaly\\s*Mastery']);
+  if (anomalyMastery !== undefined) out.anomalyMastery = anomalyMastery;
+  const energyRegen = find(['에너지\\s*자동\\s*회복', '에너지회복', 'Energy\\s*Regen']);
+  if (energyRegen !== undefined) out.energyRegen = energyRegen;
+  return out;
+}
