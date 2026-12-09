@@ -21,8 +21,6 @@ Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 And
 | Web 빌드 | dist/ | 44 MB | 44 MB |
 Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다.
 
-Windows 파일은 서명되지 않아 SmartScreen 경고가 날 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다.
-
 ## 초보자 사용법 (5단계)
 
 처음 실행하면 5단계 가이드가 자동으로 열립니다. 상단 `?` 버튼으로 언제든 다시 볼 수 있습니다.
@@ -82,6 +80,7 @@ npm test          # 단위 테스트
 - 화면/카메라 캡처는 최초 1회 동의 체크박스를 통해 동의한 뒤에만 시작됩니다. 촬영 이미지는 메모리에서만 처리되며 디스크에 저장하지 않습니다.
 - OCR 인식률 개선: 키보드/특수문자 잡음(# * ₩ < 등)을 제거하고, 의미 없는 줄은 버립니다.
 - Android MediaProjection 화면 공유는 이번 빌드에 포함하지 않았습니다(후면 카메라 방식).
+- iOS는 네이티브 앱을 제공하지 않습니다. iOS 기기에서는 웹 버전(https://diski-net-wd40q1.freebuff.site)을 Safari에서 사용하세요.
 - Windows 설치 프로그램(NSIS)은 이 Linux VM에서 wine 라이브러리(libunwind) 부족으로 빌드하지 못했습니다. Windows PC에서 `npm run electron:build:win`으로 빌드하세요. portable 폴더(`release/win-unpacked`)는 빌드되어 있습니다.
 
 이 도구는 HoYoLAB/게임 계정과 연동하지 않으며, 표시되는 확률·기대값은 추정 모델입니다.
