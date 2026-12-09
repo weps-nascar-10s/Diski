@@ -17,13 +17,13 @@ Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 And
 
 | 플랫폼 | 파일 | 다운로드 크기 | 설치 후 크기 (완전 압축 해제 기준) |
 | --- | --- | --- | --- |
-빌드 파일은 [GitHub Releases (v0.6.4-downloads)](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.6.4-downloads) 페이지에서 받을 수 있습니다.
+빌드 파일은 아래 링크에서 바로 다운로드할 수 있습니다.
 
-| 파일 | 설명 | 크기 |
-|---|---|---|
-| Diski-0.6.4-debug.apk | Android 디버그 APK | 약 34 MB |
-| win-unpacked/Diski.exe | Windows 실행 파일 (설치 없이 실행) | 약 410 MB |
-| 웹 버전 | https://diski-net-wd40q1.freebuff.site | — |
+| 파일 | 설명 | 크기 | 다운로드 |
+|---|---|---|---|
+| Diski-0.6.4-debug.apk | Android 디버그 APK | 약 34 MB | [직접 다운로드](https://github.com/weps-nascar-10s/Diski/raw/main/release/Diski-0.6.4-debug.apk) |
+| Diski.exe (Windows) | Windows 실행 파일 (설치 없이 실행) | 약 410 MB | [GitHub Releases 페이지](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.6.4-downloads) |
+| 웹 버전 | 브라우저에서 바로 사용 | — | https://diski-net-wd40q1.freebuff.site |
 | Web 빌드 | dist/ | 44 MB | 44 MB |
 
 Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다.
