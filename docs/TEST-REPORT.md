@@ -107,7 +107,7 @@ OCR 엔진 준비 완료 (언어: kor+eng, 앱 내부). 이미지는 기기 안�
 4. 실제 카메라 프레임으로 `analyzeFramePixels` 임계값을 보정합니다.
 5. 디스크 아이콘 분류를 추가하려면 아이콘 라벨 데이터와 기기 내 추론 모델이 필요합니다.
 
-## 7. 0.6.3 출시 검사 (2026-12-09)
+## 7. 0.6.4 출시 검사 (2026-12-09)
 
 ### 자동 검사 결과
 
@@ -120,7 +120,7 @@ OCR 엔진 준비 완료 (언어: kor+eng, 앱 내부). 이미지는 기기 안�
 | 캐릭터 비교 | 같은 명중 횟수의 치명형/이상형 디스크 | 각 캐릭터 성향에 맞는 디스크가 더 높은 점수 |
 | UI 충돌 | 배포 사이트 14개 화면 이동 | 콘솔 오류 0건, 페이지 오류 0건 |
 | 오프라인 OCR | 외부 요청 전부 차단 후 엔진 불러오기 | `준비 완료 (언어: kor, 앱 내부)` |
-| APK | `aapt dump badging` | `net.diski.app`, versionCode 7, versionName 0.6.3, label Diski, CAMERA 권한 |
+| APK | `aapt dump badging` | `net.diski.app`, versionCode 7, versionName 0.6.4, label Diski, CAMERA 권한 |
 | APK 서명 | `apksigner verify` | debug 서명 정상 |
 
 ### 이번 검사로 확인하지 못한 것

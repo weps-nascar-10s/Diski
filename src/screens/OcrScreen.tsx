@@ -89,7 +89,7 @@ function loadImageFile(file: File): Promise<HTMLImageElement> {
 }
 
 export default function OcrScreen() {
-  const { data, setDisk, setSettings, flash } = useStore();
+  const { data, setDisk, setSettings, update, flash } = useStore();
   const preset = useActivePreset();
   const profile = useActiveProfile();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -442,6 +442,16 @@ export default function OcrScreen() {
     });
   };
 
+  const switchPresetForDisk = (disk: typeof data.disk) => {
+    if (!disk.setId) return;
+    const candidates = data.presets.filter((p) => p.setIds.includes(disk.setId as string));
+    if (candidates.length === 0) return;
+    if (candidates.some((p) => p.id === data.activePresetId)) return;
+    const target = candidates[0];
+    update((cur) => ({ ...cur, activePresetId: target.id }));
+    flash(`인식된 디스크 세트가 프리셋 “${target.name}”에 속해 해당 프리셋으로 전환했습니다.`);
+  };
+
   const applyRows = (list: ParsedRow[], mainCand: ParsedRow | null, navigateAfter: boolean) => {
     const next = rowsMatchRecognition(list, recognition) ? recognition.disk : rowsToDisk(list, mainCand);
     if (!next) {
@@ -449,6 +459,7 @@ export default function OcrScreen() {
       return;
     }
     setDisk(next);
+    switchPresetForDisk(next);
     flash('OCR 결과를 계산기에 적용했습니다. 강화 롤은 0으로 시작하며 계산기에서 수정할 수 있습니다.');
     if (navigateAfter) navigate('calculator');
   };
@@ -499,6 +510,7 @@ export default function OcrScreen() {
     const fresh = recordRecognition(rec);
     if (fresh && data.settings.ocrAutoApply && rec.disk && !rec.needsReview) {
       setDisk(rec.disk);
+      switchPresetForDisk(rec.disk);
       flash(`자동 인식 적용: ${rec.slot}번 · +${rec.level} · ${rec.mainStat ? mainStatLabel(rec.mainStat) : '주옵션 미확인'}`);
     }
   };
