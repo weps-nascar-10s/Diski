@@ -34,7 +34,7 @@ const ELEMENT_MAP: Record<number, string> = {
   200: '물리', 201: '화', 202: '빙', 203: '전기', 204: '바람', 205: '에테르',
 };
 const TYPE_MAP: Record<number, string> = {
-  1: '공격', 2: '스턴', 3: '이상', 4: '지원', 5: '방어',
+  1: '공격', 2: '격파', 3: '이상', 4: '지원', 5: '방어', 6: '명파', 7: '단조',
 };
 const RANK_LABEL: Record<number, string> = {
   2: 'B', 3: 'A', 4: 'S', 5: 'SS',
@@ -139,22 +139,8 @@ export default function InfoAnalysisScreen() {
       // item (locale)
       const itemRes = await fetch(`https://static.nanoka.cc/zzz/${v}/ko/item.json`);
       result.item = itemRes.ok ? await itemRes.json() : null;
-      // hollow
-      const [tpp, card, gg, reso] = await Promise.all([
-        fetch(`https://static.nanoka.cc/zzz/${v}/ko/hollow/tpp.json`),
-        fetch(`https://static.nanoka.cc/zzz/${v}/ko/hollow/card.json`),
-        fetch(`https://static.nanoka.cc/zzz/${v}/ko/hollow/gg.json`),
-        fetch(`https://static.nanoka.cc/zzz/${v}/ko/hollow/resonium.json`),
-      ]);
-      result.hollow = {
-        tpp: tpp.ok ? await tpp.json() : {},
-        card: card.ok ? await card.json() : {},
-        gg: gg.ok ? await gg.json() : {},
-        resonium: reso.ok ? await reso.json() : {},
-      };
-      // achievement
-      const achRes = await fetch(`https://static.nanoka.cc/zzz/${v}/ko/achievement/achievement.json`);
-      result.achievement = achRes.ok ? await achRes.json() : null;
+      result.hollow = null;
+      result.achievement = null;
       setData(result as NanokaData);
     } catch (e: any) {
       setError(String(e?.message ?? e));
@@ -216,11 +202,9 @@ export default function InfoAnalysisScreen() {
     { id: 'bangboo', label: '방부' },
     { id: 'monsters', label: '몬스터' },
     { id: 'assault', label: '강습전 분석' },
-    { id: 'shiyu', label: '시유 디펜스' },
+    { id: 'shiyu', label: '시유 방어전' },
     { id: 'simul', label: '시뮬레이션' },
     { id: 'items', label: '아이템' },
-    { id: 'hollow', label: '할로우 제로' },
-    { id: 'achievements', label: '업적' },
   ];
 
   const charEntries = data?.character ? Object.entries(data.character) : [];
@@ -394,7 +378,7 @@ export default function InfoAnalysisScreen() {
               <div key={id} className="damage-line">
                 <span>{id}</span>
                 <strong>{(e as any)?.ko ?? (e as any)?.en ?? id}</strong>
-                <small>랭크 {(e as any)?.rank}</small>
+                <small>{RANK_LABEL[(e as any)?.rank] ?? `랭크 ${(e as any)?.rank}`}</small>
               </div>
             ))}
           </div>
@@ -496,7 +480,7 @@ export default function InfoAnalysisScreen() {
 
       {!loading && data && view === 'shiyu' && (
         <div className="stack">
-          <Card title={`시유 디펜스 노드 (${data.shiyu ? Object.keys(data.shiyu).length : 0})`}>
+          <Card title={`시유 방어전 노드 (${data.shiyu ? Object.keys(data.shiyu).length : 0})`}>
             <div style={{ overflowX: 'auto', maxHeight: 400, overflowY: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
@@ -570,32 +554,7 @@ export default function InfoAnalysisScreen() {
         </div>
       )}
 
-      {!loading && data && view === 'hollow' && (
-        <div className="stack">
-          <Card title="할로우 제로 데이터">
-            <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <Chip tone="est">TPP {Object.keys(data.hollow?.tpp ?? {}).length}</Chip>
-              <Chip tone="est">카드 {Object.keys(data.hollow?.card ?? {}).length}</Chip>
-              <Chip tone="est">GG {Object.keys(data.hollow?.gg ?? {}).length}</Chip>
-              <Chip tone="est">레조니움 {Object.keys(data.hollow?.resonium ?? {}).length}</Chip>
-            </div>
-          </Card>
-        </div>
-      )}
 
-      {!loading && data && view === 'achievements' && (
-        <Card title="업적 카테고리">
-          <div className="stack">
-            {data.achievement?.category && Object.entries(data.achievement.category).map(([id, c]: any) => (
-              <div key={id} className="damage-line">
-                <span>{id}</span>
-                <strong>{c?.name}</strong>
-                <small>그룹 {Object.keys(c?.group ?? {}).length}개</small>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
     </div>
   );
 }
