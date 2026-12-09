@@ -788,9 +788,9 @@ export default function OcrScreen() {
             )}
           </div>
           {desktop?.isElectron && (
-            <div className="list-item">
+            <div className="list-item" style={{ border: '2px solid var(--accent)', background: 'color-mix(in srgb, var(--accent) 10%, var(--surface))' }}>
               <div className="row-between">
-                <strong className="small">Windows 캡처 대상</strong>
+                <strong className="small" style={{ color: 'var(--accent)', fontWeight: 700 }}>Windows 캡처 대상 (중요)</strong>
                 <Button size="sm" variant="ghost" onClick={() => void refreshDesktopSources()}>새로고침</Button>
               </div>
               <select
