@@ -101,7 +101,6 @@ function createResultWindow() {
     minWidth: 320,
     minHeight: 380,
     title: 'Diski 인식 결과',
-    alwaysOnTop: true,
     backgroundColor: '#0a0e14',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -110,7 +109,6 @@ function createResultWindow() {
       sandbox: true,
     },
   });
-  resultWindow.setAlwaysOnTop(true, 'floating');
   resultWindow.loadFile(path.join(__dirname, 'result.html'));
   resultWindow.on('closed', () => {
     resultWindow = null;
