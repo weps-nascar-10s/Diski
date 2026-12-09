@@ -211,7 +211,8 @@ export default function OcrScreen() {
       setCamState('starting');
       streamRef.current?.getTracks().forEach((t) => t.stop());
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        // OCR 정확도를 위해 가능한 한 높은 해상도를 요청한다. 기기가 지원하지 않으면 브라우저가 가까운 값으로 낮춘다.
+        video: { facingMode: { ideal: mode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
       });
       streamRef.current = stream;

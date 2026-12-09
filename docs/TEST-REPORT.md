@@ -30,7 +30,7 @@
 ### Android APK 확인
 
 - 패키지: `net.diski.app`
-- versionCode 5, versionName 0.5.0
+- versionCode 6, versionName 0.6.1
 - minSdk 23, targetSdk 35
 - 권한: `INTERNET`, `CAMERA` (autofocus feature 포함)
 - OCR 자산: `assets/public/ocr/kor.traineddata`, `eng.traineddata`, `tesseract-core-simd-lstm.wasm`, `tesseract-core-simd-lstm.wasm.js`, `worker.min.js`, `tesseract.esm.min.js` 포함

@@ -11,11 +11,13 @@ Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 And
 
 ## 바로 받기
 
+최신 통합 릴리즈: [v.0.61.zip](v.0.61.zip) (소스·문서·Android/iOS 프로젝트)
+
 | 플랫폼 | 파일 |
 | --- | --- |
-| Windows 설치형 | [Diski.net-0.5.0-setup.exe](release/Diski.net-0.5.0-setup.exe) |
-| Windows portable | [Diski.net-0.5.0-portable.exe](release/Diski.net-0.5.0-portable.exe) |
-| Android APK | [Diski.net-0.5.0-debug.apk](release/Diski.net-0.5.0-debug.apk) |
+| Android APK (0.6.1) | [Diski-0.6.1-debug.apk](release/Diski-0.6.1-debug.apk) |
+| Windows 설치형 | `release/Diski-0.6.1-setup.exe` (이번 빌드에는 미포함) |
+| Windows portable | `release/Diski-0.6.1-portable.exe` (이번 빌드에는 미포함) |
 | iOS 프로젝트 | [ios/App/App.xcodeproj](ios/App/App.xcodeproj) |
 
 Windows 파일은 서명되지 않아 SmartScreen 경고가 날 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다. iOS는 macOS + Xcode에서 서명 후 빌드해야 합니다.
