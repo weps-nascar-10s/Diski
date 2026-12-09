@@ -2,7 +2,7 @@
 
 최종 갱신: 2026-12-08
 
-Diski은 Zenless Zone Zero의 디스크 상세 화면을 화면 캡처(Windows) 또는 후면 카메라(Android/iOS)로 읽고, 기존 계산기·프리셋·추천·기록 기능으로 전달하는 팬메이드 도구입니다. 게임 메모리나 계정 데이터는 읽지 않습니다.
+Diski은 Zenless Zone Zero의 디스크 상세 화면을 화면 캡처(Windows) 또는 후면 카메라(Android)로 읽고, 기존 계산기·프리셋·추천·기록 기능으로 전달하는 팬메이드 도구입니다. 게임 메모리나 계정 데이터는 읽지 않습니다.
 
 ## 0. 현재 산출물
 
@@ -12,7 +12,6 @@ Diski은 Zenless Zone Zero의 디스크 상세 화면을 화면 캡처(Windows) 
 | Windows 폴더 실행 (portable) | `release/win-unpacked/Diski.exe` | 압축 해제된 실행 폴더, 410MB, 서명 없음 |
 | Android | `release/Diski-0.6.2-debug.apk` | debug 서명 APK, 35MB (설치 후 약 40MB) |
 | Web 빌드 | `dist/` | 44MB |
-| iOS | `ios/App/App.xcodeproj` | Xcode 프로젝트, macOS에서 빌드 필요 |
 
 Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. 설치 파일은 `makensis`로 `win-unpacked`를 직접 패키징한 것이며, Electron-builder의 Wine 후처리는 사용하지 않았습니다.
 
@@ -137,38 +136,7 @@ ANDROID_HOME=/tmp/diski-tools \
 
 MediaProjection은 Android에서 사용자 동의를 받아 화면 전체를 캡처할 수 있지만, Capacitor WebView의 `getDisplayMedia`만으로는 안정적으로 동작하지 않습니다. 네이티브 플러그인, 포그라운드 서비스, Android 14의 화면 캡처 고지, 앱별 캡처 제한을 추가로 구현해야 하므로 **이번 빌드에는 포함하지 않았습니다.** 현재 APK의 기본 방식은 후면 카메라입니다.
 
-## 4. iOS
-
-iOS는 카메라 기반 인식을 우선 구현했습니다. ReplayKit 화면 방송은 OS 권한·정책과 별도 네이티브 구현이 필요해 포함하지 않았습니다.
-
-### 4.1 빌드
-
-macOS + Xcode + CocoaPods가 필요합니다.
-
-```bash
-npm ci
-npm run build
-npx cap sync ios
-cd ios/App
-pod install
-open App.xcworkspace
-```
-
-Xcode에서:
-
-1. `App` 타깃 → Signing & Capabilities에서 개발 팀과 Bundle Identifier를 설정합니다.
-2. 실제 iPhone/iPad를 선택합니다.
-3. Build/Run 합니다.
-
-`Info.plist`에 카메라·사진 보관함 사용 설명이 들어 있습니다. iOS 14 이상을 대상으로 합니다.
-
-### 4.2 사용
-
-Android와 같은 OCR 화면을 사용합니다. 후면 카메라 프리뷰, 자동 감지, OCR, 신뢰도, 결과 수정, 감시 시작/일시정지/종료를 제공합니다. 초점은 가능한 경우 연속 자동 초점을 요청하고, 흔들림은 프레임 중복·간격 가드와 상세 패널 크롭으로 완화합니다.
-
-이 Linux VM에는 macOS/Xcode/CocoaPods가 없어 **iOS 빌드와 실기기 실행은 검증하지 못했습니다.** 프로젝트와 권한 설정만 준비된 상태입니다.
-
-## 5. 공통 인식 엔진
+## 4. 공통 인식 엔진
 
 - `src/lib/recognition.ts`: 상세 화면 신호, 메타데이터 파싱, 슬롯/레벨/주옵션/부옵션 정규화, 신뢰도, 충돌 검사, fingerprint, 중복 판정.
 - `src/lib/ocr.ts`: 기존 OCR 텍스트 파서. 새 엔진은 이 결과를 입력으로 사용하며 계산 공식은 건드리지 않습니다.

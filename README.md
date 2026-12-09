@@ -1,6 +1,6 @@
 # Diski — ZZZ 디스크 OCR·분석 도구
 
-Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 Android/iOS 후면 카메라로 읽고, 기존 Diski 계산기·프리셋·추천·기록 기능으로 전달하는 팬메이드 도구입니다.
+Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 Android 후면 카메라로 읽고, 기존 Diski 계산기·프리셋·추천·기록 기능으로 전달하는 팬메이드 도구입니다.
 
 - 화면에서 디스크 상세 패널 후보를 먼저 감지하고, 감지된 동안에만 OCR합니다.
 - 슬롯, 레벨, 주옵션, 부옵션을 읽고 신뢰도와 `확인 필요` 항목을 표시합니다.
@@ -11,7 +11,7 @@ Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 And
 
 ## 바로 받기
 
-최신 통합 릴리즈: [v.0.62](release/) (소스·문서·Android/iOS/Windows 프로젝트)
+최신 통합 릴리즈: [v.0.62](release/) (소스·문서·Android/Windows 프로젝트)
 
 | 플랫폼 | 파일 | 다운로드 크기 | 설치 후 크기 (완전 압축 해제 기준) |
 | --- | --- | --- | --- |
@@ -19,11 +19,9 @@ Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 And
 | Windows 설치형 (NSIS) | `release/Diski-0.6.2-setup.exe` | 180 MB | 약 410 MB |
 | Windows 실행 폴더 (portable) | `release/win-unpacked/Diski.exe` | 410 MB (폴더) | 약 410 MB |
 | Web 빌드 | dist/ | 44 MB | 44 MB |
-| iOS 프로젝트 | [ios/App/App.xcodeproj](ios/App/App.xcodeproj) | — | macOS/Xcode에서 빌드 |
+Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다.
 
-Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다. iOS는 macOS + Xcode에서 서명 후 빌드해야 합니다.
-
-Windows 파일은 서명되지 않아 SmartScreen 경고가 날 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다. iOS는 macOS + Xcode에서 서명 후 빌드해야 합니다.
+Windows 파일은 서명되지 않아 SmartScreen 경고가 날 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다.
 
 ## 초보자 사용법 (5단계)
 
@@ -70,7 +68,7 @@ npm test          # 단위 테스트
 - 이미지 전처리: `src/lib/imagePrep.ts`
 - OCR 화면: `src/screens/OcrScreen.tsx`
 - Electron: `electron/main.cjs`, `electron/preload.cjs`, `electron/installer.nsi`
-- Capacitor: `capacitor.config.ts`, `android/`, `ios/`
+- Capacitor: `capacitor.config.ts`, `android/`
 
 ## 문서
 
@@ -83,8 +81,7 @@ npm test          # 단위 테스트
 - 디스크 아이콘/종류를 분류하는 이미지 모델은 포함하지 않았습니다. 이름/종류는 OCR 기반입니다.
 - 화면/카메라 캡처는 최초 1회 동의 체크박스를 통해 동의한 뒤에만 시작됩니다. 촬영 이미지는 메모리에서만 처리되며 디스크에 저장하지 않습니다.
 - OCR 인식률 개선: 키보드/특수문자 잡음(# * ₩ < 등)을 제거하고, 의미 없는 줄은 버립니다.
-- Android MediaProjection 화면 공유와 iOS ReplayKit은 이번 빌드에 포함하지 않았습니다(후면 카메라 방식).
+- Android MediaProjection 화면 공유는 이번 빌드에 포함하지 않았습니다(후면 카메라 방식).
 - Windows 설치 프로그램(NSIS)은 이 Linux VM에서 wine 라이브러리(libunwind) 부족으로 빌드하지 못했습니다. Windows PC에서 `npm run electron:build:win`으로 빌드하세요. portable 폴더(`release/win-unpacked`)는 빌드되어 있습니다.
-- iOS는 프로젝트와 권한 설정만 준비되어 있고, macOS/Xcode 빌드는 검증하지 못했습니다.
 
 이 도구는 HoYoLAB/게임 계정과 연동하지 않으며, 표시되는 확률·기대값은 추정 모델입니다.
