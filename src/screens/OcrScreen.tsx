@@ -621,6 +621,60 @@ export default function OcrScreen() {
         </div>
       </div>
 
+      <Card title="초보자 3단계" subtitle="위에서부터 버튼을 하나씩 누르세요. 순서를 건너뛰면 안 됩니다.">
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="list-item">
+            <div className="row-between">
+              <strong className="small">1. OCR 엔진 불러오기</strong>
+              <Chip tone={engineReady ? 'ok' : engine === 'error' ? 'bad' : 'unconfirmed'}>
+                {engineReady ? '준비됨' : engine === 'loading' ? '불러오는 중' : engine === 'error' ? '오류' : '대기'}
+              </Chip>
+            </div>
+            <p className="field-hint" style={{ margin: '4px 0 8px' }}>
+              한 번만 누르면 됩니다. “준비됨”이 나오면 2단계로 가세요. 실패하면 잠시 뒤 다시 누르세요.
+            </p>
+            <Button size="sm" onClick={() => void loadEngine()} disabled={engine === 'loading'}>
+              {engineReady ? '엔진 다시 불러오기' : 'OCR 엔진 불러오기'}
+            </Button>
+          </div>
+          <div className="list-item">
+            <div className="row-between">
+              <strong className="small">2. 카메라 켜기 · 권한 허용</strong>
+              <Chip tone={camState === 'on' ? 'ok' : camState === 'error' ? 'bad' : 'unconfirmed'}>
+                {camState === 'on' ? '켜짐' : camState === 'starting' ? '여는 중' : camState === 'error' ? '오류' : '꺼짐'}
+              </Chip>
+            </div>
+            <p className="field-hint" style={{ margin: '4px 0 8px' }}>
+              버튼을 누르고 브라우저가 물으면 “허용”을 누르세요. 후면 카메라가 기본입니다. Windows는 “화면/창 공유”를 쓰세요.
+            </p>
+            <Button size="sm" variant="primary" onClick={() => void startCamera()} disabled={camState === 'starting' || camState === 'on'}>
+              {camState === 'on' ? '카메라 켜짐' : '카메라 켜기'}
+            </Button>
+          </div>
+          <div className="list-item">
+            <div className="row-between">
+              <strong className="small">3. 감시 시작 · 자동 인식</strong>
+              <Chip tone={monitoring ? 'ok' : 'unconfirmed'}>{monitoring ? '감시 중' : '대기'}</Chip>
+            </div>
+            <p className="field-hint" style={{ margin: '4px 0 8px' }}>
+              게임에서 디스크 상세 화면을 가이드 네모 안에 크게 맞춥니다. 값이 나오면 “계산기에 적용”을 누르세요.
+            </p>
+            <Button size="sm" variant="primary" onClick={startMonitoring} disabled={camState !== 'on' || !engineReady || monitoring}>
+              감시 시작
+            </Button>
+          </div>
+          {!preset && (
+            <div className="banner">
+              <span aria-hidden="true">⚠</span>
+              <div>
+                프리셋이 없어 실시간 평가가 제한됩니다.{' '}
+                <button type="button" className="link-btn" onClick={() => navigate('presets')}>프리셋을 먼저 만들기</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
+
       <div className="banner">
         <span aria-hidden="true">🔒</span>
         <div>
@@ -796,7 +850,7 @@ export default function OcrScreen() {
               </li>
               <li>
                 앱 전용 저장소를 직접 읽으려면 루팅·ADB 백업·변조가 필요하고, 이는 이용약관 위반·계정 제재 위험이 있어
-                Diski.net은 시도하지 않습니다.
+                Diski는 시도하지 않습니다.
               </li>
               <li>
                 대안: 화면 OCR(카메라/창 공유), 수동 입력, JSON/CSV 백업·복원, 스크린샷을 띄워 OCR하는 방식. 계정

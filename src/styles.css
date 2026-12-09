@@ -3390,3 +3390,23 @@ textarea.input {
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 .back-to-top:hover { transform: translateY(-2px); }
+
+:root[data-theme='green'] {
+  --bg: #06120d;
+  --bg-grad: radial-gradient(1100px 560px at 12% -8%, rgba(34, 197, 94, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 96% 8%, rgba(132, 204, 22, 0.08), transparent 55%);
+  --surface: rgba(12, 26, 18, 0.88);
+  --surface-2: #10241a;
+  --surface-3: #163024;
+  --border: #1f4430;
+  --border-strong: #2f6a47;
+  --text: #e7f5ec;
+  --text-dim: #8fb89c;
+  --accent: #34d399;
+  --accent-2: #a3e635;
+  --ok: #4ade80;
+  --warn: #facc15;
+  --bad: #f87171;
+  --dead: #6b8f7a;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}

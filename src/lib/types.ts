@@ -237,7 +237,7 @@ export interface UpgradeRecord {
 }
 
 export interface Settings {
-  theme: 'ropenet' | 'white' | 'black';
+  theme: 'ropenet' | 'white' | 'black' | 'green';
   decimals: 0 | 1 | 2;
   defaultRepeat: 100 | 1000 | 10000;
   recordSaveMode: 'confirm' | 'instant';

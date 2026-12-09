@@ -42,6 +42,7 @@ export default function SettingsScreen() {
                 { value: 'ropenet', label: '로프넷' },
                 { value: 'white', label: '화이트' },
                 { value: 'black', label: '블랙' },
+                { value: 'green', label: '그린' },
               ]}
               onChange={(v) => setSettings({ theme: v as typeof data.settings.theme })}
             />

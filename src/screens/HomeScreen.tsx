@@ -27,23 +27,34 @@ export default function HomeScreen() {
     <div className="stack">
       <div className="page-head" style={{ paddingBottom: 18 }}>
         <div>
-          <h1 style={{ fontSize: 'clamp(44px, 9vw, 84px)', lineHeight: 1.05, letterSpacing: '-0.04em' }}>Diski.Net</h1>
+          <h1 style={{ fontSize: 'clamp(44px, 9vw, 84px)', lineHeight: 1.05, letterSpacing: '-0.04em' }}>Diski</h1>
           <p style={{ fontSize: 14 }}>드라이브 디스크 강화 판단 보조 · 가상 시뮬레이션 · 인게임 데이터 미연동</p>
         </div>
       </div>
 
-      <Card title="사용 가이드" subtitle="처음 사용한다면 아래 순서대로 진행하세요.">
-        <ol className="small" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.8 }}>
-          <li><b>프리셋 만들기</b> — 캐릭터 목록에서 캐릭터를 고르거나 빈 프리셋을 만들어 기초 스탯과 유효 부옵션을 입력합니다.</li>
-          <li><b>OCR 화면</b> — 디스크 상세 화면을 캡처/카메라로 인식해 종류·슬롯·레벨·주옵션·부옵션을 자동 추출합니다.</li>
-          <li><b>계산기</b> — 인식된 디스크를 판정하고 현재 가치와 강화 기대값을 확인합니다.</li>
-          <li><b>플래너</b> — 손익분기·스탑 포인트를 계산해 강화 계속/중단을 결정합니다.</li>
-          <li><b>시뮬레이션</b> — 수동/자동/반복 시뮬로 강화 경로를 탐색합니다.</li>
-          <li><b>강화 기록</b> — 결과를 저장해 누적 통계와 목표 달성률을 추적합니다.</li>
+      <Card
+        title="처음이세요? 이 순서만 따라 하세요"
+        subtitle="잘 모르면 버튼만 누르면 됩니다. 5단계면 카메라로 디스크를 읽고 계산까지 끝납니다."
+        right={
+          <Button variant="primary" size="sm" onClick={() => window.dispatchEvent(new Event('diski:open-guide'))}>
+            가이드 다시 보기
+          </Button>
+        }
+      >
+        <ol className="small" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.9 }}>
+          <li><b>캐릭터 프리셋</b> — 위의 “캐릭터 목록에서 시작”을 누르고 캐릭터를 고릅니다. 모르면 기본값 그대로 두세요.</li>
+          <li><b>OCR 엔진</b> — 왼쪽 메뉴 “카메라 OCR”에서 “OCR 엔진 불러오기”를 한 번 누릅니다. “준비됨”이 나오면 끝입니다.</li>
+          <li><b>카메라</b> — “카메라 켜기”를 누르고 권한 창에서 “허용”을 누릅니다. 후면 카메라가 기본입니다.</li>
+          <li><b>촬영</b> — 게임의 디스크 상세 화면을 가이드 네모 안에 크게 맞춥니다. 밝은 곳에서 흔들리지 않게 잡으세요.</li>
+          <li><b>확인·계산</b> — “감시 시작”을 누릅니다. “확인 필요” 값만 직접 고치고 “계산기에 적용”을 누릅니다.</li>
         </ol>
         <div className="hint-box" style={{ marginTop: 10 }}>
-          Windows는 게임 창 선택 → 캡처 → 실시간 감지, Android/iOS는 후면 카메라 프리뷰로 디스크 상세 화면을 인식합니다.
-          인식 결과는 자동 저장되지 않으며, 계산기 적용 후 필요 시 수동으로 기록합니다.
+          카메라가 안 되면 “이미지 업로드”로 스크린샷을 넣어도 됩니다. OCR이 안 되면 “텍스트로 분석”에 옵션을 직접 적을 수
+          있습니다. 세 방법 모두 같은 계산기를 씁니다. 인식 결과는 자동 저장되지 않습니다.
+        </div>
+        <div className="btn-row" style={{ marginTop: 10 }}>
+          <Button variant="primary" onClick={() => navigate('ocr')}>카메라 OCR 열기</Button>
+          <Button onClick={() => navigate('presets')}>프리셋 고르기</Button>
         </div>
       </Card>
 

@@ -1,4 +1,4 @@
-; Diski.net Windows installer.
+; Diski Windows installer.
 ; Run from the repository root after `npx electron-builder --win --dir`:
 ;   makensis electron/installer.nsi
 ; The script packages the already-built win-unpacked directory, so it does not
@@ -6,14 +6,14 @@
 
 !include "MUI2.nsh"
 
-!define APP_NAME "Diski.net"
+!define APP_NAME "Diski"
 !define APP_VERSION "0.5.0"
-!define APP_EXE "Diski.net.exe"
+!define APP_EXE "Diski.exe"
 !define APP_DIR "../release/win-unpacked"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskiNet"
 
 Name "${APP_NAME}"
-OutFile "../release/Diski.net-${APP_VERSION}-setup.exe"
+OutFile "../release/Diski-${APP_VERSION}-setup.exe"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "${UNINST_KEY}" "InstallLocation"
 RequestExecutionLevel admin
@@ -32,7 +32,7 @@ BrandingText "${APP_NAME} ${APP_VERSION}"
 !insertmacro MUI_LANGUAGE "Korean"
 !insertmacro MUI_LANGUAGE "English"
 
-Section "Diski.net" SecMain
+Section "Diski" SecMain
   SetOutPath "$INSTDIR"
   File /r "${APP_DIR}/*"
 
@@ -44,7 +44,7 @@ Section "Diski.net" SecMain
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${APP_NAME}"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayVersion" "${APP_VERSION}"
-  WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "Diski.net"
+  WriteRegStr HKLM "${UNINST_KEY}" "Publisher" "Diski"
   WriteRegStr HKLM "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKLM "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoModify" 1

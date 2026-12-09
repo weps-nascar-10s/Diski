@@ -205,7 +205,7 @@ export default function CalculatorScreen() {
 
   const copySummary = async () => {
     const lines = [
-      `Diski.net 계산 결과`,
+      `Diski 계산 결과`,
       `프리셋: ${preset.name} · 슬롯 ${disk.slot} · ${preset.valid.length}개 유효 옵션`,
       `유효 명중: ${analysis.hits} / 목표 ${analysis.target} (남은 이벤트 ${analysis.eventsLeft})`,
       `목표 달성 확률(추정): ${pct(analysis.successProb)}`,

@@ -1,7 +1,7 @@
 {
-  "name": "diski-net",
+  "name": "diski",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -37,7 +37,7 @@
   "main": "electron/main.cjs",
   "build": {
     "appId": "net.diski.app",
-    "productName": "Diski.net",
+    "productName": "Diski",
     "asar": true,
     "directories": {
       "output": "release"
@@ -62,7 +62,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Diski.net"
+      "shortcutName": "Diski"
     },
     "toolsets": {
       "wine": "1.0.1",

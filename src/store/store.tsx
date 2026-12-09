@@ -23,8 +23,10 @@ import { uid } from '../lib/util';
 import { normalizeSlotTargets } from '../lib/preset';
 import { setDisplayDecimals } from '../lib/format';
 
-const KEY = 'diski.net.data.v1';
-const UNDO_KEY = 'diski.net.undo.v1';
+const KEY = 'diski.data.v1';
+const UNDO_KEY = 'diski.undo.v1';
+const LEGACY_KEY = 'diski.net.data.v1';
+const LEGACY_UNDO_KEY = 'diski.net.undo.v1';
 
 function seed(): AppData {
   const profile = makeProfile(uid('prof'));
@@ -121,7 +123,7 @@ const Ctx = createContext<StoreCtx | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppData>(() => {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
       if (!raw) {
         const d = seed();
         try {
@@ -141,7 +143,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const [toast, setToast] = useState<string | null>(null);
-  const [canUndo, setCanUndo] = useState<boolean>(() => !!localStorage.getItem(UNDO_KEY));
+  const [canUndo, setCanUndo] = useState<boolean>(() => !!(localStorage.getItem(UNDO_KEY) || localStorage.getItem(LEGACY_UNDO_KEY)));
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -346,7 +348,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const undoReset = useCallback(() => {
     try {
-      const raw = localStorage.getItem(UNDO_KEY);
+      const raw = localStorage.getItem(UNDO_KEY) ?? localStorage.getItem(LEGACY_UNDO_KEY);
       if (!raw) return false;
       const restored = migrate(JSON.parse(raw)).data;
       setData(restored);
@@ -360,7 +362,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const reload = useCallback(() => {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
       if (raw) setData(migrate(JSON.parse(raw)).data);
     } catch {
       flash('데이터를 다시 읽지 못했습니다.');

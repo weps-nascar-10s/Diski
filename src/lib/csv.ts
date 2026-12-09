@@ -262,7 +262,7 @@ export interface CsvImportResult {
 }
 
 /**
- * Diski.net CSV 가져오기.
+   * Diski CSV 가져오기.
  * - 이 앱에서 내보낸 CSV(원본데이터(JSON) 열 포함): 초기 상태·유효 옵션·단계/변경 이력까지 복원.
  * - 원본 열이 없는 예전/외부 CSV: 요약 정보만 복원(초기 상태·이력 손실)하고 경고를 남긴다.
  */
@@ -278,7 +278,7 @@ export function parseRecordsCsv(text: string): CsvImportResult {
       ok: false,
       records: [],
       warnings: [],
-      error: 'Diski.net에서 내보낸 CSV 형식이 아닙니다(이름·최종 점수 열 필요).',
+      error: 'Diski에서 내보낸 CSV 형식이 아닙니다(이름·최종 점수 열 필요).',
       fullRestoreCount: 0,
       summaryCount: 0,
     };

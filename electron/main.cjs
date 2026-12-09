@@ -48,7 +48,7 @@ function registerAppProtocol() {
 }
 
 /**
- * Diski.net Windows companion.
+   * Diski Windows companion.
  *
  * The renderer is the existing web app. Electron only supplies:
  *  - a user-selected window/screen source for getDisplayMedia
@@ -72,7 +72,7 @@ function createMainWindow() {
     height: 960,
     minWidth: 920,
     minHeight: 640,
-    title: 'Diski.net',
+    title: 'Diski',
     backgroundColor: '#0a0e14',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -98,7 +98,7 @@ function createResultWindow() {
     height: 560,
     minWidth: 320,
     minHeight: 380,
-    title: 'Diski.net 인식 결과',
+    title: 'Diski 인식 결과',
     alwaysOnTop: true,
     backgroundColor: '#0a0e14',
     webPreferences: {
@@ -133,7 +133,7 @@ async function listSources() {
 app.whenReady().then(() => {
   registerAppProtocol();
   // The renderer calls getDisplayMedia after the user chooses a source in the
-  // Diski.net UI. Never auto-pick a game window: default to the first source only
+  // Diski UI. Never auto-pick a game window: default to the first source only
   // when the user has not selected one yet, and show the chooser in the renderer.
   session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
     try {

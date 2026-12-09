@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { navigate, useRoute } from './lib/router';
 import { useStore } from './store/store';
+import { BeginnerGuide, GUIDE_SEEN_KEY } from './components/BeginnerGuide';
 import HomeScreen from './screens/HomeScreen';
 import PresetsScreen from './screens/PresetsScreen';
 import PresetEditorScreen from './screens/PresetEditorScreen';
@@ -79,10 +80,11 @@ export default function App() {
   const { data, toast, setSettings, flash } = useStore();
   const route = useRoute();
   const [navOpen, setNavOpen] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(() => {
     try {
-      return localStorage.getItem('diski.net.nav.collapsed') === '1';
+             return localStorage.getItem('diski.nav.collapsed') === '1';
     } catch {
       return false;
     }
@@ -91,9 +93,21 @@ export default function App() {
   const topKey = route.segs[0] ?? '';
   const activePreset = data.presets.find((p) => p.id === data.activePresetId) ?? null;
 
+  // 첫 방문이면 초보자 가이드를 자동으로 연다. 다른 화면에서도 열 수 있게 이벤트를 받는다.
   useEffect(() => {
     try {
-      localStorage.setItem('diski.net.nav.collapsed', navCollapsed ? '1' : '0');
+      if (!localStorage.getItem(GUIDE_SEEN_KEY)) setShowGuide(true);
+    } catch {
+      // 저장소를 읽지 못하면 자동으로 열지 않는다.
+    }
+    const open = () => setShowGuide(true);
+    window.addEventListener('diski:open-guide', open);
+    return () => window.removeEventListener('diski:open-guide', open);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('diski.nav.collapsed', navCollapsed ? '1' : '0');
     } catch {
       // 저장소를 쓸 수 없어도 접기 상태는 현재 화면에서 유지한다.
     }
@@ -121,14 +135,6 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const cycleTheme = () => {
-    const order = ['ropenet', 'white', 'black'] as const;
-    const idx = order.indexOf(data.settings.theme);
-    const next = order[(idx + 1) % order.length];
-    setSettings({ theme: next });
-    flash(`테마: ${next === 'ropenet' ? '로프넷' : next === 'white' ? '화이트' : '블랙'}`);
-  };
-
   const go = (key: string) => {
     setNavOpen(false);
     navigate(key);
@@ -144,18 +150,24 @@ export default function App() {
         <button className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="메뉴 열기" title="메뉴">
           ☰
         </button>
-        <a className="brand" href="#/" aria-label="Diski.net 홈">
+        <a className="brand" href="#/" aria-label="Diski 홈">
           <span className="brand-mark" aria-hidden="true">
-            IK
+            ◉
           </span>
           <span className="brand-text">
-            <b>
-              Diski<span>.net</span>
-            </b>
-            <small>INTER-KNOT TERMINAL</small>
+            <b>Diski</b>
           </span>
         </a>
         <div className="topbar-right">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="사용 가이드 열기"
+            title="사용 가이드"
+            onClick={() => setShowGuide(true)}
+          >
+            ?
+          </button>
           <span className={`link-status ${online ? 'on' : 'off'}`} title={online ? '로컬 저장소 연결됨' : '오프라인'}>
             <span className="link-dot" aria-hidden="true" />
             {online ? 'LINK' : 'OFFLINE'}
@@ -166,9 +178,6 @@ export default function App() {
             </button>
           )}
           {!online && <span className="chip chip-warn">오프라인</span>}
-          <button className="icon-btn" onClick={cycleTheme} aria-label="테마 전환" title="테마 전환 (로프넷 → 화이트 → 블랙)">
-            ◐
-          </button>
         </div>
       </header>
 
@@ -187,7 +196,7 @@ export default function App() {
           <div className="nav-head">
             <div className="nav-head-text">
               <span className="nav-head-kicker">INTER-KNOT</span>
-              <strong>DISKI.NET</strong>
+              <strong>DISKI</strong>
             </div>
             <button
               type="button"
@@ -228,7 +237,7 @@ export default function App() {
         <main className="main">
           <Screen segs={route.segs} params={route.params} />
           <p className="footer-note">
-            Diski.net은 팬메이드 보조 도구입니다. 인게임 계정·HoYoLAB 연동 및 디스크 인벤토리 관리는 제공하지 않습니다.
+            Diski는 팬메이드 보조 도구입니다. 인게임 계정·HoYoLAB 연동 및 디스크 인벤토리 관리는 제공하지 않습니다.
             <br />
             표시되는 확률·기대값·효율은 <b>추정 모델</b>이며, 실제 게임 통계가 아닙니다. 세트 효과 수치는 확인되지 않아
             저장하지 않습니다.
@@ -247,6 +256,8 @@ export default function App() {
           ↑
         </button>
       )}
+
+      <BeginnerGuide open={showGuide} onClose={() => setShowGuide(false)} />
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">

@@ -1,4 +1,4 @@
-# Diski.net 테스트·인식 정확도 보고서
+# Diski 테스트·인식 정확도 보고서
 
 측정일: 2026-12-08  
 환경: Linux x64 클라우드 VM, Node v24.22.1, npm 11.19.1, Chromium 기반 Freebuff 브라우저
@@ -39,8 +39,8 @@
 ### Windows 산출물 확인
 
 - 설치 프로그램은 NSIS 3.12로 `release/win-unpacked`를 직접 패키징했습니다.
-- `7za l`/`7za t`로 설치 프로그램 안에 `Diski.net.exe`, `resources/app.asar`, 75개 파일이 포함되고 무결성 검사가 통과하는 것을 확인했습니다.
-- `win-unpacked/Diski.net.exe`는 240MB, 실행 폴더 전체는 409MB이며, OCR 자산을 포함한 `dist`가 asar에 들어 있습니다.
+- `7za l`/`7za t`로 설치 프로그램 안에 `Diski.exe`, `resources/app.asar`, 75개 파일이 포함되고 무결성 검사가 통과하는 것을 확인했습니다.
+- `win-unpacked/Diski.exe`는 240MB, 실행 폴더 전체는 409MB이며, OCR 자산을 포함한 `dist`가 asar에 들어 있습니다.
 - 코드 서명이 없어 Windows SmartScreen 경고가 예상됩니다.
 - **설치 프로그램을 실제 Windows에서 실행해 설치·실행·제거까지 확인하지는 못했습니다.**
 

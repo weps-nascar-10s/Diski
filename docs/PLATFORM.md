@@ -1,17 +1,17 @@
-# Diski.net 멀티플랫폼 빌드·설치 안내
+# Diski 멀티플랫폼 빌드·설치 안내
 
 최종 갱신: 2026-12-08
 
-Diski.net은 Zenless Zone Zero의 디스크 상세 화면을 화면 캡처(Windows) 또는 후면 카메라(Android/iOS)로 읽고, 기존 계산기·프리셋·추천·기록 기능으로 전달하는 팬메이드 도구입니다. 게임 메모리나 계정 데이터는 읽지 않습니다.
+Diski은 Zenless Zone Zero의 디스크 상세 화면을 화면 캡처(Windows) 또는 후면 카메라(Android/iOS)로 읽고, 기존 계산기·프리셋·추천·기록 기능으로 전달하는 팬메이드 도구입니다. 게임 메모리나 계정 데이터는 읽지 않습니다.
 
 ## 0. 현재 산출물
 
 | 플랫폼 | 파일 | 상태 |
 | --- | --- | --- |
-| Windows 설치형 | `release/Diski.net-0.5.0-setup.exe` | NSIS 설치 프로그램, 179MB, 서명 없음 |
-| Windows 실행형 | `release/Diski.net-0.5.0-portable.exe` | 단일 portable EXE, 409MB, 서명 없음 |
-| Windows 폴더 실행 | `release/win-unpacked/Diski.net.exe` | 압축 해제된 실행 폴더, 409MB |
-| Android | `release/Diski.net-0.5.0-debug.apk` | debug 서명 APK, 33MB |
+| Windows 설치형 | `release/Diski-0.5.0-setup.exe` | NSIS 설치 프로그램, 179MB, 서명 없음 |
+| Windows 실행형 | `release/Diski-0.5.0-portable.exe` | 단일 portable EXE, 409MB, 서명 없음 |
+| Windows 폴더 실행 | `release/win-unpacked/Diski.exe` | 압축 해제된 실행 폴더, 409MB |
+| Android | `release/Diski-0.5.0-debug.apk` | debug 서명 APK, 33MB |
 | iOS | `ios/App/App.xcodeproj` | Xcode 프로젝트, macOS에서 빌드 필요 |
 
 Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. 설치 파일은 `makensis`로 `win-unpacked`를 직접 패키징한 것이며, Electron-builder의 Wine 후처리는 사용하지 않았습니다.
@@ -35,12 +35,12 @@ npm test          # vitest
 
 ### 2.1 설치
 
-1. `release/Diski.net-0.5.0-setup.exe`를 실행합니다.
+1. `release/Diski-0.5.0-setup.exe`를 실행합니다.
 2. SmartScreen이 뜨면 “추가 정보 → 실행”을 선택합니다(서명되지 않은 빌드).
 3. 설치 경로를 선택하고 설치합니다. 바탕 화면·시작 메뉴 바로가기가 생성됩니다.
 4. 제거는 Windows 설정의 앱 목록 또는 설치 폴더의 `Uninstall.exe`를 사용합니다.
 
-설치 없이 실행하려면 `release/Diski.net-0.5.0-portable.exe` 또는 `release/win-unpacked/Diski.net.exe`를 실행합니다.
+설치 없이 실행하려면 `release/Diski-0.5.0-portable.exe` 또는 `release/win-unpacked/Diski.exe`를 실행합니다.
 
 ### 2.2 사용 순서
 
@@ -86,7 +86,7 @@ npm run electron:build:portable
 
 ### 3.1 설치
 
-1. `release/Diski.net-0.5.0-debug.apk`를 Android 기기로 복사합니다.
+1. `release/Diski-0.5.0-debug.apk`를 Android 기기로 복사합니다.
 2. 설정에서 “출처를 알 수 없는 앱 설치”를 허용한 뒤 APK를 엽니다.
 3. 카메라 권한을 허용합니다.
 4. 앱을 실행하고 `카메라 OCR`로 이동합니다.
@@ -94,7 +94,7 @@ npm run electron:build:portable
 ADB가 있으면:
 
 ```bash
-adb install -r release/Diski.net-0.5.0-debug.apk
+adb install -r release/Diski-0.5.0-debug.apk
 ```
 
 이 APK는 **debug 인증서**로 서명되어 있습니다. Google Play 배포용이 아니며, 출시하려면 release keystore와 서명 설정이 필요합니다.

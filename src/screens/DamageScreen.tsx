@@ -71,7 +71,7 @@ function useStored<T extends object>(
 ): [T, React.Dispatch<React.SetStateAction<T>>] {
   const [state, setState] = useState<T>(() => {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(key) ?? localStorage.getItem(key.replace(/^diski\./, 'diski.net.'));
       if (!raw) return initial;
       const merged = { ...initial, ...(JSON.parse(raw) as Partial<T>) } as T;
       return normalize ? normalize(merged) : merged;
@@ -279,7 +279,7 @@ function ImportBar({
 function AssaultCalculator({ onSave }: { onSave: (slot: CompareSlot, result: DamageResult, label: string) => void }) {
   const { flash } = useStore();
   const { activePreset, disk } = useDamageContext();
-  const [v, setV] = useStored<AssaultInput>('diski.net.damage.assault.v2', ASSAULT_SAMPLE);
+  const [v, setV] = useStored<AssaultInput>('diski.damage.assault.v2', ASSAULT_SAMPLE);
   const patch = (key: keyof AssaultInput, value: number) => setV((prev) => ({ ...prev, [key]: value }));
   const result = useMemo(() => calcAssault(v), [v]);
 
@@ -376,7 +376,7 @@ function AssaultCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Dam
 function MyeongpaCalculator({ onSave }: { onSave: (slot: CompareSlot, result: DamageResult, label: string) => void }) {
   const { flash } = useStore();
   const { activePreset, disk } = useDamageContext();
-  const [v, setV] = useStored<MyeongpaInput>('diski.net.damage.myeongpa.v2', MYEONGPA_SAMPLE);
+  const [v, setV] = useStored<MyeongpaInput>('diski.damage.myeongpa.v2', MYEONGPA_SAMPLE);
   const patch = (key: keyof MyeongpaInput, value: number) => setV((prev) => ({ ...prev, [key]: value }));
   const result = useMemo(() => calcMyeongpa(v), [v]);
 
@@ -478,7 +478,7 @@ function MyeongpaCalculator({ onSave }: { onSave: (slot: CompareSlot, result: Da
 function DanjoCalculator({ onSave }: { onSave: (slot: CompareSlot, result: DamageResult, label: string) => void }) {
   const { flash } = useStore();
   const { activePreset, disk } = useDamageContext();
-  const [v, setV] = useStored<DanjoInput>('diski.net.damage.danjo.v2', DANJO_SAMPLE);
+  const [v, setV] = useStored<DanjoInput>('diski.damage.danjo.v2', DANJO_SAMPLE);
   const patch = (key: keyof DanjoInput, value: number) => setV((prev) => ({ ...prev, [key]: value }));
   const result = useMemo(() => calcDanjo(v), [v]);
 
@@ -608,9 +608,9 @@ function normalizeAnomalyState(value: AnomalyState): AnomalyState {
 function AnomalyCalculator({ onSave }: { onSave: (slot: CompareSlot, result: DamageResult, label: string) => void }) {
   const { flash } = useStore();
   const { activePreset, disk } = useDamageContext();
-  const [state, setState] = useStored<AnomalyState>('diski.net.damage.anomaly.v2', DEFAULT_ANOMALY_STATE, normalizeAnomalyState);
-  const [helper, setHelper] = useStored<AnomalyHelperInput>('diski.net.damage.anomaly.helper.v2', ANOMALY_HELPER_SAMPLE);
-  const [helperExtraMultiplier, setHelperExtraMultiplier] = useStored<{ value: number }>('diski.net.damage.anomaly.extra.v2', {
+  const [state, setState] = useStored<AnomalyState>('diski.damage.anomaly.v2', DEFAULT_ANOMALY_STATE, normalizeAnomalyState);
+  const [helper, setHelper] = useStored<AnomalyHelperInput>('diski.damage.anomaly.helper.v2', ANOMALY_HELPER_SAMPLE);
+  const [helperExtraMultiplier, setHelperExtraMultiplier] = useStored<{ value: number }>('diski.damage.anomaly.extra.v2', {
     value: 1,
   });
   const current = state[state.side][state.mode];
@@ -968,7 +968,7 @@ const DEFAULT_SEASON_STATE: AssaultModeState = {
 
 function AssaultSeasonCalculator() {
   const { flash } = useStore();
-  const [v, setV] = useStored<AssaultModeState>('diski.net.damage.season.v2', DEFAULT_SEASON_STATE);
+  const [v, setV] = useStored<AssaultModeState>('diski.damage.season.v2', DEFAULT_SEASON_STATE);
   const season = ASSAULT_SEASONS.find((s) => s.season === v.season) ?? ASSAULT_SEASONS[0];
   const boss = season.bosses[Math.min(v.bossIndex, season.bosses.length - 1)];
   const result = useMemo(() => calcAssaultScore(v), [v]);
@@ -1178,7 +1178,7 @@ function DamageCompare({
 export default function DamageScreen() {
   const { flash } = useStore();
   const [tab, setTab] = useState<DamageTab>('assault');
-  const [slots, setSlots] = useStored<SlotState>('diski.net.damage.slots.v2', DEFAULT_SLOTS);
+  const [slots, setSlots] = useStored<SlotState>('diski.damage.slots.v2', DEFAULT_SLOTS);
   const saveSlot = (slot: CompareSlot, result: DamageResult, label: string) => {
     setSlots((prev) => ({ ...prev, [slot]: { label, damage: result.damage } }));
     flash(`비교기 ${slot} 슬롯에 ${nf(result.damage)}을 저장했습니다. (${label})`);
