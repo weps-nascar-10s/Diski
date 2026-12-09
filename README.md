@@ -13,14 +13,14 @@ Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 And
 
 최신 통합 릴리즈: [v.0.63](release/) (소스·문서·Android/Windows 프로젝트)
 
-빌드 파일 다운로드: [GitHub Releases (v0.6.4)](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.6.4-downloads)
+빌드 파일 다운로드: [GitHub Releases (최신 v0.6.2)](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.6.2-downloads)
 
 | 플랫폼 | 파일 | 다운로드 크기 | 설치 후 크기 (완전 압축 해제 기준) |
 | --- | --- | --- | --- |
-| Android APK (0.6.4) | [Diski-0.6.4-debug.apk](https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.4-downloads/Diski-0.6.4-debug.apk) | 35 MB | 약 40 MB |
-| Windows 설치형 (NSIS) | [Diski-0.6.4-setup.exe](https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.4-downloads/Diski-0.6.4-setup.exe) | 180 MB | 약 410 MB |
-| Windows 빌드 (zip) | [windows.zip](https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.4-downloads/windows.zip) | 388 MB | 약 410 MB |
-| Android 빌드 (zip) | [android.zip](https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.4-downloads/android.zip) | 90 MB | — |
+| Android APK (0.6.2) | [Diski-0.6.2-debug.apk](https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/Diski-0.6.2-debug.apk) | 35 MB | 약 40 MB |
+| Windows 설치형 (NSIS) | [Diski-0.6.2-setup.exe](https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/Diski-0.6.2-setup.exe) | 180 MB | 약 410 MB |
+| Windows 빌드 (zip) | [windows.zip](https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/windows.zip) | 388 MB | 약 410 MB |
+| Android 빌드 (zip) | [android.zip](https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/android.zip) | 90 MB | — |
 | Web 빌드 | dist/ | 44 MB | 44 MB |
 
 Windows 파일은 코드 서명이 없어 SmartScreen이 경고할 수 있습니다. Android APK는 debug 서명이라 배포용이 아닙니다.
@@ -83,7 +83,7 @@ npm test          # 단위 테스트
 - **캐릭터 기본 수치 자동 입력**: 캐릭터를 선택하면 zzz.nanoka.cc 기준 60레벨 기본 수치와 추천 부옵션 가중치가 자동으로 입력됩니다. 엔진도 선택하면 엔진 기본 수치가 함께 적용됩니다.
 - **프리셋 자동 전환**: OCR로 인식한 디스크의 세트가 현재 프리셋이 아닌 다른 프리셋에 속하면 해당 프리셋으로 자동 전환합니다.
 - **화면/카메라 캡처 동의**: 최초 1회 동의 체크박스를 통해 동의한 뒤에만 시작됩니다. 촬영 이미지는 메모리에서만 처리되며 디스크에 저장하지 않습니다.
-- **Windows NSIS 설치 프로그램**: `release/Diski-0.6.4-setup.exe`로 빌드 완료. Windows PC에서 `npm run electron:build:win`으로 재빌드할 수 있습니다. portable 폴더(`release/win-unpacked`)도 빌드되어 있습니다.
+- **Windows NSIS 설치 프로그램**: `release/Diski-0.6.2-setup.exe`로 빌드 완료 (최신 릴리스). 0.6.4 소스는 저장소 main 브랜치에 있습니다. Windows PC에서 `npm run electron:build:win`으로 재빌드할 수 있습니다. portable 폴더(`release/win-unpacked`)도 빌드되어 있습니다.
 - **Android**: 후면 카메라 방식입니다. Android MediaProjection 화면 공유는 이번 빌드에 포함하지 않았습니다.
 - **iOS**: 네이티브 앱을 제공하지 않습니다. iOS 기기에서는 웹 버전(https://diski-net-wd40q1.freebuff.site)을 Safari에서 사용하세요.
 
