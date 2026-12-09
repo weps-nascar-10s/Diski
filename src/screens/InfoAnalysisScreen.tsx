@@ -31,7 +31,7 @@ const ROOT_ENTITIES: { key: keyof NanokaData; path: string }[] = [
 ];
 
 const ELEMENT_MAP: Record<number, string> = {
-  200: '물리', 201: '화', 202: '빙', 203: '전기', 204: '바람', 205: '에테르',
+  200: '물리', 201: '불', 202: '얼음', 203: '전기', 204: '바람', 205: '에테르', 300: '광휘',
 };
 const TYPE_MAP: Record<number, string> = {
   1: '공격', 2: '격파', 3: '이상', 4: '지원', 5: '방어', 6: '명파', 7: '단조',
