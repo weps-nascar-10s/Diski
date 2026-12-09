@@ -15,9 +15,9 @@ Zenless Zone Zero의 디스크 상세 화면을 Windows 화면 캡처 또는 And
 
 | 플랫폼 | 파일 | 다운로드 크기 | 설치 후 크기 (완전 압축 해제 기준) |
 | --- | --- | --- | --- |
-| Android APK (0.6.2) | [Diski-0.6.2-debug.apk](release/Diski-0.6.2-debug.apk) | 35 MB | 약 40 MB |
-| Windows 설치형 (NSIS) | [release/Diski-0.6.2-setup.exe](release/Diski-0.6.2-setup.exe) | 180 MB | 약 410 MB |
-| Windows 실행 폴더 (portable) | [release/win-unpacked/Diski.exe](release/win-unpacked/Diski.exe) | 410 MB (폴더) | 약 410 MB |
+| Android APK (0.6.2) | `release/Diski-0.6.2-debug.apk` | 35 MB | 약 40 MB |
+| Windows 설치형 (NSIS) | `release/Diski-0.6.2-setup.exe` | 180 MB | 약 410 MB |
+| Windows 실행 폴더 (portable) | `release/win-unpacked/Diski.exe` | 410 MB (폴더) | 약 410 MB |
 | Web 빌드 | dist/ | 44 MB | 44 MB |
 | iOS 프로젝트 | [ios/App/App.xcodeproj](ios/App/App.xcodeproj) | — | macOS/Xcode에서 빌드 |
 
