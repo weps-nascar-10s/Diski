@@ -250,6 +250,38 @@ export default function CalculatorScreen() {
         </div>
       </div>
 
+      <Card title="처음 보는 숫자, 이렇게 읽으세요" subtitle="어려운 용어는 잊고 아래 세 가지만 보면 됩니다.">
+        <div className="grid grid-2">
+          <div className="list-item">
+            <strong className="small">유효 명중</strong>
+            <p className="field-hint" style={{ margin: '4px 0 0' }}>
+              내 캐릭터에 쓸모 있는 부옵션 줄 수입니다. 목표보다 크면 좋은 디스크입니다.
+            </p>
+          </div>
+          <div className="list-item">
+            <strong className="small">달성 확률</strong>
+            <p className="field-hint" style={{ margin: '4px 0 0' }}>
+              지금부터 목표까지 갈 것으로 보이는 추정 확률입니다. 40% 이상이면 도전할 만합니다.
+            </p>
+          </div>
+          <div className="list-item">
+            <strong className="small">복합 점수</strong>
+            <p className="field-hint" style={{ margin: '4px 0 0' }}>
+              0~100점 참고 점수입니다. 높을수록 좋지만 절대 기준은 아닙니다.
+            </p>
+          </div>
+          <div className="list-item">
+            <strong className="small">판정</strong>
+            <p className="field-hint" style={{ margin: '4px 0 0' }}>
+              계속 강화할지, 멈출지에 대한 참고 의견입니다. 최종 결정은 직접 하세요.
+            </p>
+          </div>
+        </div>
+        <p className="field-hint" style={{ marginTop: 8 }}>
+          확률과 점수는 공식 값이 아닌 추정 모델입니다. 같은 디스크라도 프리셋의 유효 옵션과 목표에 따라 결과가 달라집니다.
+        </p>
+      </Card>
+
       <ContextBar />
 
       <div className="grid grid-2">
