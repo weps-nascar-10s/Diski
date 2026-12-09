@@ -766,6 +766,8 @@ export interface AssaultScoreResult {
   damagePct: number;
   damageScore: number;
   totalScore: number;
+  /** 1~10000 사이로 환산한 종합 점수. totalScore를 6으로 나눈 값(최소 1). */
+  normalizedScore: number;
 }
 
 export function calcAssaultScore({
@@ -783,7 +785,9 @@ export function calcAssaultScore({
   const damageScore = assaultDamageScore(damagePct, mode);
   // 피해 점수는 표시·합산 단계에서 정수로 반올림한다. 구간 보간값이 39,999.99999처럼
   // 내려가도 시트의 40,000점 표기와 총점이 어긋나지 않게 한다.
-  return { damagePct, damageScore, totalScore: Math.round(damageScore) + Math.round(Math.max(0, operationScore)) };
+  const totalScore = Math.round(damageScore) + Math.round(Math.max(0, operationScore));
+  const normalizedScore = Math.max(1, Math.min(10000, Math.round(totalScore / 6)));
+  return { damagePct, damageScore, totalScore, normalizedScore };
 }
 
 export interface SeasonBoss {

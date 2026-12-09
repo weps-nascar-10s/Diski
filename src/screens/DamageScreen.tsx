@@ -1096,14 +1096,15 @@ function AssaultSeasonCalculator() {
         </Card>
       </div>
       <div className="damage-side">
-        <Card title="예상 총점" subtitle={`${v.mode === 'normal' ? '노말' : '절망'} 기준`} right={<Chip tone="est">시트 점수표</Chip>}>
-          <div className="damage-result-number">{nf(result.totalScore)}</div>
-          <p className="damage-result-sub">피해 점수 + 조작 점수</p>
+        <Card title="예상 총점" subtitle={`${v.mode === 'normal' ? '노말' : '절망'} 기준 · 10000점 만점`} right={<Chip tone="est">시트 점수표</Chip>}>
+          <div className="damage-result-number">{nf(result.normalizedScore)}</div>
+          <p className="damage-result-sub">종합 점수 (1~10000) · 원본 {nf(result.totalScore)}점</p>
           <div className="stat-grid" style={{ marginTop: 10 }}>
             <Stat label="깎은 체력" value={`${(result.damagePct * 100).toFixed(2)}%`} />
             <Stat label="피해 점수" value={nf(result.damageScore)} />
             <Stat label="조작 점수" value={nf(v.operationScore)} />
             <Stat label="보스 체력" value={nf(v.bossHp)} />
+            <Stat label="원본 총점" value={nf(result.totalScore)} />
           </div>
           <p className="field-hint" style={{ marginTop: 10 }}>
             깎은 체력% = 현재 딜량 / 보스 체력. 피해 점수는 시트의 누적 구간표를 선형 보간하며, 구간 시작 전에는 0점입니다.

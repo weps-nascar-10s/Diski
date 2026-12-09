@@ -8,6 +8,7 @@ export function Card({
   children,
   className = '',
   collapsible,
+  defaultOpen = true,
 }: {
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -16,8 +17,10 @@ export function Card({
   className?: string;
   /** 제목이 있으면 기본으로 접기 토글을 제공한다. 초기 상태는 항상 펼침. */
   collapsible?: boolean;
+  /** 초기 펼침 여부. 기본값 true. */
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
   const canCollapse = collapsible ?? Boolean(title);
   return (
