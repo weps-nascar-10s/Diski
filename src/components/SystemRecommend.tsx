@@ -3,6 +3,7 @@ import { Button, Card, Chip, Empty } from './ui';
 import { findSetByName } from '../lib/catalog';
 import { makePreset, makeSet } from '../lib/defs';
 import { ELEMENT_COLOR, RECOMMENDATIONS, RECOMMEND_CHECKED_AT, type CharacterRecommendation } from '../lib/recommend';
+import { getCharacterImage, getDiscSetImage, IMAGE_SOURCE, IMAGE_SOURCE_URL } from '../lib/images';
 import { uid } from '../lib/util';
 import { useStore } from '../store/store';
 
@@ -10,6 +11,20 @@ const discThumb = './icon-64.png';
 
 function Avatar({ rec, size = 34 }: { rec: CharacterRecommendation; size?: number }) {
   const color = ELEMENT_COLOR[rec.element] ?? '#8a93a6';
+  const img = getCharacterImage(rec.id);
+  if (img) {
+    return (
+      <img
+        className="char-avatar"
+        src={img}
+        alt={rec.name}
+        width={size}
+        height={size}
+        style={{ width: size, height: size, objectFit: 'cover', borderRadius: '50%', background: '#12161f' }}
+        loading="lazy"
+      />
+    );
+  }
   return (
     <span
       className="char-avatar"
@@ -135,7 +150,7 @@ export default function SystemRecommend() {
               </div>
               <div className="rec-set-row">
                 <span className="rec-set">
-                  <img src={discThumb} alt="" width={26} height={26} />
+                  <img src={getDiscSetImage(b.four) ?? discThumb} alt={b.four} width={26} height={26} loading="lazy" />
                   <span>
                     <b>{b.four}</b>
                     <span className="tiny muted"> 4세트</span>
@@ -143,7 +158,7 @@ export default function SystemRecommend() {
                 </span>
                 {b.two && (
                   <span className="rec-set">
-                    <img src={discThumb} alt="" width={26} height={26} />
+                    <img src={getDiscSetImage(b.two) ?? discThumb} alt={b.two} width={26} height={26} loading="lazy" />
                     <span>
                       <b>{b.two}</b>
                       <span className="tiny muted"> 2세트</span>
@@ -173,8 +188,7 @@ export default function SystemRecommend() {
 
           <div className="hint-box">
             이 추천은 커뮤니티 가이드의 4+2 세트 조합을 정리한 참고 자료입니다. 세트 효과 수치와 발동 조건은 게임에서 직접
-            확인하세요. 패치로 추천이 바뀔 수 있습니다. 캐릭터·세트 사진은 저작권과 내려받기 제한 때문에 넣지 못했고,
-            작은 디스크 이미지와 이름 표시로 대신합니다.
+            확인하세요. 패치로 추천이 바뀔 수 있습니다. 캐릭터·세트 사진 출처: {IMAGE_SOURCE} ({IMAGE_SOURCE_URL}).
           </div>
         </div>
       </Card>

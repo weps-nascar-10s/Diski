@@ -1,0 +1,136 @@
+// Auto-generated image URL helpers for ZZZ (Enka.Network CDN).
+// Character icons and drive-disc set icons. No database; static CDN URLs.
+
+export const IMAGE_SOURCE = 'Enka.Network';
+export const IMAGE_SOURCE_URL = 'https://enka.network';
+
+export const CHARACTER_IMAGE_BY_ID: Record<string, string> = {
+  'miyabi': 'https://enka.network/ui/zzz/IconRole13.png', // 미야비
+  'ellen': 'https://enka.network/ui/zzz/IconRole21.png', // 엘렌
+  'zhu-yuan': 'https://enka.network/ui/zzz/IconRole23.png', // 주연
+  'jane': 'https://enka.network/ui/zzz/IconRole24.png', // 제인
+  'yanagi': 'https://enka.network/ui/zzz/IconRole31.png', // 야나기
+  'burnice': 'https://enka.network/ui/zzz/IconRole32.png', // 버니스
+  'caesar': 'https://enka.network/ui/zzz/IconRole25.png', // 카이사르
+  'qingyi': 'https://enka.network/ui/zzz/IconRole29.png', // 청의
+  'lycaon': 'https://enka.network/ui/zzz/IconRole18.png', // 리카온
+  'harumasa': 'https://enka.network/ui/zzz/IconRole35.png', // 하루마사
+  'astra': 'https://enka.network/ui/zzz/IconRole36.png', // 아스트라
+  'evelyn': 'https://enka.network/ui/zzz/IconRole37.png', // 이블린
+  'soldier-11': 'https://enka.network/ui/zzz/IconRole05.png', // 「11호」
+  'grace': 'https://enka.network/ui/zzz/IconRole20.png', // 그레이스
+  'nekomata': 'https://enka.network/ui/zzz/IconRole11.png', // 네코마타
+  'alice': 'https://enka.network/ui/zzz/IconRole46.png', // 앨리스
+};
+
+export const CHARACTER_IMAGE_BY_NAME: Record<string, string> = {
+  "0호·엔비": 'https://enka.network/ui/zzz/IconRole40.png',
+  "「11호」": 'https://enka.network/ui/zzz/IconRole05.png',
+  "「시드」": 'https://enka.network/ui/zzz/IconRole48.png',
+  "「트리거」": 'https://enka.network/ui/zzz/IconRole39.png',
+  "귤복복": 'https://enka.network/ui/zzz/IconRole43.png',
+  "그레이스": 'https://enka.network/ui/zzz/IconRole20.png',
+  "남궁우": 'https://enka.network/ui/zzz/IconRole59.png',
+  "네코마타": 'https://enka.network/ui/zzz/IconRole11.png',
+  "노르마": 'https://enka.network/ui/zzz/IconRole65.png',
+  "니콜": 'https://enka.network/ui/zzz/IconRole12.png',
+  "다이아린": 'https://enka.network/ui/zzz/IconRole54.png',
+  "라이터": 'https://enka.network/ui/zzz/IconRole26.png',
+  "레미엘": 'https://enka.network/ui/zzz/IconRole67.png',
+  "로빈": 'https://enka.network/ui/zzz/IconRole1661.png',
+  "록시": 'https://enka.network/ui/zzz/IconRole68.png',
+  "루시": 'https://enka.network/ui/zzz/IconRole27.png',
+  "루시아": 'https://enka.network/ui/zzz/IconRole50.png',
+  "리나": 'https://enka.network/ui/zzz/IconRole22.png',
+  "리카온": 'https://enka.network/ui/zzz/IconRole18.png',
+  "마나토": 'https://enka.network/ui/zzz/IconRole51.png',
+  "미야비": 'https://enka.network/ui/zzz/IconRole13.png',
+  "반악": 'https://enka.network/ui/zzz/IconRole53.png',
+  "반인호": 'https://enka.network/ui/zzz/IconRole45.png',
+  "버니스": 'https://enka.network/ui/zzz/IconRole32.png',
+  "벤": 'https://enka.network/ui/zzz/IconRole16.png',
+  "벨리나": 'https://enka.network/ui/zzz/IconRole64.png',
+  "비비안": 'https://enka.network/ui/zzz/IconRole41.png',
+  "빌리": 'https://enka.network/ui/zzz/IconRole10.png',
+  "세베리안": 'https://enka.network/ui/zzz/IconRole1631.png',
+  "세스": 'https://enka.network/ui/zzz/IconRole30.png',
+  "소우카쿠": 'https://enka.network/ui/zzz/IconRole17.png',
+  "수나": 'https://enka.network/ui/zzz/IconRole58.png',
+  "스타라이트·빌리": 'https://enka.network/ui/zzz/IconRole62.png',
+  "시그리드": 'https://enka.network/ui/zzz/IconRole66.png',
+  "시시아": 'https://enka.network/ui/zzz/IconRole60.png',
+  "아리아": 'https://enka.network/ui/zzz/IconRole57.png',
+  "아스트라": 'https://enka.network/ui/zzz/IconRole36.png',
+  "앤톤": 'https://enka.network/ui/zzz/IconRole15.png',
+  "앨리스": 'https://enka.network/ui/zzz/IconRole46.png',
+  "야나기": 'https://enka.network/ui/zzz/IconRole31.png',
+  "엔비": 'https://enka.network/ui/zzz/IconRole01.png',
+  "엘렌": 'https://enka.network/ui/zzz/IconRole21.png',
+  "엽빛나": 'https://enka.network/ui/zzz/IconRole55.png',
+  "오피&「도깨비불」": 'https://enka.network/ui/zzz/IconRole49.png',
+  "유즈하": 'https://enka.network/ui/zzz/IconRole47.png',
+  "의현": 'https://enka.network/ui/zzz/IconRole44.png',
+  "이드하리": 'https://enka.network/ui/zzz/IconRole52.png',
+  "이블린": 'https://enka.network/ui/zzz/IconRole37.png',
+  "자오": 'https://enka.network/ui/zzz/IconRole56.png',
+  "제인": 'https://enka.network/ui/zzz/IconRole24.png',
+  "주연": 'https://enka.network/ui/zzz/IconRole23.png',
+  "청의": 'https://enka.network/ui/zzz/IconRole29.png',
+  "카이사르": 'https://enka.network/ui/zzz/IconRole25.png',
+  "카프카": 'https://enka.network/ui/zzz/IconRole1651.png',
+  "코린": 'https://enka.network/ui/zzz/IconRole09.png',
+  "콜레다": 'https://enka.network/ui/zzz/IconRole14.png',
+  "클라렛": 'https://enka.network/ui/zzz/IconRole1611.png',
+  "태양을 가져온 자": 'https://enka.network/ui/zzz/IconRole1601.png',
+  "파이퍼": 'https://enka.network/ui/zzz/IconRole28.png',
+  "펄크라": 'https://enka.network/ui/zzz/IconRole38.png',
+  "프로미아": 'https://enka.network/ui/zzz/IconRole61.png',
+  "피닉스": 'https://enka.network/ui/zzz/IconRole1641.png',
+  "피로이스": 'https://enka.network/ui/zzz/IconRole63.png',
+  "하루마사": 'https://enka.network/ui/zzz/IconRole35.png',
+  "휴고": 'https://enka.network/ui/zzz/IconRole42.png',
+};
+
+export const DISC_SET_IMAGE_BY_NAME: Record<string, string> = {
+  "가시 돋친 장미": 'https://enka.network/ui/zzz/SuitThornedRose.png',
+  "고요 속의 별": 'https://enka.network/ui/zzz/SuitAstralVoice.png',
+  "그림자처럼 함께": 'https://enka.network/ui/zzz/SuitShadow.png',
+  "극지 메탈": 'https://enka.network/ui/zzz/SuitPolarMetal.png',
+  "깃털에 얽힌 맹세": 'https://enka.network/ui/zzz/SuitFeatheredFate.png',
+  "나뭇가지 검의 노래": 'https://enka.network/ui/zzz/SuitBranch&BladeSong.png',
+  "달빛 기사의 칭송": 'https://enka.network/ui/zzz/SuitMoonlightLullaby.png',
+  "딱따구리 일렉트로": 'https://enka.network/ui/zzz/SuitWoodpeckerElectro.png',
+  "물빛 노랫소리": 'https://enka.network/ui/zzz/SuitWhiteWaterBallad.png',
+  "별의 비석": 'https://enka.network/ui/zzz/SuitMonumentoftheStar.png',
+  "복어 일렉트로": 'https://enka.network/ui/zzz/SuitPufferElectro.png',
+  "불지옥 메탈": 'https://enka.network/ui/zzz/SuitInfernoMetal.png',
+  "붉은 날개의 야상곡": 'https://enka.network/ui/zzz/SuitBloodwingNocturne.png',
+  "빛의 아리아": 'https://enka.network/ui/zzz/SuitShiningAria.png',
+  "산림의 왕": 'https://enka.network/ui/zzz/SuitKingoftheSummit.png',
+  "새벽녘 여행기": 'https://enka.network/ui/zzz/SuitTheSkyAblaze.png',
+  "소울 록": 'https://enka.network/ui/zzz/SuitSoulRock.png',
+  "송곳니 메탈": 'https://enka.network/ui/zzz/SuitFangedMetal.png',
+  "쇼크스타 디스코": 'https://enka.network/ui/zzz/SuitShockstarDisco.png',
+  "수감자 수기": 'https://enka.network/ui/zzz/SuitNotesFromtheChained.png',
+  "스윙 재즈": 'https://enka.network/ui/zzz/SuitSwingJazz.png',
+  "썬더 메탈": 'https://enka.network/ui/zzz/SuitThunderMetal.png',
+  "여명의 꽃": 'https://enka.network/ui/zzz/SuitDawnsBloom.png',
+  "운규 이야기": 'https://enka.network/ui/zzz/SuitYunkuiTales.png',
+  "울부짖는 살롱": 'https://enka.network/ui/zzz/SuitWutheringSalon.png',
+  "원시 펑크": 'https://enka.network/ui/zzz/SuitProtoPunk.png',
+  "이상한 나라의 눈토끼": 'https://enka.network/ui/zzz/SuitBunnyinWonderland.png',
+  "자유의 블루스": 'https://enka.network/ui/zzz/SuitFreedomBlues.png',
+  "카오스 메탈": 'https://enka.network/ui/zzz/SuitChaosMetal.png',
+  "카오스 재즈": 'https://enka.network/ui/zzz/SuitChaosJazz.png',
+  "파에톤의 노래": 'https://enka.network/ui/zzz/SuitSavior.png',
+  "호르몬 펑크": 'https://enka.network/ui/zzz/SuitHormonePunk.png',
+};
+
+export function getCharacterImage(idOrName: string): string | undefined {
+  if (CHARACTER_IMAGE_BY_ID[idOrName]) return CHARACTER_IMAGE_BY_ID[idOrName];
+  return CHARACTER_IMAGE_BY_NAME[idOrName];
+}
+
+export function getDiscSetImage(name: string): string | undefined {
+  return DISC_SET_IMAGE_BY_NAME[name];
+}
