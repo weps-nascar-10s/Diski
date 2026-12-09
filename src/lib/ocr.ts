@@ -118,7 +118,7 @@ const SUB_ALIASES: Record<SubstatId, string[]> = {
   defPct: ['방어력%', '방퍼', '방%', 'def%'],
   defFlat: ['방어력', '방어', 'def'],
   anomalyMastery: ['이상마스터리', '마스터리', '이상마', 'anomalyproficiency', 'proficiency'],
-  penFlat: ['관통', '관통수치', 'pen', 'penetration'],
+  penFlat: ['관통', '관통수치', '관통 수치', 'pen', 'penetration'],
 };
 
 const MAIN_ALIASES: { id: MainStatId; keys: string[]; percentHint?: boolean }[] = [

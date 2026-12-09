@@ -7,11 +7,11 @@
  * - 목록에 없는 이름은 사용자가 직접 입력할 수 있다(강제 선택 아님).
  */
 
-export const CHARACTER_ELEMENTS = ['물리', '불', '얼음', '서리', '전기', '에테르', '현묵', '바람', '루멘', '요원'] as const;
+export const CHARACTER_ELEMENTS = ['물리', '서슬', '불', '얼음', '서리', '전기', '에테르', '현묵', '바람', '루멘', '요원'] as const;
 export const CHARACTER_ROLES = ['강공', '격파', '이상', '지원', '방어', '명파', '단조'] as const;
 export const CHARACTER_FACTIONS = [
   '교활한 토끼굴',
-  '방위군·오볼로스 소대',
+  '오볼로스 소대',
   '방위군·실버 소대',
   '빅토리아 하우스키핑',
   '칼리돈의 자손',
@@ -49,7 +49,7 @@ export interface CharacterCatalogEntry {
 
 export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
   { id: 'nekomata', name: '네코미야 마나', element: '물리', role: '강공', faction: '교활한 토끼굴', aliases: ['네코마타', 'Nekomata'] },
-  { id: 'soldier-11', name: '「11호」', element: '불', role: '강공', faction: '방위군·오볼로스 소대', aliases: ['11호', 'Soldier 11'] },
+  { id: 'soldier-11', name: '「11호」', element: '불', role: '강공', faction: '오볼로스 소대', aliases: ['11호', 'Soldier 11'] },
   { id: 'caesar', name: '카이사르 킹', element: '물리', role: '방어', faction: '칼리돈의 자손', aliases: ['카이사르', 'Caesar King'] },
   { id: 'miyabi', name: '호시미 미야비', element: '서리', role: '이상', faction: '대공동 6과', aliases: ['미야비', 'Miyabi'] },
   { id: 'koleda', name: '콜레다 벨로보그', element: '불', role: '격파', faction: '벨로보그 중공업', aliases: ['콜레다', 'Koleda'] },
@@ -68,7 +68,7 @@ export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
   { id: 'astra', name: '아스트라', element: '에테르', role: '지원', faction: '스타즈 오브 리라', aliases: ['아스트라 야오', 'Astra Yao'] },
   { id: 'evelyn', name: '이블린 슈발리에', element: '불', role: '강공', faction: '스타즈 오브 리라', aliases: ['이블린', 'Evelyn Chevalier'] },
   { id: 'vivian', name: '비비안', element: '에테르', role: '이상', faction: '모킹버드', aliases: ['Vivian'] },
-  { id: 'trigger', name: '「트리거」', element: '전기', role: '격파', faction: '방위군·오볼로스 소대', aliases: ['트리거', 'Trigger'] },
+  { id: 'trigger', name: '「트리거」', element: '전기', role: '격파', faction: '오볼로스 소대', aliases: ['트리거', 'Trigger'] },
   { id: 'yixuan', name: '의현', element: '현묵', role: '명파', faction: '운규산', aliases: ['Yixuan'] },
   { id: 'zero-anby', name: '0호·엔비', element: '전기', role: '강공', faction: '방위군·실버 소대', aliases: ['0호 엔비', '제로 앤비', 'Zero Anby'] },
   { id: 'jufufu', name: '귤복복', element: '불', role: '격파', faction: '운규산', aliases: ['Ju Fufu'] },
@@ -87,8 +87,8 @@ export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
   { id: 'pulchra', name: '펄크라 페리니', element: '물리', role: '격파', faction: '칼리돈의 자손', aliases: ['펄크라', 'Pulchra Fellini'] },
   { id: 'pan-yinhu', name: '반인호', element: '물리', role: '방어', faction: '운규산', aliases: ['Pan Yinhu'] },
   // 2.3~3.4 한국어 공식 표기/나무위키 기준 보강
-  { id: 'ye-shining', name: '엽빛나', element: '물리', role: '강공', faction: '운규산', aliases: ['엽빛나', 'Ye Shining'] },
-  { id: 'seed', name: '시드', element: '전기', role: '강공', faction: '방위군·오볼로스 소대', aliases: ['Seed'] },
+  { id: 'ye-shining', name: '엽빛나', element: '서슬', role: '강공', faction: '운규산', aliases: ['엽빛나', 'Ye Shining'] },
+  { id: 'seed', name: '시드', element: '전기', role: '강공', faction: '오볼로스 소대', aliases: ['Seed'] },
   { id: 'sicia', name: '시시아', element: '전기', role: '강공', faction: '도시 관리부', aliases: ['Sicia'] },
   { id: 'pyrois', name: '피로이스', element: '에테르', role: '강공', faction: '파에톤', aliases: ['Pyrois'] },
   { id: 'aria', name: '아리아', element: '에테르', role: '이상', faction: 'AOD', aliases: ['Aria'] },
@@ -99,8 +99,8 @@ export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
   { id: 'manato', name: '코마노 마나토', element: '불', role: '명파', faction: '괴담방', aliases: ['마나토', 'Manato'] },
   { id: 'dialyn', name: '다이아린', element: '물리', role: '격파', faction: '괴담방', aliases: ['Dialyn'] },
   { id: 'idhari', name: '이드하리', element: '에테르', role: '명파', faction: '괴담방', aliases: ['Idhari'] },
-  { id: 'lucia', name: '루시아', element: '에테르', role: '지원', faction: '방위군·오볼로스 소대', aliases: ['Lucia'] },
-  { id: 'orphie', name: '오피 & 「도깨비불」', element: '불', role: '강공', faction: '방위군·오볼로스 소대', aliases: ['오피', 'Orphie', '도깨비불'] },
+  { id: 'lucia', name: '루시아', element: '에테르', role: '지원', faction: '오볼로스 소대', aliases: ['Lucia'] },
+  { id: 'orphie', name: '오피 & 「도깨비불」', element: '불', role: '강공', faction: '오볼로스 소대', aliases: ['오피', 'Orphie', '도깨비불'] },
   { id: 'promia', name: '프로미아', element: '얼음', role: '이상', faction: '크람푸스의 검은 가지', aliases: ['Promia'] },
   { id: 'starlight-billy', name: '스타라이트·빌리', element: '물리', role: '명파', faction: '교활한 토끼굴', aliases: ['스타라이트 빌리', 'Starlight Billy'] },
   { id: 'sigrid', name: '시그리드·드라주르', element: '얼음', role: '강공', faction: '공역순찰국', aliases: ['시그리드', 'Sigrid'] },

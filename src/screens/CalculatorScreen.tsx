@@ -451,17 +451,17 @@ export default function CalculatorScreen() {
               <p className="field-hint">{eff.def.note}</p>
             </div>
             <div className="list-item">
-              <strong className="small">관통률 vs 관통 (별개 스탯)</strong>
+              <strong className="small">관통률 vs 관통 수치 (별개 스탯)</strong>
               <div className="kv">
                 <span>관통률 1롤</span>
                 <span>{eff.pen.rateGain == null ? `+${eff.pen.rateRoll}%p` : `방어력 -${fmt(eff.pen.rateGain, 1)}`}</span>
               </div>
               <div className="kv">
-                <span>관통 1롤</span>
+                <span>관통 수치 1롤</span>
                 <span>{eff.pen.flatGain == null ? `+${eff.pen.flatRoll}` : `방어력 -${fmt(eff.pen.flatGain, 1)}`}</span>
               </div>
               <div className="kv">
-                <span>관통 효율 기준</span>
+                <span>관통 수치 효율 기준</span>
                 <span>{eff.pen.applicable ? `적 방어력 ${fmt(eff.pen.enemyDef, 0)}` : '미확인(비교 안 함)'}</span>
               </div>
               <p className="field-hint">{eff.pen.note}</p>

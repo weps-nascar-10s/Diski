@@ -185,9 +185,9 @@ export default function OcrScreen() {
     try {
       const list = await bridge.listSources();
       setDesktopSources(list);
-      if (!selectedSourceId && list[0]) {
-        setSelectedSourceId(list[0].id);
-        await bridge.selectSource?.(list[0].id);
+      // 사용자가 명시적으로 선택한 소스만 캡처한다. 첫 항목을 자동 선택하지 않는다.
+      if (selectedSourceId && !list.some((s) => s.id === selectedSourceId)) {
+        setSelectedSourceId('');
       }
     } catch {
       setDesktopSources([]);
@@ -790,7 +790,11 @@ export default function OcrScreen() {
                 }}
                 aria-label="캡처할 게임 창 선택"
               >
-                {desktopSources.length === 0 && <option value="">창 목록을 불러오는 중…</option>}
+                {desktopSources.length === 0 ? (
+                  <option value="">창 목록을 불러오는 중…</option>
+                ) : (
+                  <option value="">캡처할 창/화면을 선택하세요</option>
+                )}
                 {desktopSources.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.kind === 'screen' ? '[화면] ' : '[창] '}{s.name}
@@ -1103,12 +1107,12 @@ export default function OcrScreen() {
 
       <Card title="텍스트로 분석" subtitle="카메라/엔진이 없어도 항상 동작하는 경로입니다. 한 줄에 옵션명과 수치를 함께 붙여넣으세요.">
         <div className="stack">
-          <Field label="OCR 텍스트" hint="예: '치명타 확률 2.4%' / '공격력 19' / '관통 9' — 행 단위로 옵션명과 수치를 연결합니다.">
+          <Field label="OCR 텍스트" hint="예: '치명타 확률 2.4%' / '공격력 19' / '관통 수치 9' — 행 단위로 옵션명과 수치를 연결합니다.">
             <textarea
               className="input"
               rows={6}
               value={rawText}
-              placeholder={'치명타 확률 2.4%\n공격력 3%\n관통 9\n방어력 23'}
+              placeholder={'치명타 확률 2.4%\n공격력 3%\n관통 수치 9\n방어력 23'}
               onChange={(e) => setRawText(e.target.value)}
             />
           </Field>

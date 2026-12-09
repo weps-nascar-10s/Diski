@@ -49,30 +49,6 @@ export default function DiskCompareScreen() {
           : 'tie'
       : null;
 
-  if (data.presets.length === 0) {
-    return (
-      <div className="stack">
-        <div className="page-head">
-          <div>
-            <h1>디스크 비교</h1>
-            <p>두 디스크 중 어느 쪽을 장착할지 비교합니다.</p>
-          </div>
-        </div>
-        <Card>
-          <Empty
-            title="프리셋이 필요합니다"
-            desc="유효 옵션과 목표 명중은 프리셋에서 결정됩니다. 프리셋을 먼저 만드세요."
-            action={
-              <Button variant="primary" onClick={() => navigate('presets')}>
-                프리셋 만들기
-              </Button>
-            }
-          />
-        </Card>
-      </div>
-    );
-  }
-
   const issuesA = validateDisk(diskA);
   const issuesB = validateDisk(diskB);
 
@@ -94,6 +70,7 @@ export default function DiskCompareScreen() {
             onChange={(e) => setPresetId(e.target.value)}
             aria-label="프리셋 선택"
           >
+            <option value="">프리셋 없음 (기본 분석)</option>
             {data.presets.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

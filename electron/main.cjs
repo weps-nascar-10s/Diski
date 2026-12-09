@@ -60,6 +60,7 @@ function registerAppProtocol() {
 let mainWindow = null;
 let resultWindow = null;
 let selectedSourceId = null;
+const knownSourceIds = new Set();
 
 function appUrl() {
   if (process.env.DISKI_DEV_SERVER) return process.env.DISKI_DEV_SERVER;
@@ -122,12 +123,82 @@ async function listSources() {
     thumbnailSize: { width: 320, height: 180 },
     fetchWindowIcons: true,
   });
+  knownSourceIds.clear();
+  for (const s of sources) knownSourceIds.add(s.id);
   return sources.map((s) => ({
     id: s.id,
     name: s.name,
     kind: s.id.startsWith('screen:') ? 'screen' : 'window',
     thumbnail: s.thumbnail?.toDataURL?.() ?? null,
   }));
+}
+
+function sanitizeRecognitionPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  let serialized;
+  try {
+    serialized = JSON.stringify(payload);
+  } catch {
+    return null;
+  }
+  if (!serialized || serialized.length > 256 * 1024) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(serialized);
+  } catch {
+    return null;
+  }
+  const clampText = (value, max = 500) =>
+    typeof value === 'string' ? value.slice(0, max) : null;
+  const clampNumber = (value) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const sanitizeSubstat = (item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    return {
+      id: clampText(item.id, 64),
+      label: clampText(item.label, 64),
+      value: clampNumber(item.value),
+      confidence: clampNumber(item.confidence),
+      needsReview: typeof item.needsReview === 'boolean' ? item.needsReview : null,
+    };
+  };
+  const substats = Array.isArray(parsed.substats)
+    ? parsed.substats.map(sanitizeSubstat).filter(Boolean).slice(0, 8)
+    : [];
+  const warnings = Array.isArray(parsed.warnings)
+    ? parsed.warnings.filter((w) => typeof w === 'string').map((w) => w.slice(0, 300)).slice(0, 20)
+    : [];
+  return {
+    slot: clampNumber(parsed.slot),
+    level: clampNumber(parsed.level),
+    grade: clampText(parsed.grade, 16),
+    name: clampText(parsed.name, 128),
+    mainStat: clampText(parsed.mainStat, 64),
+    mainValue: clampNumber(parsed.mainValue),
+    source: parsed.source === 'screen' ? 'screen' : parsed.source === 'camera' ? 'camera' : null,
+    substats,
+    confidence:
+      parsed.confidence && typeof parsed.confidence === 'object' && !Array.isArray(parsed.confidence)
+        ? {
+            overall: clampNumber(parsed.confidence.overall),
+            text: clampNumber(parsed.confidence.text),
+            layout: clampNumber(parsed.confidence.layout),
+            metadata: clampNumber(parsed.confidence.metadata),
+          }
+        : null,
+    fieldConfidence:
+      parsed.fieldConfidence && typeof parsed.fieldConfidence === 'object' && !Array.isArray(parsed.fieldConfidence)
+        ? Object.fromEntries(
+            Object.entries(parsed.fieldConfidence)
+              .filter(([k, v]) => typeof k === 'string' && typeof v === 'number' && Number.isFinite(v))
+              .slice(0, 64),
+          )
+        : null,
+    warnings,
+    needsReview: typeof parsed.needsReview === 'boolean' ? parsed.needsReview : null,
+    fingerprint: clampText(parsed.fingerprint, 256),
+    detected: typeof parsed.detected === 'boolean' ? parsed.detected : null,
+  };
 }
 
 app.whenReady().then(() => {
@@ -138,7 +209,9 @@ app.whenReady().then(() => {
   session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
     try {
       const sources = await desktopCapturer.getSources({ types: ['window', 'screen'] });
-      const chosen = sources.find((s) => s.id === selectedSourceId) ?? sources[0];
+      // 사용자가 명시적으로 선택한 소스만 연결한다. 선택이 없거나 목록에 없으면
+      // 자동으로 첫 화면을 잡지 않고 빈 결과를 돌려 캡처를 시작하지 않는다.
+      const chosen = selectedSourceId ? sources.find((s) => s.id === selectedSourceId && knownSourceIds.has(s.id)) : null;
       if (!chosen) {
         callback({});
         return;
@@ -151,7 +224,7 @@ app.whenReady().then(() => {
 
   ipcMain.handle('sources:list', listSources);
   ipcMain.handle('sources:select', (_event, id) => {
-    if (typeof id !== 'string') return false;
+    if (typeof id !== 'string' || !id || !knownSourceIds.has(id)) return false;
     selectedSourceId = id;
     return true;
   });
@@ -160,8 +233,10 @@ app.whenReady().then(() => {
     return true;
   });
   ipcMain.handle('result:publish', (_event, payload) => {
+    const safe = sanitizeRecognitionPayload(payload);
+    if (!safe) return false;
     createResultWindow();
-    resultWindow?.webContents.send('recognition:update', payload);
+    resultWindow?.webContents.send('recognition:update', safe);
     return true;
   });
   ipcMain.handle('app:version', () => app.getVersion());

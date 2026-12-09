@@ -255,7 +255,7 @@ export default function PresetEditorScreen({ id }: { id: string }) {
                 ))}
               </select>
             </Field>
-            <Field label="역할" hint="역할에 따라 받는 기초 수치가 다릅니다. 단조는 절상 피해, 명파는 관입력을 더 받습니다.">
+            <Field label="역할" hint="역할에 따라 받는 기초 수치가 다릅니다. 단조는 관입 피해, 명파는 관입력을 더 받습니다.">
               <select
                 className="select"
                 value={draft.role ?? ''}
@@ -297,15 +297,15 @@ export default function PresetEditorScreen({ id }: { id: string }) {
               <div className="grid grid-2">
                 {draft.role === '단조' && (
                   <Field
-                    label="절상 피해 (%)"
-                    hint="스탯 화면의 절상 피해 보너스. % 숫자만 넣으세요(예: 12.5). 단조 캐릭터에만 있습니다."
+                    label="관입 피해 (%)"
+                    hint="스탯 화면의 관입 피해 보너스. % 숫자만 넣으세요(예: 12.5). 단조 캐릭터에만 있습니다."
                   >
                     <NumberInput
                       value={draft.base.sheerDmg ?? 0}
                       min={0}
                       max={999}
                       step={0.1}
-                      ariaLabel="절상 피해"
+                      ariaLabel="관입 피해"
                       onChange={(v) => patchBase({ sheerDmg: v })}
                     />
                   </Field>

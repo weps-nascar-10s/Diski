@@ -38,7 +38,7 @@ export const SUBSTATS: SubstatMeta[] = [
   // id는 구버전 저장 데이터 호환을 위해 유지한다. 실제 인게임 부옵션 명칭은
   // '이상 마스터리'(이상 피해량, 고정 수치)이며, '이상 장악력'은 6번 주옵션의 % 스탯이다.
   { id: 'anomalyMastery', label: '이상 마스터리', short: '이상 마스터리', kind: 'flat', roll: 9, axis: 'anomaly' },
-  { id: 'penFlat', label: '관통', short: '관통', kind: 'flat', roll: 9, axis: 'composite' },
+  { id: 'penFlat', label: '관통 수치', short: '관통 수치', kind: 'flat', roll: 9, axis: 'composite' },
 ];
 
 export const SUBSTAT_IDS: SubstatId[] = SUBSTATS.map((s) => s.id);
@@ -56,7 +56,7 @@ export const MAIN_STAT_LABEL: Record<MainStatId, string> = {
   defPct: '방어력%',
   defFlat: '방어력',
   anomalyMastery: '이상 마스터리',
-  penFlat: '관통',
+  penFlat: '관통 수치',
   dmgPhysical: '물리 속성 피해 보너스',
   dmgFire: '불 속성 피해 보너스',
   dmgIce: '얼음 속성 피해 보너스',

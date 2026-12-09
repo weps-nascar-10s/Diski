@@ -1,5 +1,8 @@
 import { SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatLabel } from './defs';
+import { findSetByName, SET_CATALOG, normalizeSearch } from './catalog';
 import { parseOcrText, type ParsedRow, type ParseResult } from './ocr';
+import { validateStatValue } from './validation/statValidator';
+import type { ValidationStatus } from './validation/validationTypes';
 import type { DiskState, MainStatId, SubstatEntry, SubstatId } from './types';
 
 /**
@@ -20,6 +23,7 @@ export interface DiskMeta {
   level: number | null;
   grade: string | null;
   name: string | null;
+  setId: string | null;
 }
 
 export interface RecognizedSubstat {
@@ -29,6 +33,7 @@ export interface RecognizedSubstat {
   rolls: number;
   confidence: number;
   needsReview: boolean;
+  validation: ValidationStatus;
 }
 
 export interface RecognitionConfidence {
@@ -53,6 +58,7 @@ export interface RecognizedDisk {
   fieldConfidence: Record<string, number>;
   warnings: string[];
   needsReview: boolean;
+  validation: ValidationStatus;
   rawText: string;
   fingerprint: string;
   reasons: string[];
@@ -77,7 +83,7 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 /** OCR 결과에서 슬롯/레벨/등급을 보수적으로 추출한다. 못 찾으면 null. */
 export function parseDiskMeta(text: string): DiskMeta {
-  const meta: DiskMeta = { slot: null, level: null, grade: null, name: null };
+  const meta: DiskMeta = { slot: null, level: null, grade: null, name: null, setId: null };
   const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
   for (const line of lines) {
     if (meta.grade == null) {
@@ -99,6 +105,19 @@ export function parseDiskMeta(text: string): DiskMeta {
       // 디스크 이름은 옵션명·UI 라벨과 구분하기 어렵기 때문에 명시적인 '디스크' 라벨 뒤만 사용한다.
       const name = line.match(/^(?:디스크|드라이브\s*디스크)\s*[:：]\s*(.+)$/i);
       if (name && name[1].trim().length >= 2) meta.name = name[1].trim().slice(0, 60);
+    }
+    if (meta.setId == null) {
+      const found =
+        findSetByName(line) ??
+        SET_CATALOG.find(
+          (s) =>
+            normalizeSearch(line).includes(normalizeSearch(s.name)) ||
+            (s.aliases ?? []).some((a) => normalizeSearch(line).includes(normalizeSearch(a))),
+        );
+      if (found) {
+        meta.name = found.name;
+        meta.setId = found.id;
+      }
     }
   }
   return meta;
@@ -263,6 +282,7 @@ function normalizeSubstats(rows: ParsedRow[], mainStat: MainStatId | null): { en
     seen.add(id);
     const value = Math.max(0, Number(row.value ?? 0));
     const rolls = estimateRolls(id, value);
+    const validation = validateStatValue(id, value, row.isPercent).status;
     entries.push({ id, rolls });
     recognized.push({
       id,
@@ -270,12 +290,14 @@ function normalizeSubstats(rows: ParsedRow[], mainStat: MainStatId | null): { en
       value: round2(value),
       rolls,
       confidence: row.confidence,
-      needsReview: row.needsReview || row.confidence < 0.78,
+      needsReview: row.needsReview || row.confidence < 0.78 || validation !== 'VALID',
+      validation,
     });
   }
   return { entries, recognized, dropped };
 }
 
+// 레벨을 포함해 강화 전후 디스크를 구분한다. 중복 제거는 같은 상태의 반복 스캔에만 적용한다.
 export function recognitionFingerprint(input: {
   slot: number | null;
   mainStat: MainStatId | null;
@@ -356,7 +378,7 @@ export function recognizeParsed(
         mainStat,
         level,
         initialLines: (entries.length >= 4 ? 4 : 3) as 3 | 4,
-        setId: fallback?.setId ?? null,
+        setId: meta.setId ?? fallback?.setId ?? null,
         substats: entries,
       }
     : null;
@@ -392,6 +414,15 @@ export function recognizeParsed(
       recognized.some((s) => s.needsReview) ||
       meta.slot == null ||
       meta.level == null,
+    validation: !disk
+      ? 'NEEDS_REVIEW'
+      : recognized.some((s) => s.validation === 'INVALID')
+        ? 'INVALID'
+        : recognized.some((s) => s.validation === 'UNKNOWN')
+          ? 'UNKNOWN'
+          : recognized.some((s) => s.validation !== 'VALID') || overall < 0.72 || conflicts.length > 0 || meta.slot == null || meta.level == null
+            ? 'NEEDS_REVIEW'
+            : 'VALID',
     rawText: opts.text,
     fingerprint,
     reasons: [...textSignal.reasons, ...(layout >= 0.34 ? ['이미지 상세 패널 신호'] : []), ...conflicts],

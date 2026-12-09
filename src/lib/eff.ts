@@ -168,8 +168,8 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
       rateGain,
       flatGain,
       note: penApplicable
-        ? `적 방어력 ${enemyDef} 기준: 관통률 1롤은 방어력 -${(rateGain ?? 0).toFixed(1)}, 관통 1롤은 -${flatGain}. 현재 유효 방어력 ${eff0.toFixed(1)}.`
-        : `관통률 1롤 +${penRateRoll}%p · 관통 1롤 +${penFlatRoll}. 적 방어력은 미확인 항목이라 피해 감소량 비교는 계산하지 않습니다.`,
+        ? `적 방어력 ${enemyDef} 기준: 관통률 1롤은 방어력 -${(rateGain ?? 0).toFixed(1)}, 관통 수치 1롤은 -${flatGain}. 현재 유효 방어력 ${eff0.toFixed(1)}.`
+        : `관통률 1롤 +${penRateRoll}%p · 관통 수치 1롤 +${penFlatRoll}. 적 방어력은 미확인 항목이라 피해 감소량 비교는 계산하지 않습니다.`,
     },
     crit: {
       cr,
@@ -184,7 +184,7 @@ export function statEfficiency(preset: Preset, disk: DiskState): EfficiencyResul
     options,
     flags,
     assumptions: [
-      '롤 수치는 추정 기본값(치명타 확률 2.4 / 치명타 피해 4.8 / 공격력% 3 / 공격력 19 / HP% 3 / HP 112 / 방어력% 4.8 / 방어력 23 / 이상 마스터리 9 / 관통 9)',
+      '롤 수치는 추정 기본값(치명타 확률 2.4 / 치명타 피해 4.8 / 공격력% 3 / 공격력 19 / HP% 3 / HP 112 / 방어력% 4.8 / 방어력 23 / 이상 마스터리 9 / 관통 수치 9)',
       '메인 옵션의 실제 수치는 반영하지 않습니다(직접 확인 필요)',
       '관통-방어 피해 공식은 미확인 — 적 방어력이 없으면 피해 감소량 비교를 계산하지 않습니다',
       '이상 마스터리·충격력·이상 장악력·에너지 자동 회복은 피해 기여 공식 미확인으로 효율 순위에서 제외합니다',

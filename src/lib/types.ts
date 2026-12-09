@@ -52,7 +52,7 @@ export interface BaseStats {
   penFlat: number;
   /** 구버전 호환: 화면에서 입력받지 않는다. */
   enemyDef: number;
-  /** 단조 전용: 절상 피해 보너스(%). 모르면 0. */
+  /** 단조 전용: 관입 피해 보너스(%). 모르면 0. */
   sheerDmg: number;
   /** 명파 전용: 관입력. 모르면 0. */
   impulsePower: number;
