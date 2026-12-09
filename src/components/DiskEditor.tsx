@@ -68,7 +68,19 @@ export function DiskEditor({
         right={<span className="chip">{totalRolls(disk.substats)} / {cap}회 배정</span>}
       >
       <div className="stack">
-        <Field label="슬롯" hint={SLOT_LABEL[disk.slot]}>
+        <div className="hint-box">
+          <b>게임의 디스크 상세 화면을 보면서 그대로 옮겨 적으세요.</b>
+          <ul className="small" style={{ paddingLeft: 18, margin: '4px 0 0', lineHeight: 1.7 }}>
+            <li><b>슬롯</b>: 디스크 아이콘에 적힌 번호 1~6.</li>
+            <li><b>주옵션</b>: 상세 화면 맨 위의 큰 옵션.</li>
+            <li><b>강화 레벨</b>: 디스크 이름 옆 +0~+15.</li>
+            <li><b>최초 부옵션 줄 수</b>: 강화 전 +0에서 보이는 줄 수. 보통 3줄, 일부는 4줄.</li>
+            <li><b>부옵션</b>: 아래 4줄. <b>강화 횟수</b>는 그 옵션에 붙은 횟수(0~5)입니다.</li>
+            <li><b>세트</b>: 상세 화면 위쪽의 세트 이름.</li>
+          </ul>
+        </div>
+
+        <Field label="슬롯" hint={`${SLOT_LABEL[disk.slot]} · 디스크 아이콘의 번호를 고르세요.`}>
           <Segment
             ariaLabel="슬롯 선택"
             value={disk.slot}
@@ -78,7 +90,7 @@ export function DiskEditor({
         </Field>
 
         <div className="grid grid-2">
-          <Field label="주옵션" hint={disk.slot <= 3 ? '1·2·3번은 고정입니다.' : undefined}>
+          <Field label="주옵션" hint={disk.slot <= 3 ? '상세 화면 맨 위의 큰 옵션입니다. 1·2·3번은 고정입니다.' : '상세 화면 맨 위의 큰 옵션을 고르세요.'}>
             <select
               className="select"
               value={disk.mainStat}
@@ -136,7 +148,7 @@ export function DiskEditor({
         </div>
 
         <div className="grid grid-2">
-          <Field label="강화 레벨">
+          <Field label="강화 레벨" hint="디스크 이름 옆 +숫자입니다. +0~+15.">
             <Segment
               ariaLabel="강화 레벨"
               value={disk.level}
@@ -144,7 +156,7 @@ export function DiskEditor({
               onChange={(l) => change(setLevel(disk, l))}
             />
           </Field>
-          <Field label="최초 부옵션 줄 수" hint="3줄은 +3에서 4번째 옵션이 해금됩니다.">
+          <Field label="최초 부옵션 줄 수" hint="강화 전 +0에서 보이는 줄 수입니다. 3줄은 +3에서 4번째 옵션이 열립니다.">
             <Segment
               ariaLabel="최초 부옵션 줄 수"
               value={disk.initialLines}
@@ -191,7 +203,8 @@ export function DiskEditor({
             </div>
           ))}
           <p className="field-hint">
-            4번째 옵션이 없는 3줄/+0 상태에서는 3줄만 표시됩니다. 롤 배정 합계는 현재 레벨 한도({cap}회)를 넘을 수 없습니다.
+            <b>강화 횟수</b>는 그 옵션에 강화가 붙은 횟수입니다. 모르면 0으로 두세요. 4번째 옵션이 없는 3줄/+0
+            상태에서는 3줄만 표시됩니다. 롤 배정 합계는 현재 레벨 한도({cap}회)를 넘을 수 없습니다.
           </p>
         </div>
 

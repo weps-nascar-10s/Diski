@@ -153,16 +153,16 @@ export interface BaseStatField {
 }
 
 export const BASE_STAT_FIELDS: BaseStatField[] = [
-  { key: 'hp', label: 'HP', max: 999999, step: 1 },
-  { key: 'atk', label: '공격력', max: 99999, step: 1 },
-  { key: 'def', label: '방어력', max: 99999, step: 1 },
-  { key: 'impact', label: '충격력', max: 9999, step: 1, hint: '격파 캐릭터의 주요 수치입니다.' },
-  { key: 'critRate', label: '치명타 확률 (%)', max: 100, step: 0.1, percent: true },
-  { key: 'critDmg', label: '치명타 피해 (%)', max: 999, step: 0.1, percent: true },
-  { key: 'anomalyMastery', label: '이상 장악력', max: 999, step: 1, hint: '속성 이상 게이지가 쌓이는 효율을 높이는 기본 수치입니다. 6번 주옵션의 이상 장악력%는 이 값에 곱해집니다.' },
-  { key: 'anomalyProficiency', label: '이상 마스터리', max: 999, step: 1, hint: '속성 이상으로 주는 피해량을 높이는 고정 수치입니다. 4번 주옵션과 부옵션에서 얻습니다.' },
-  { key: 'penRate', label: '관통률 (%)', max: 100, step: 0.1, percent: true },
-  { key: 'energyRegen', label: '에너지 자동 회복', max: 99.9, step: 0.1, hint: '소수점 한 자리까지 입력할 수 있습니다.' },
+  { key: 'hp', label: 'HP', max: 999999, step: 1, hint: '게임 → 캐릭터 → 상세 → 스탯의 HP. 디스크를 모두 뺀 값으로 넣으세요.' },
+  { key: 'atk', label: '공격력', max: 99999, step: 1, hint: '같은 화면의 공격력. 디스크 공격력%는 빼고 넣으세요. 앱이 디스크 부옵션을 따로 더합니다.' },
+  { key: 'def', label: '방어력', max: 99999, step: 1, hint: '같은 화면의 방어력. 디스크를 모두 뺀 값입니다.' },
+  { key: 'impact', label: '충격력', max: 9999, step: 1, hint: '같은 화면의 충격력. 격파 캐릭터만 중요합니다. 모르면 비워 두세요.' },
+  { key: 'critRate', label: '치명타 확률 (%)', max: 100, step: 0.1, percent: true, hint: '같은 화면의 치명타 확률. 보통 5%입니다. 디스크를 뺀 값으로 넣으세요.' },
+  { key: 'critDmg', label: '치명타 피해 (%)', max: 999, step: 0.1, percent: true, hint: '같은 화면의 치명타 피해. 보통 50%입니다. 디스크를 뺀 값으로 넣으세요.' },
+  { key: 'anomalyMastery', label: '이상 장악력', max: 999, step: 1, hint: '같은 화면의 이상 장악력. 6번 주옵션의 이상 장악력%가 이 값에 곱해집니다.' },
+  { key: 'anomalyProficiency', label: '이상 마스터리', max: 999, step: 1, hint: '같은 화면의 이상 마스터리. 4번 주옵션과 부옵션에서 얻습니다.' },
+  { key: 'penRate', label: '관통률 (%)', max: 100, step: 0.1, percent: true, hint: '같은 화면의 관통률. % 숫자만 넣으세요(예: 24.5).' },
+  { key: 'energyRegen', label: '에너지 자동 회복', max: 99.9, step: 0.1, hint: '같은 화면의 에너지 자동 회복. 소수점 한 자리까지 넣으세요(예: 1.2).' },
 ];
 
 export const emptyBase = (): BaseStats => ({

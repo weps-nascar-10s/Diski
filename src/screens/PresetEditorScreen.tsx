@@ -207,11 +207,22 @@ export default function PresetEditorScreen({ id }: { id: string }) {
           <div className="banner">
             <span aria-hidden="true">ⓘ</span>
             <div>
-              <b>기본 수치는 엔진 60레벨과 핵심 스킬 F를 달성한 뒤의 값으로 등록하세요.</b>
+              <b>어디서 찾나요? 게임 → 캐릭터 → 상세 → 스탯 화면입니다.</b>
               <br />
-              캐릭터 상세 화면의 최종 수치를 그대로 입력하면 됩니다. 비워 둔 항목은 0(미입력)으로 저장되고 계산에서 제외되며,
-              입력을 강제하지 않습니다.
+              아래 기준을 먼저 맞추세요. <b>캐릭터 60레벨 · 엔진 60레벨 · 추가 능력 F · 모든 잠재력 강화 완료.</b>
+              그다음 <b>디스크를 모두 빼고</b> 표시되는 값을 넣으세요. 디스크 부옵션은 앱이 따로 더합니다.
+              <br />
+              모르는 항목은 비워 두세요. 0으로 저장되고 계산에서 빠집니다. 억지로 채우지 않아도 됩니다.
             </div>
+          </div>
+          <div className="hint-box">
+            <b>입력 예시</b>
+            <ul className="small" style={{ paddingLeft: 18, margin: '4px 0 0', lineHeight: 1.7 }}>
+              <li>HP: 스탯 화면의 HP 숫자 (예: 7800)</li>
+              <li>공격력: 디스크를 뺀 공격력 (예: 2500)</li>
+              <li>치명타 확률: 보통 5 / 치명타 피해: 보통 50</li>
+              <li>관통률: % 숫자만 (예: 24.5) / 에너지 자동 회복: 예: 1.2</li>
+            </ul>
           </div>
           <Field label="캐릭터 이름" hint="한국어 표기 목록에서 선택하거나 직접 입력할 수 있습니다.">
             <div className="row">
@@ -255,6 +266,10 @@ export default function PresetEditorScreen({ id }: { id: string }) {
         title="② 유효 옵션 + 가중치"
         subtitle="유효 체크(판정 기준)와 가중치(점수 기준)는 별개입니다. 미체크 옵션도 실질 효율은 계산기에서 안내합니다."
       >
+        <div className="hint-box" style={{ marginBottom: 10 }}>
+          <b>이 캐릭터에 쓸모 있는 부옵션만 체크하세요.</b> 예를 들어 공격형 캐릭터는 공격력% · 치명타 확률 ·
+          치명타 피해를 체크합니다. 잘 모르면 위의 “추천 부옵션 적용” 버튼을 누르세요. 가중치는 그대로 두어도 됩니다.
+        </div>
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -306,6 +321,10 @@ export default function PresetEditorScreen({ id }: { id: string }) {
         right={<span className="chip">현재 적용: {draft.targetMode === 'uniform' ? '디스크 번호 전체' : '디스크 번호마다'}</span>}
       >
         <div className="stack">
+          <div className="hint-box">
+            <b>목표 명중</b>은 “이 디스크에서 쓸모 있는 부옵션이 몇 줄이면 만족인가”입니다. 보통 3~4로 두세요.
+            높게 잡을수록 판정이 엄격해집니다.
+          </div>
           <Segment
             ariaLabel="목표 명중 지정 방식"
             value={draft.targetMode}
