@@ -428,6 +428,7 @@ export default function InfoAnalysisScreen() {
                 <thead>
                   <tr>
                     <th style={{ textAlign: 'left' }}>ID</th>
+                    <th>시즌</th>
                     <th>시작</th>
                     <th>종료</th>
                     <th>타입</th>
@@ -435,9 +436,10 @@ export default function InfoAnalysisScreen() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedBosses.map(([id, e]) => (
+                  {sortedBosses.map(([id, e], i) => (
                     <tr key={id}>
                       <td>{id}</td>
+                      <td style={{ textAlign: 'center' }}>S{i + 1}</td>
                       <td style={{ textAlign: 'center' }}>{String((e as any)?.live_begin ?? (e as any)?.begin ?? '').slice(0, 10)}</td>
                       <td style={{ textAlign: 'center' }}>{String((e as any)?.live_end ?? (e as any)?.end ?? '').slice(0, 10)}</td>
                       <td style={{ textAlign: 'center' }}>{(e as any)?.zone_type}</td>
@@ -486,22 +488,38 @@ export default function InfoAnalysisScreen() {
                 <thead>
                   <tr>
                     <th style={{ textAlign: 'left' }}>ID</th>
-                    <th>타입(sort)</th>
+                    <th>구간</th>
+                    <th>시즌</th>
                     <th>시작</th>
                     <th>종료</th>
-                    <th>이름</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.shiyu && Object.entries(data.shiyu).map(([id, e]) => (
-                    <tr key={id}>
-                      <td>{id}</td>
-                      <td style={{ textAlign: 'center' }}>{(e as any)?.sort}</td>
-                      <td style={{ textAlign: 'center' }}>{String((e as any)?.live_begin ?? (e as any)?.begin ?? '').slice(0, 10)}</td>
-                      <td style={{ textAlign: 'center' }}>{String((e as any)?.live_end ?? (e as any)?.end ?? '').slice(0, 10)}</td>
-                      <td>{(e as any)?.ko ?? (e as any)?.en ?? ''}</td>
-                    </tr>
-                  ))}
+                  {(() => {
+                    const groups: Record<string, [string, any][]> = {};
+                    for (const [id, e] of Object.entries(data.shiyu ?? {})) {
+                      const cat = (e as any)?.ko ?? '기타';
+                      (groups[cat] ??= []).push([id, e]);
+                    }
+                    for (const cat of Object.keys(groups)) {
+                      groups[cat].sort((a, b) => String((a[1] as any)?.live_begin ?? (a[1] as any)?.begin ?? '').localeCompare(String((b[1] as any)?.live_begin ?? (b[1] as any)?.begin ?? '')));
+                    }
+                    const rows: any[] = [];
+                    for (const [cat, entries] of Object.entries(groups)) {
+                      entries.forEach(([id, e], i) => {
+                        rows.push(
+                          <tr key={id}>
+                            <td>{id}</td>
+                            <td style={{ textAlign: 'center' }}>{cat}</td>
+                            <td style={{ textAlign: 'center' }}>S{i + 1}</td>
+                            <td style={{ textAlign: 'center' }}>{String((e as any)?.live_begin ?? (e as any)?.begin ?? '').slice(0, 10)}</td>
+                            <td style={{ textAlign: 'center' }}>{String((e as any)?.live_end ?? (e as any)?.end ?? '').slice(0, 10)}</td>
+                          </tr>,
+                        );
+                      });
+                    }
+                    return rows;
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -512,9 +530,11 @@ export default function InfoAnalysisScreen() {
       {!loading && data && view === 'simul' && (
         <Card title="시뮬레이션 (Combat Review)">
           <div className="stack">
-            {data.simul && Object.entries(data.simul).map(([id, e]) => (
+            {data.simul && Object.entries(data.simul)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([id, e], i) => (
               <div key={id} className="damage-line">
-                <span>ID {id}</span>
+                <span>S{i + 1} · ID {id}</span>
                 <strong>종료 {(e as any)?.end ?? ''}</strong>
               </div>
             ))}
