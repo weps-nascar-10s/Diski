@@ -39,6 +39,19 @@ const TYPE_MAP: Record<number, string> = {
 const RANK_LABEL: Record<number, string> = {
   2: 'B', 3: 'A', 4: 'S', 5: 'SS',
 };
+const SUB_LABEL_KO: Record<string, string> = {
+  ATK: '공격력',
+  'CRIT Rate': '치명타 확률',
+  'CRIT DMG': '치명타 피해',
+  'Energy Regen': '에너지 자동 회복',
+  HP: 'HP',
+  Impact: '충격력',
+  DEF: '방어력',
+  'Anomaly Proficiency': '이상 마스터리',
+  'PEN Ratio': '관통률',
+  'Anomaly Mastery': '이상 장악력',
+  '없음': '없음',
+};
 
 function countBy<T>(items: T[], keyFn: (item: T) => string): Record<string, number> {
   const out: Record<string, number> = {};
@@ -213,7 +226,7 @@ export default function InfoAnalysisScreen() {
   const charByRank = countBy(charEntries, ([, e]) => RANK_LABEL[(e as any)?.rank] ?? `랭크${(e as any)?.rank}`);
 
   const weaponEntries = data?.weapon ? Object.entries(data.weapon) : [];
-  const weaponBySub = countBy(weaponEntries, ([, e]) => (e as any)?.sub ?? '없음');
+  const weaponBySub = countBy(weaponEntries, ([, e]) => SUB_LABEL_KO[(e as any)?.sub] ?? (e as any)?.sub ?? '없음');
   const weaponByRank = countBy(weaponEntries, ([, e]) => RANK_LABEL[(e as any)?.rank] ?? `랭크${(e as any)?.rank}`);
 
   const monsterEntries = data?.monster ? Object.entries(data.monster) : [];
@@ -348,7 +361,7 @@ export default function InfoAnalysisScreen() {
                     <td>{(e as any)?.ko ?? (e as any)?.en ?? id}</td>
                     <td style={{ textAlign: 'center' }}>{RANK_LABEL[(e as any)?.rank] ?? (e as any)?.rank}</td>
                     <td style={{ textAlign: 'center' }}>{(e as any)?.type}</td>
-                    <td style={{ textAlign: 'center' }}>{(e as any)?.sub}</td>
+                    <td style={{ textAlign: 'center' }}>{SUB_LABEL_KO[(e as any)?.sub] ?? (e as any)?.sub}</td>
                   </tr>
                 ))}
               </tbody>

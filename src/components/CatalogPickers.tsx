@@ -312,7 +312,7 @@ export function EngineCatalogPicker({
                 <span className="chip tiny">{item.baseAtk}</span>
               </div>
               <div className="chip-row" style={{ marginTop: 6 }}>
-                <span className="chip">{item.secondary.name}</span>
+                <span className="chip">{{ ATK: '공격력', 'CRIT Rate': '치명타 확률', 'CRIT DMG': '치명타 피해', 'Energy Regen': '에너지 자동 회복', HP: 'HP', Impact: '충격력', DEF: '방어력', 'Anomaly Proficiency': '이상 마스터리', 'PEN Ratio': '관통률', 'Anomaly Mastery': '이상 장악력' }[item.secondary.name] ?? item.secondary.name}</span>
               </div>
             </button>
           ))}
