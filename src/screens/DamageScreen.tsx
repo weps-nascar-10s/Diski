@@ -45,15 +45,13 @@ import {
   type NanGaeCharacter,
 } from '../lib/damage';
 
-type DamageTab = 'assault' | 'myeongpa' | 'danjo' | 'anomaly' | 'season' | 'compare';
+type DamageTab = 'assault' | 'myeongpa' | 'danjo' | 'anomaly';
 
 const TABS: { id: DamageTab; label: string; note: string }[] = [
   { id: 'assault', label: '강공', note: '전투 공격력·치명타·방어·그로기 약화 배율' },
   { id: 'myeongpa', label: '명파', note: '관입력·체력·관입 피해 증가' },
   { id: 'danjo', label: '단조', note: '전투 방어력·절단·예리' },
   { id: 'anomaly', label: '이상', note: '이상 마스터리·이상 계수·변이' },
-  { id: 'season', label: '강습전', note: '노말·절망·시즌 보스 체력·점수' },
-  { id: 'compare', label: '비교기', note: 'A/B/C/D 표기 데미지' },
 ];
 
 type SlotState = Record<CompareSlot, { label: string; damage: number }>;
@@ -1240,8 +1238,6 @@ export default function DamageScreen() {
       {tab === 'myeongpa' ? <MyeongpaCalculator onSave={saveSlot} /> : null}
       {tab === 'danjo' ? <DanjoCalculator onSave={saveSlot} /> : null}
       {tab === 'anomaly' ? <AnomalyCalculator onSave={saveSlot} /> : null}
-      {tab === 'season' ? <AssaultSeasonCalculator /> : null}
-      {tab === 'compare' ? <DamageCompare slots={slots} setSlots={setSlots} /> : null}
 
       <p className="footer-note">
         데미지 계산은 공유 시트의 공식과 샘플을 기준으로 하며, 인게임 공식·서버 데이터와 다를 수 있습니다. 적 방어력·속성 저항·그로기 약화 배율 등은
