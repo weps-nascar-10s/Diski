@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Chip, Field, Modal } from './ui';
+import { fetchEngineIndex, fetchEngineBaseStats, type NanokaEngineBase } from '../lib/nanoka';
 import {
   CATALOG_NOTE,
   CHARACTER_ELEMENTS,
@@ -26,7 +27,7 @@ export function CharacterCatalogPicker({
 }: {
   open: boolean;
   onClose: () => void;
-  onPick: (entry: CharacterCatalogEntry) => void;
+  onPick: (entry: CharacterCatalogEntry) => void | Promise<void>;
 }) {
   const [query, setQuery] = useState('');
   const [element, setElement] = useState('전체');
@@ -251,6 +252,88 @@ export function SetCatalogPicker({
           목록에 없는 세트도 직접 입력할 수 있습니다. 카탈로그에서 고른 세트는 내 세트 목록에 이름·태그만 등록되며,
           세트 효과 수치는 저장되지 않습니다.
         </p>
+      </div>
+    </Modal>
+  );
+}
+
+export function EngineCatalogPicker({
+  open,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPick: (entry: { id: string; name: string }) => void | Promise<void>;
+}) {
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [items, setItems] = useState<{ id: string; name: string; rank: number; sub: string }[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery('');
+    setError(null);
+    setLoading(true);
+    fetchEngineIndex()
+      .then(({ index }) => {
+        const list = Object.entries(index).map(([id, entry]) => ({
+          id,
+          name: (entry?.ko || entry?.en || id) as string,
+          rank: Number(entry?.rank ?? 0),
+          sub: String(entry?.sub ?? ''),
+        }));
+        setItems(list);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : '엔진 목록을 불러오지 못했습니다.'))
+      .finally(() => setLoading(false));
+  }, [open]);
+
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((item) => (q ? item.name.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) : true));
+  }, [items, query]);
+
+  return (
+    <Modal open={open} title="엔진 목록에서 선택" onClose={onClose} wide>
+      <div className="stack">
+        <Field label="검색" hint="엔진 이름 또는 보조 스탯으로 찾을 수 있습니다.">
+          <input
+            className="input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="예: 딥씨, CRIT Rate"
+            aria-label="엔진 목록 검색"
+            autoFocus
+          />
+        </Field>
+        {loading && <p className="field-hint">엔진 목록을 불러오는 중입니다…</p>}
+        {error && <p className="field-error">{error}</p>}
+        {!loading && !error && (
+          <div className="grid grid-2">
+            {list.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="list-item"
+                style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                onClick={() => {
+                  onPick({ id: item.id, name: item.name });
+                  onClose();
+                }}
+              >
+                <div className="row-between">
+                  <strong>{item.name}</strong>
+                  <span className="chip tiny">{item.rank === 4 ? 'S' : item.rank === 3 ? 'A' : 'B'}</span>
+                </div>
+                <div className="chip-row" style={{ marginTop: 6 }}>
+                  <span className="chip">{item.sub}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </Modal>
   );
