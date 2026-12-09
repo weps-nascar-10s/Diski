@@ -5,6 +5,7 @@ import { makePreset, makeSet } from '../lib/defs';
 import { ELEMENT_COLOR, RECOMMENDATIONS, RECOMMEND_CHECKED_AT, type CharacterRecommendation } from '../lib/recommend';
 import { getCharacterImage, getDiscSetImage, IMAGE_SOURCE, IMAGE_SOURCE_URL } from '../lib/images';
 import { uid } from '../lib/util';
+import { navigate } from '../lib/router';
 import { useStore } from '../store/store';
 
 const discThumb = './icon-64.png';
@@ -91,6 +92,40 @@ export default function SystemRecommend() {
     const created = makePreset(uid('pre'), rec.name);
     upsertPreset({ ...created, setIds: ids });
     flash(`“${rec.name}” 프리셋을 만들고 추천 세트를 넣었습니다.`);
+  };
+
+  const openInDamageCalc = () => {
+    // 추천 세트를 내 세트에 추가하고 프리셋에 적용한 뒤, 데미지(강습) 계산기로 자동 이동합니다.
+    const setIds: string[] = [];
+    for (const name of names) {
+      const found = data.sets.find((s) => s.name.trim() === name.trim());
+      if (found) {
+        setIds.push(found.id);
+        continue;
+      }
+      const meta = findSetByName(name);
+      const newId = uid('set');
+      upsertSet(makeSet(newId, name, meta?.tags ?? []));
+      setIds.push(newId);
+    }
+    if (matchedPreset) {
+      update((cur) => ({
+        ...cur,
+        presets: cur.presets.map((p) =>
+          p.id === matchedPreset.id
+            ? { ...p, setIds: Array.from(new Set([...p.setIds, ...setIds])), updatedAt: Date.now() }
+            : p,
+        ),
+        activePresetId: matchedPreset.id,
+        disk: setIds[0] ? { ...cur.disk, setId: setIds[0] } : cur.disk,
+      }));
+    } else {
+      const created = makePreset(uid('pre'), rec.name);
+      upsertPreset({ ...created, setIds: setIds });
+      update((cur) => ({ ...cur, disk: setIds[0] ? { ...cur.disk, setId: setIds[0] } : cur.disk }));
+    }
+    flash(`"${rec.name}" 프리셋과 추천 세트를 강습 계산기에 불러왔습니다. 이제 데미지를 계산하세요.`);
+    navigate('damage');
   };
 
   return (
@@ -183,6 +218,9 @@ export default function SystemRecommend() {
             </Button>
             <Button size="sm" onClick={applyToPreset}>
               {matchedPreset ? `프리셋 “${matchedPreset.name}”에 적용` : '새 프리셋으로 만들기'}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={openInDamageCalc}>
+              강습 계산기로 이동 (자동 입력)
             </Button>
           </div>
 
