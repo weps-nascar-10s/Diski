@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Chip, Empty, Field, IssueList, Modal, NumberInput, RangeInput, Segment } from '../components/ui';
 import { CharacterCatalogPicker, SetCatalogPicker } from '../components/CatalogPickers';
 import { BASE_STAT_FIELDS, SLOT_LABEL, SLOT_MAIN_STATS, SET_TAGS, SUBSTATS, mainStatLabel, makeSet, substatLabel } from '../lib/defs';
-import { findSetByName } from '../lib/catalog';
+import { CHARACTER_ELEMENTS, CHARACTER_ROLES, findSetByName } from '../lib/catalog';
 import { GUIDE_CHECKLIST, GUIDE_DISCLAIMER, guideFor, guideMainSummary, guideSetSummary, guideSubSummary } from '../lib/guides';
 import { navigate } from '../lib/router';
 import { copyText, downloadText } from '../lib/format';
@@ -239,6 +239,38 @@ export default function PresetEditorScreen({ id }: { id: string }) {
               </Button>
             </div>
           </Field>
+          <div className="grid grid-2">
+            <Field label="속성" hint="캐릭터 목록에서 고르면 자동으로 채워집니다. 기초 스탯 입력 항목을 고르는 데 씁니다.">
+              <select
+                className="select"
+                value={draft.element ?? ''}
+                onChange={(e) => patch({ element: e.target.value || undefined })}
+                aria-label="캐릭터 속성"
+              >
+                <option value="">선택 안 함</option>
+                {CHARACTER_ELEMENTS.map((el) => (
+                  <option key={el} value={el}>
+                    {el}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="역할" hint="역할에 따라 받는 기초 수치가 다릅니다. 단조는 절상 피해, 명파는 관입력을 더 받습니다.">
+              <select
+                className="select"
+                value={draft.role ?? ''}
+                onChange={(e) => patch({ role: e.target.value || undefined })}
+                aria-label="캐릭터 역할"
+              >
+                <option value="">선택 안 함</option>
+                {CHARACTER_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
           <Field label="메모">
             <input className="input" value={draft.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder="선택" />
           </Field>
@@ -256,6 +288,46 @@ export default function PresetEditorScreen({ id }: { id: string }) {
               </Field>
             ))}
           </div>
+          {(draft.role === '단조' || draft.role === '명파') && (
+            <>
+              <div className="hint-box">
+                <b>{draft.role} 전용 기초 수치입니다.</b> 게임 → 캐릭터 → 상세 → 스탯에서 찾으세요. 디스크를 모두 뺀 값으로
+                넣고, 모르면 비워 두세요(0으로 저장).
+              </div>
+              <div className="grid grid-2">
+                {draft.role === '단조' && (
+                  <Field
+                    label="절상 피해 (%)"
+                    hint="스탯 화면의 절상 피해 보너스. % 숫자만 넣으세요(예: 12.5). 단조 캐릭터에만 있습니다."
+                  >
+                    <NumberInput
+                      value={draft.base.sheerDmg ?? 0}
+                      min={0}
+                      max={999}
+                      step={0.1}
+                      ariaLabel="절상 피해"
+                      onChange={(v) => patchBase({ sheerDmg: v })}
+                    />
+                  </Field>
+                )}
+                {draft.role === '명파' && (
+                  <Field
+                    label="관입력"
+                    hint="스탯 화면의 관입력. 명파 피해의 기준 값입니다. 숫자만 넣으세요(예: 3857)."
+                  >
+                    <NumberInput
+                      value={draft.base.impulsePower ?? 0}
+                      min={0}
+                      max={99999}
+                      step={1}
+                      ariaLabel="관입력"
+                      onChange={(v) => patchBase({ impulsePower: v })}
+                    />
+                  </Field>
+                )}
+              </div>
+            </>
+          )}
           <p className="field-hint">
             표시되지 않은 항목(관통 수치·적 방어력 등)은 더 이상 입력받지 않습니다. 관통률은 부옵션이 아닌 별도 스탯입니다.
           </p>
@@ -653,7 +725,7 @@ export default function PresetEditorScreen({ id }: { id: string }) {
         open={charOpen}
         onClose={() => setCharOpen(false)}
         onPick={(entry) => {
-          patch({ name: entry.name });
+          patch({ name: entry.name, element: entry.element, role: entry.role });
           flash(`캐릭터 이름을 "${entry.name}"로 입력했습니다. 직접 수정할 수 있습니다.`);
         }}
       />

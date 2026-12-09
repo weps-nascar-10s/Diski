@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgePill, Button, Card, Chip, Disclosure, Empty, IssueList, Stat } from '../components/ui';
 import { ContextBar } from '../components/ContextBar';
+import PresetInfoHint from '../components/PresetInfoHint';
 import { DiskEditor } from '../components/DiskEditor';
 import { SaveRecordModal } from '../components/SaveRecordModal';
 import { analyze } from '../lib/prob';
@@ -283,6 +284,15 @@ export default function CalculatorScreen() {
       </Card>
 
       <ContextBar />
+
+      <PresetInfoHint
+        preset={preset}
+        needs={[
+          { key: 'atk', label: '공격력', why: '디스크 공격력%가 실제로 얼마나 오르는지 계산합니다.' },
+          { key: 'critRate', label: '치명타 확률', why: '치명타 기대 피해를 계산합니다.' },
+          { key: 'critDmg', label: '치명타 피해', why: '치명타 기대 피해를 계산합니다.' },
+        ]}
+      />
 
       <div className="grid grid-2">
         <DiskEditor

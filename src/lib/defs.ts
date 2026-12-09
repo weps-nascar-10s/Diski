@@ -178,6 +178,8 @@ export const emptyBase = (): BaseStats => ({
   energyRegen: 0,
   penFlat: 0,
   enemyDef: 0,
+  sheerDmg: 0,
+  impulsePower: 0,
 });
 
 export function makePreset(id: string, name = '새 캐릭터'): Preset {

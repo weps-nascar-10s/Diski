@@ -34,6 +34,8 @@ function testPreset(): Preset {
     energyRegen: 0,
     penFlat: 0,
     enemyDef: 0,
+    sheerDmg: 0,
+    impulsePower: 0,
   };
   p.slotMainGoals = {};
   p.setIds = [];

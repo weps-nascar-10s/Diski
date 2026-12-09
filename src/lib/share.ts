@@ -52,6 +52,8 @@ export function validatePresetShape(raw: unknown, index: number): { preset?: Pre
     energyRegen: num(baseRaw.energyRegen, 0),
     penFlat: num(baseRaw.penFlat, 0),
     enemyDef: num(baseRaw.enemyDef, 0),
+    sheerDmg: num(baseRaw.sheerDmg, 0),
+    impulsePower: num(baseRaw.impulsePower, 0),
   };
   const negative = Object.entries(base).filter(([, v]) => v < 0);
   if (negative.length) {

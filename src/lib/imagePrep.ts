@@ -133,11 +133,11 @@ export function buildOcrVariants(
     }
     const threshold = otsuThreshold(binaryHist, total);
 
-    const render = (binary: boolean): string => {
+    const render = (binary: boolean, src: Uint8ClampedArray = values): string => {
       const img = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height);
       const d = img.data;
       for (let p = 0; p < total; p += 1) {
-        const v = binary ? (values[p] > threshold ? 255 : 0) : values[p];
+        const v = binary ? (src[p] > threshold ? 255 : 0) : src[p];
         const i = p * 4;
         d[i] = v;
         d[i + 1] = v;
@@ -148,7 +148,26 @@ export function buildOcrVariants(
     };
 
     out.push(render(false));
-    if (manual) out.push(render(true));
+    if (manual) {
+      out.push(render(true));
+      // 얇은 게임 폰트는 이진화에서 획이 끊기기 쉽다. 언샤프 마스크를 건
+      // 그레이스케일도 함께 읽어 한 번에 놓친 줄을 보완한다.
+      const w = canvas.width;
+      const h = canvas.height;
+      const sharp = new Uint8ClampedArray(total);
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          const p = y * w + x;
+          const l = x > 0 ? values[p - 1] : values[p];
+          const r = x < w - 1 ? values[p + 1] : values[p];
+          const u = y > 0 ? values[p - w] : values[p];
+          const d = y < h - 1 ? values[p + w] : values[p];
+          const blur = (l + r + u + d) / 4;
+          sharp[p] = Math.max(0, Math.min(255, values[p] * 1.7 - blur * 0.7));
+        }
+      }
+      out.push(render(false, sharp));
+    }
   }
 
   return Array.from(new Set(out));

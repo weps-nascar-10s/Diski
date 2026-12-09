@@ -291,70 +291,116 @@ export default function OcrScreen() {
 
   const loadEngine = async () => {
     setEngine('loading');
-    setEngineMsg('');
-    type CreateWorker = (lang: string, oem?: number, options?: Record<string, unknown>) => Promise<unknown>;
-    const lang = data.settings.ocrLanguage === 'ko' ? 'kor+eng' : 'eng';
-    let local = true;
-    let engineSource = '앱 내부';
-    try {
-      // 설치된 앱/정적 배포에 포함된 엔진을 먼저 사용한다. 로컬 파일이 없거나
-      // WebView가 로컬 worker를 막는 경우에만 CDN으로 폴백한다.
-      const localBase = new URL('./ocr/', document.baseURI);
-      const localUrl = new URL('tesseract.esm.min.js', localBase).href;
-      let mod: { createWorker?: CreateWorker; default?: { createWorker?: CreateWorker } };
-      try {
-        mod = (await import(/* @vite-ignore */ localUrl)) as typeof mod;
-      } catch {
-        local = false;
-        engineSource = 'CDN 폴백';
-        const cdn = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
-        mod = (await import(/* @vite-ignore */ cdn)) as typeof mod;
-      }
-      // tesseract.esm.min.js는 createWorker를 default 아래에만 노출하는 빌드가 있다.
-      const createWorker = mod.createWorker ?? mod.default?.createWorker;
-      if (!createWorker) throw new Error('OCR 모듈에서 createWorker를 찾지 못했습니다.');
-      let worker: {
-        recognize: (img: unknown) => Promise<{ data?: { text?: string } }>;
-        setParameters?: (params: Record<string, string>) => Promise<unknown>;
-        terminate: () => Promise<void>;
+    setEngineMsg('엔진 파일을 준비하는 중… (인터넷 없이 앱에 포함된 파일을 먼저 씁니다)');
+    type OcrWorker = {
+      recognize: (img: unknown) => Promise<{ data?: { text?: string } }>;
+      setParameters?: (params: Record<string, string>) => Promise<unknown>;
+      terminate: () => Promise<void>;
+    };
+    type CreateWorker = (lang: string, oem?: number, options?: Record<string, unknown>) => Promise<OcrWorker>;
+    // 한국어 UI에서는 'kor'만 읽는다. 'kor+eng'보다 파일이 절반이라
+    // 저사양 WebView에서도 초기화가 빨라지고 메모리 부족을 줄인다.
+    const lang = data.settings.ocrLanguage === 'ko' ? 'kor' : 'eng';
+    const localBase = new URL('./ocr/', document.baseURI);
+    const langPath = localBase.href.replace(/\/$/, '');
+    const workerPath = new URL('worker.min.js', localBase).href;
+    const logger = (m: { status?: string; progress?: number }) => {
+      if (!m?.status) return;
+      const p = typeof m.progress === 'number' ? ` ${Math.round(m.progress * 100)}%` : '';
+      setEngineMsg(`준비 중: ${m.status}${p}`);
+    };
+    const loadEsm = async (): Promise<CreateWorker> => {
+      const mod = (await import(/* @vite-ignore */ new URL('tesseract.esm.min.js', localBase).href)) as {
+        createWorker?: CreateWorker;
+        default?: { createWorker?: CreateWorker };
       };
-      try {
-        worker = (await createWorker(
-          lang,
-          1,
-          local
-            ? {
-                workerPath: new URL('worker.min.js', localBase).href,
-                langPath: localBase.href.replace(/\/$/, ''),
-                corePath: localBase.href.replace(/\/$/, ''),
-              }
-            : undefined,
-        )) as typeof worker;
-      } catch (localError) {
-        if (!local) throw localError;
-        // 로컬 worker/언어 데이터 로드 실패 → 기존 CDN 경로로 한 번 더 시도한다.
-        local = false;
-        engineSource = 'CDN 폴백';
-        const cdn = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
-        const cdnMod = (await import(/* @vite-ignore */ cdn)) as typeof mod;
-        const cdnCreate = cdnMod.createWorker ?? cdnMod.default?.createWorker;
-        if (!cdnCreate) throw localError;
-        worker = (await cdnCreate(lang)) as typeof worker;
+      const fn = mod.createWorker ?? mod.default?.createWorker;
+      if (!fn) throw new Error('ESM 모듈에 createWorker가 없습니다.');
+      return fn;
+    };
+    const loadUmd = async (): Promise<CreateWorker> => {
+      const w = window as unknown as { Tesseract?: { createWorker?: CreateWorker } };
+      if (!w.Tesseract?.createWorker) {
+        await new Promise<void>((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = new URL('tesseract.min.js', localBase).href;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('로컬 OCR 스크립트를 읽지 못했습니다.'));
+          document.head.appendChild(s);
+        });
       }
-      // 상세 패널은 옵션 목록이 한 블록으로 보이므로 PSM 6(단일 블록)이 유리하다.
-      // 공백 보존은 '치명타 확률 2.4%'처럼 이름과 수치를 한 줄에서 분리하는 데 필요하다.
+      const fn = w.Tesseract?.createWorker;
+      if (!fn) throw new Error('UMD 모듈에 createWorker가 없습니다.');
+      return fn;
+    };
+    const make = async (fn: CreateWorker, extra: Record<string, unknown>): Promise<OcrWorker> =>
+      fn(lang, 1, {
+        workerPath,
+        langPath,
+        corePath: langPath,
+        // WebView에서 blob worker를 만들지 못하는 경우가 있어 파일 경로를 직접 쓴다.
+        workerBlobURL: false,
+        logger,
+        ...extra,
+      });
+
+    let engineSource = '앱 내부';
+    const errors: string[] = [];
+    const attempts: { name: string; get: () => Promise<CreateWorker>; extra: Record<string, unknown> }[] = [
+      { name: 'ESM', get: loadEsm, extra: {} },
+      { name: 'UMD', get: loadUmd, extra: {} },
+      { name: 'UMD·호환 코어', get: loadUmd, extra: { legacyCore: true, corePath: new URL('tesseract-core.wasm.js', localBase).href } },
+    ];
+    for (const a of attempts) {
       try {
-        await worker.setParameters?.({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
-      } catch {
-        // Tesseract 버전에 따라 setParameters가 없거나 일부 키를 무시할 수 있다.
+        const worker = await make(await a.get(), a.extra);
+        // 상세 패널은 옵션 목록이 한 블록으로 보이므로 PSM 6(단일 블록)이 유리하다.
+        // 공백 보존은 '치명타 확률 2.4%'처럼 이름과 수치를 한 줄에서 분리하는 데 필요하다.
+        try {
+          await worker.setParameters?.({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+        } catch {
+          // Tesseract 버전에 따라 setParameters가 없거나 일부 키를 무시할 수 있다.
+        }
+        workerRef.current = worker;
+        setEngine('ready');
+        setEngineMsg(`OCR 엔진 준비 완료 (언어: ${lang}, ${engineSource}). 인터넷 없이 기기 안에서만 처리됩니다.`);
+        return;
+      } catch (e) {
+        errors.push(`${a.name}: ${(e as Error).message}`);
       }
-      workerRef.current = worker;
-      setEngine('ready');
-      setEngineMsg(`OCR 엔진 준비 완료 (언어: ${lang}, ${engineSource}). 이미지는 기기 안에서만 처리됩니다.`);
-    } catch (e) {
-      setEngine('error');
-      setEngineMsg(`OCR 엔진을 불러오지 못했습니다: ${(e as Error).message}. 로컬 OCR 파일과 네트워크/CDN 차단 여부를 확인하세요. 텍스트 붙여넣기 분석은 항상 동작합니다.`);
     }
+
+    // 마지막 수단: 인터넷이 있을 때만 CDN을 쓴다. 오프라인이면 이 단계는 건너뛴다.
+    if (navigator.onLine) {
+      try {
+        const cdn = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
+        const mod = (await import(/* @vite-ignore */ cdn)) as {
+          createWorker?: CreateWorker;
+          default?: { createWorker?: CreateWorker };
+        };
+        const fn = mod.createWorker ?? mod.default?.createWorker;
+        if (!fn) throw new Error('CDN 모듈에 createWorker가 없습니다.');
+        const worker = await fn(lang);
+        try {
+          await worker.setParameters?.({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+        } catch {
+          // 위와 같다.
+        }
+        engineSource = 'CDN 폴백';
+        workerRef.current = worker;
+        setEngine('ready');
+        setEngineMsg(`OCR 엔진 준비 완료 (언어: ${lang}, ${engineSource}).`);
+        return;
+      } catch (e) {
+        errors.push(`CDN: ${(e as Error).message}`);
+      }
+    }
+
+    setEngine('error');
+    setEngineMsg(
+      `OCR 엔진을 불러오지 못했습니다. ${navigator.onLine ? '' : '(인터넷 없음 — 앱 내부 파일 사용)'} ` +
+        `원인: ${errors.slice(0, 3).join(' / ')}. 텍스트 붙여넣기 분석은 항상 동작합니다.`,
+    );
   };
 
   const rowsToDisk = (list: ParsedRow[], mainCand: ParsedRow | null): DiskState | null => {

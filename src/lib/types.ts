@@ -52,12 +52,20 @@ export interface BaseStats {
   penFlat: number;
   /** 구버전 호환: 화면에서 입력받지 않는다. */
   enemyDef: number;
+  /** 단조 전용: 절상 피해 보너스(%). 모르면 0. */
+  sheerDmg: number;
+  /** 명파 전용: 관입력. 모르면 0. */
+  impulsePower: number;
 }
 
 export interface Preset {
   id: string;
   name: string;
   notes: string;
+  /** 카탈로그 기준 역할. 기초 스탯 입력 항목을 고르는 데 쓴다. 비어 있어도 저장된다. */
+  role?: string;
+  /** 카탈로그 기준 속성. */
+  element?: string;
   base: BaseStats;
   weights: Record<SubstatId, number>;
   valid: SubstatId[];

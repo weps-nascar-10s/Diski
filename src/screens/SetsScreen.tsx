@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Button, Card, Chip, Empty, Field, Modal } from '../components/ui';
 import { SetCatalogPicker } from '../components/CatalogPickers';
+import SystemRecommend from '../components/SystemRecommend';
 import { SET_TAGS, makePreset, makeSet } from '../lib/defs';
 import { copyText, downloadText, pct, readTextFile } from '../lib/format';
 import { GUIDE_DISCLAIMER } from '../lib/guides';
@@ -97,6 +98,7 @@ export default function SetsScreen() {
   const [mode, setMode] = useState<'preset' | 'custom'>('preset');
   const [custom, setCustom] = useState<StatVector>({ atk: 3, crit: 3, anomaly: 1, survival: 1, composite: 2 });
   const [presetId, setPresetId] = useState(data.activePresetId ?? data.presets[0]?.id ?? '');
+  const [tab, setTab] = useState<'user' | 'auto'>('user');
 
   const preset = data.presets.find((p) => p.id === presetId) ?? data.presets[0] ?? null;
   const importance = useMemo<StatVector>(() => (mode === 'preset' && preset ? presetVector(preset) : custom), [mode, preset, custom]);
@@ -257,6 +259,33 @@ export default function SetsScreen() {
         </div>
       </div>
 
+      <div className="subtab-row" role="tablist" aria-label="세트 추천 방식">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'user'}
+          className={`subtab${tab === 'user' ? ' active' : ''}`}
+          onClick={() => setTab('user')}
+        >
+          사용자 설정
+          <span className="tiny muted"> 내 세트·프리셋으로 계산</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'auto'}
+          className={`subtab${tab === 'auto' ? ' active' : ''}`}
+          onClick={() => setTab('auto')}
+        >
+          시스템 자동 설정
+          <span className="tiny muted"> 가이드 추천 + 출처</span>
+        </button>
+      </div>
+
+      {tab === 'auto' ? (
+        <SystemRecommend />
+      ) : (
+        <>
       {data.sets.length === 0 ? (
         <Card>
           <Empty
@@ -400,6 +429,8 @@ export default function SetsScreen() {
           </div>
         </div>
       </Card>
+        </>
+      )}
 
       <Modal
         open={isNew || !!editing}
