@@ -2608,6 +2608,13 @@ body::before {
   font-size: 11.5px;
 }
 
+.nav-mode-hint {
+  margin: 8px 8px 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
 .nav-foot-text {
   overflow: hidden;
   text-overflow: ellipsis;

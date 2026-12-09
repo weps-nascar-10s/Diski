@@ -21,7 +21,7 @@ import ProfilesScreen from './screens/ProfilesScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import DamageScreen from './screens/DamageScreen';
 
-const SIMPLE_KEYS = new Set(['', 'presets', 'ocr', 'calculator', 'records', 'settings']);
+const SIMPLE_KEYS = new Set(['', 'presets', 'ocr', 'calculator', 'damage', 'records', 'settings']);
 
 const NAV = [
   { key: '', label: '홈', ico: '⌂' },
@@ -234,6 +234,9 @@ export default function App() {
             <span className="nav-foot-dot" aria-hidden="true" />
             <span className="nav-foot-text">LOCAL DATA ONLY</span>
           </div>
+          {data.settings.simpleMode && (
+            <p className="nav-mode-hint">일부 메뉴는 숨겨져 있습니다. 아래 버튼을 누르면 모두 보입니다.</p>
+          )}
           <button
             type="button"
             className="nav-item nav-mode"

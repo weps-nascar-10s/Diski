@@ -196,6 +196,9 @@ export default function HomeScreen() {
             <Button full onClick={() => navigate('calculator')}>
               계산기 — 디스크 판정
             </Button>
+            <Button full onClick={() => navigate('damage')}>
+              강습 계산기 — 데미지 비교
+            </Button>
             <Button full onClick={() => navigate('planner')}>
               플래너 — 손익분기·스탑 포인트
             </Button>
