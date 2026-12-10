@@ -23,11 +23,16 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
-      - run: npm run electron:build:win
+      - run: npm run build
+      - run: npx electron-builder --win --dir --publish never
+      - name: Install NSIS
+        run: choco install nsis -y
+      - name: Build installer
+        run: makensis electron/installer.nsi
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: release/*.exe
+          path: release/Diski-*-setup.exe
 
   build-android:
     runs-on: ubuntu-latest
