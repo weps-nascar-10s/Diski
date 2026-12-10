@@ -30,12 +30,12 @@ function disk(slot: number, mainStat: DiskState['mainStat'], level = 15): DiskSt
 describe('total stats engine', () => {
   it('matches the Nanoka level 60 base panel for character 1671', () => {
     const stats = computeTotalStats(secilliaPreset());
-    expect(stats.base.hp).toBe(8609);
-    expect(stats.base.atk).toBe(758);
+    expect(stats.base.hp).toBe(9125);
+    expect(stats.base.atk).toBe(989);
     expect(stats.base.def).toBe(594);
     expect(stats.base.impact).toBe(83);
-    expect(stats.base.critRate).toBe(19.4);
-    expect(stats.base.critDmg).toBe(50);
+    expect(stats.base.critRate).toBe(31.4);
+    expect(stats.base.critDmg).toBe(78.8);
     expect(stats.base.anomalyMastery).toBe(93);
     expect(stats.base.anomalyProficiency).toBe(92);
     expect(stats.base.energyRegen).toBe(1.2);
@@ -47,8 +47,8 @@ describe('total stats engine', () => {
     const stats = computeTotalStats(p);
     // Nanoka: Base ATK 713, CRIT Rate 24% (secondary stat is fixed at all ranks).
     // R5 엔진 패시브 공격력 16%도 포함한다.
-    expect(stats.base.atk).toBe(1706);
-    expect(stats.base.critRate).toBe(43.4);
+    expect(stats.base.atk).toBe(2066);
+    expect(stats.base.critRate).toBe(55.4);
     expect(stats.engineName).toBe('바다 심장의 잃어버린 진주');
   });
 
@@ -57,8 +57,8 @@ describe('total stats engine', () => {
     p.build = { ...p.build!, engineId: '14167', engineRank: 1 };
     const stats = computeTotalStats(p);
     // R1 패시브 공격력 10%, 보조 스탯 치확 24%는 재련과 무관하다.
-    expect(stats.base.atk).toBe(1618);
-    expect(stats.base.critRate).toBe(43.4);
+    expect(stats.base.atk).toBe(1977);
+    expect(stats.base.critRate).toBe(55.4);
   });
 
   it('adds six discs, set effects, and a conditional four-piece effect', () => {
@@ -80,11 +80,11 @@ describe('total stats engine', () => {
       ],
     };
     const stats = computeTotalStats(p);
-    expect(stats.base.hp).toBe(10809);
-    expect(stats.base.atk).toBe(2110);
+    expect(stats.base.hp).toBe(11325);
+    expect(stats.base.atk).toBe(2470);
     expect(stats.base.def).toBe(778);
-    expect(stats.base.critRate).toBe(87.4);
-    expect(stats.base.critDmg).toBe(50);
+    expect(stats.base.critRate).toBe(99.4);
+    expect(stats.base.critDmg).toBe(78.8);
     expect(stats.base.energyRegen).toBe(1.92);
     expect(stats.offense.elementDmg).toBe(30);
     expect(stats.offense.dmgPct).toBe(40);
@@ -111,15 +111,15 @@ describe('total stats engine', () => {
     };
     const stats = computeTotalStats(p);
     // 코어: 200 + (87.4-50)*20 = 948. 추가 능력: 이상 장악력 +74.8.
-    expect(stats.base.atk).toBe(3058);
-    expect(stats.base.anomalyMastery).toBe(167);
+    expect(stats.base.atk).toBe(3658);
+    expect(stats.base.anomalyMastery).toBe(191);
   });
 
   it('scales the core passive by core level instead of a flat ratio', () => {
     const p = secilliaPreset();
     p.build = { ...p.build!, coreLevel: 1 };
     // 코어 1단계 기본 공격력 보너스 117. 치확이 50% 미만이라 추가분은 없다.
-    expect(computeTotalStats(p).base.atk).toBe(875);
+    expect(computeTotalStats(p).base.atk).toBe(1106);
   });
 
   it('counts a set damage bonus once and keeps set energy regen separate', () => {
@@ -153,18 +153,18 @@ describe('total stats engine', () => {
     const p = secilliaPreset();
     p.role = '지원';
     p.build = { ...p.build!, set4Id: '33200', conditional: true };
-    expect(computeTotalStats(p).base.critDmg).toBe(50);
+    expect(computeTotalStats(p).base.critDmg).toBe(78.8);
 
     p.role = '격파';
-    expect(computeTotalStats(p).base.critDmg).toBe(80);
+    expect(computeTotalStats(p).base.critDmg).toBe(108.8);
   });
 
   it('excludes the four-piece stats when the conditional toggle is off', () => {
     const p = secilliaPreset();
     p.build = { ...p.build!, set4Id: '32900', conditional: false, disks: [1, 2, 3, 4, 5, 6].map(emptyDisk) };
     const stats = computeTotalStats(p);
-    expect(stats.base.critRate).toBe(19.4);
-    expect(stats.base.atk).toBe(758);
+    expect(stats.base.critRate).toBe(31.4);
+    expect(stats.base.atk).toBe(989);
   });
 
   it('compares two presets with real calculated values', () => {
@@ -173,7 +173,7 @@ describe('total stats engine', () => {
     p.build = { ...p.build!, engineId: '14167', engineRank: 5 };
     const b = computeTotalStats(p);
     const rows = compareTotalStats(a, b);
-    expect(rows.find((r) => r.label === '공격력')?.diff).toBe(948);
+    expect(rows.find((r) => r.label === '공격력')?.diff).toBe(1077);
     expect(rows.find((r) => r.label === '치명타 확률')?.diff).toBe(24);
   });
 
@@ -185,7 +185,7 @@ describe('total stats engine', () => {
       elementDmgBonus: 10,
     };
     const stats = computeTotalStats(p);
-    expect(stats.base.atk).toBe(858);
+    expect(stats.base.atk).toBe(1089);
     expect(stats.offense.elementDmg).toBe(10);
   });
 

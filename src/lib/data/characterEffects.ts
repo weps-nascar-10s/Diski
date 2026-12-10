@@ -13,12 +13,15 @@ export interface CharacterEffectInput {
   additionalAbility: boolean;
   /** 디스크까지 포함한, 코어·추가 능력 적용 전 치명타 확률. */
   critRate: number;
+  /** 조건부(치명타 초과분 등) 효과 포함 여부. false면 마을 기준. */
+  includeConditional?: boolean;
 }
 
 export function characterEffects(input: CharacterEffectInput): { stats: EffectStats; notes: string[] } {
   const stats: EffectStats = {};
   const notes: string[] = [];
   const { characterId, mindscape, coreLevel, additionalAbility, critRate } = input;
+  const includeConditional = input.includeConditional !== false;
 
   if (characterId === 'secillia') {
     // Nanoka 1671 코어 패시브 1~6단계. 6단계: 팀 공격력 +200,
@@ -28,19 +31,28 @@ export function characterEffects(input: CharacterEffectInput): { stats: EffectSt
     const CORE_CAP = [585, 665, 750, 835, 915, 1000];
     if (coreLevel > 0) {
       const idx = Math.max(1, Math.min(6, Math.round(coreLevel))) - 1;
-      const over = Math.max(0, critRate - 50);
-      const coreFlat =
-        (CORE_BASE[idx] + Math.min(CORE_CAP[idx], over * CORE_PER_CRIT[idx])) *
-        (mindscape >= 1 ? 1.3 : 1);
-      stats.atkFlat = (stats.atkFlat ?? 0) + coreFlat;
-      notes.push(
-        `세실리아 코어 패시브: 고정 공격력 +${coreFlat.toFixed(1)}${
-          mindscape >= 1 ? ' (1돌 팀 공격력 +30% 반영)' : ''
-        }`,
-      );
+      const mult = mindscape >= 1 ? 1.3 : 1;
+      const baseFlat = CORE_BASE[idx] * mult;
+      stats.atkFlat = (stats.atkFlat ?? 0) + baseFlat;
+      if (includeConditional) {
+        const over = Math.max(0, critRate - 50);
+        const excess = Math.min(CORE_CAP[idx], over * CORE_PER_CRIT[idx]) * mult;
+        stats.atkFlat = (stats.atkFlat ?? 0) + excess;
+        notes.push(
+          `세실리아 코어 패시브: 고정 공격력 +${(baseFlat + excess).toFixed(1)}${
+            mindscape >= 1 ? ' (1돌 팀 공격력 +30% 반영)' : ''
+          }`,
+        );
+      } else {
+        notes.push(
+          `세실리아 코어 패시브: 고정 공격력 +${baseFlat.toFixed(1)}${
+            mindscape >= 1 ? ' (1돌 팀 공격력 +30% 반영)' : ''
+          }`,
+        );
+      }
     }
-    // 추가 능력: 치확 50% 초과분 1%당 이상 장악력 +2, 최대 +100.
-    if (additionalAbility) {
+    // 추가 능력: 치확 50% 초과분 1%당 이상 장악력 +2, 최대 +100. (조건부)
+    if (additionalAbility && includeConditional) {
       const mastery = Math.min(100, Math.max(0, critRate - 50) * 2);
       stats.anomalyMastery = (stats.anomalyMastery ?? 0) + mastery;
       if (mastery > 0) notes.push(`세실리아 추가 능력: 이상 장악력 +${mastery.toFixed(1)}`);
@@ -79,6 +91,7 @@ export function engineEffects(
   engineId: string | null | undefined,
   rank: number,
   characterId: string | undefined,
+  includeConditional: boolean = true,
 ): { stats: EffectStats; notes: string[] } {
   const stats: EffectStats = {};
   const notes: string[] = [];
@@ -106,11 +119,18 @@ export function engineEffects(
     const base = [30, 34.5, 39, 43.5, 48][r - 1];
     const perStack = [10, 11.5, 13, 14.5, 16][r - 1];
     const electric = [20, 23, 26, 29, 32][r - 1];
-    stats.critDmg = (stats.critDmg ?? 0) + base + perStack * 3;
+    stats.critDmg = (stats.critDmg ?? 0) + base;
     stats.elementDmg = (stats.elementDmg ?? 0) + electric;
-    notes.push(
-      `순결한 희생 ${r}재: 3스택 치명타 피해 +${(base + perStack * 3).toFixed(1)}%, 전기 피해 +${electric}%`,
-    );
+    if (includeConditional) {
+      stats.critDmg = (stats.critDmg ?? 0) + perStack * 3;
+      notes.push(
+        `순결한 희생 ${r}재: 3스택 치명타 피해 +${(base + perStack * 3).toFixed(1)}%, 전기 피해 +${electric}%`,
+      );
+    } else {
+      notes.push(
+        `순결한 희생 ${r}재: 치명타 피해 +${base.toFixed(1)}%, 전기 피해 +${electric}%`,
+      );
+    }
   }
 
   return { stats, notes };

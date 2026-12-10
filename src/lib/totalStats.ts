@@ -21,8 +21,10 @@ export interface TotalStats {
   engineName: string;
   set4Name: string;
   set2Name: string;
-  /** 디스크 6개를 포함한 최종 표시값. */
+  /** 디스크 6개를 포함한 최종 표시값 (전투 기준). */
   base: BaseStats;
+  /** 마을(비전투) 기준 최종 표시값. 조건부 전투 버프를 제외한다. */
+  townBase: BaseStats;
   /** 반올림 전 값. */
   raw: BaseStats;
   /** 디스크를 제외한 값. 기존 계산기의 기준값으로 쓴다. */
@@ -173,7 +175,7 @@ const addDiscs = (target: Collector, disks: DiskState[], element: string): void 
     for (const sub of disk.substats) {
       const meta = SUBSTATS.find((s) => s.id === sub.id);
       if (!meta) continue;
-      const value = meta.roll * Math.max(0, sub.rolls);
+      const value = meta.roll * (Math.max(0, sub.rolls) + 1);
       switch (sub.id) {
         case 'hpPct': target.hpPct += value; break;
         case 'hpFlat': target.hpFlat += value; break;
@@ -198,9 +200,11 @@ const addSet = (
   kind: 'two' | 'four',
   element: string,
   role: string,
+  includeConditional: boolean,
 ): void => {
   const set = findSetEffect(id ?? undefined);
   if (!set) return;
+  if (kind === 'four' && !includeConditional && set.fourPieceConditional) return;
   const s = kind === 'two' ? set.twoPieceStats : set.fourPieceStats;
   add(target, s);
   // add()가 이미 dmgPct/normalDmgPct/dazePct를 더한다. 여기서는 나머지만 처리한다.
@@ -213,6 +217,7 @@ const addSet = (
   }
 
   if (kind === 'two') return;
+  if (!includeConditional) return;
   // 역할·속성이 맞을 때만 발동하는 4세트 추가분.
   switch (set.id) {
     case '33200': // 산림의 왕: 격파 캐릭터
@@ -317,25 +322,29 @@ function collectorFor(
   finalCrit: number,
   element: string,
   role: string,
+  includeConditional: boolean,
 ): Collector {
   const c = emptyCollector();
   addEngineSecondary(c, build);
-  addSet(c, build.set4Id, 'two', element, role);
-  if (build.conditional !== false) addSet(c, build.set4Id, 'four', element, role);
-  if (build.set2Id && build.set2Id !== build.set4Id) addSet(c, build.set2Id, 'two', element, role);
+  addSet(c, build.set4Id, 'two', element, role, includeConditional);
+  if (build.conditional !== false) addSet(c, build.set4Id, 'four', element, role, includeConditional);
+  if (build.set2Id && build.set2Id !== build.set4Id) addSet(c, build.set2Id, 'two', element, role, includeConditional);
   addDiscs(c, disks, element);
-  if (build.elementDmgBonus) c.elementDmg += build.elementDmgBonus;
-  for (const buff of build.buffs ?? []) add(c, { [buff.stat]: buff.value });
+  if (includeConditional && build.elementDmgBonus) c.elementDmg += build.elementDmgBonus;
+  if (includeConditional) for (const buff of build.buffs ?? []) add(c, { [buff.stat]: buff.value });
   const effects = characterEffects({
     characterId: charId,
     mindscape: build.mindscape ?? 0,
     coreLevel: build.coreLevel ?? 6,
     additionalAbility: build.additionalAbility !== false,
     critRate: finalCrit,
+    includeConditional,
   });
   add(c, effects.stats);
-  const engine = engineEffects(build.engineId, build.engineRank ?? 1, charId);
-  add(c, engine.stats);
+  if (includeConditional) {
+    const engine = engineEffects(build.engineId, build.engineRank ?? 1, charId, includeConditional);
+    add(c, engine.stats);
+  }
   return c;
 }
 
@@ -374,6 +383,7 @@ export function computeTotalStats(preset: Preset): TotalStats {
       set4Name: '없음',
       set2Name: '없음',
       base,
+      townBase: base,
       raw: base,
       preDiskBase: base,
       initialCritRate: base.critRate,
@@ -395,9 +405,9 @@ export function computeTotalStats(preset: Preset): TotalStats {
   // 효과 전 치명타 확률. 코어·추가 능력의 조건 판정에 쓴다.
   const partial = emptyCollector();
   addEngineSecondary(partial, build);
-  addSet(partial, build.set4Id, 'two', element, role);
-  if (build.conditional !== false) addSet(partial, build.set4Id, 'four', element, role);
-  if (build.set2Id && build.set2Id !== build.set4Id) addSet(partial, build.set2Id, 'two', element, role);
+  addSet(partial, build.set4Id, 'two', element, role, true);
+  if (build.conditional !== false) addSet(partial, build.set4Id, 'four', element, role, true);
+  if (build.set2Id && build.set2Id !== build.set4Id) addSet(partial, build.set2Id, 'two', element, role, true);
   addDiscs(partial, disks, element);
   if (build.elementDmgBonus) partial.elementDmg += build.elementDmgBonus;
   for (const buff of build.buffs ?? []) add(partial, { [buff.stat]: buff.value });
@@ -405,11 +415,14 @@ export function computeTotalStats(preset: Preset): TotalStats {
   const initialCritRaw = (base.critRate ?? 0) + partial.critRate;
   const initialCritRate = one(initialCritRaw);
 
-  const c = collectorFor(build, disks, characterId, initialCritRaw, element, role);
+  const c = collectorFor(build, disks, characterId, initialCritRaw, element, role, true);
   const raw = finish(base, c, engineAtk);
 
+  const cTown = collectorFor(build, disks, characterId, initialCritRaw, element, role, false);
+  const townRaw = finish(base, cTown, engineAtk);
+
   // 디스크를 뺀 기준값. 코어 조건은 최종 치명타 기준으로 유지한다.
-  const pre = collectorFor(build, [], characterId, initialCritRaw, element, role);
+  const pre = collectorFor(build, [], characterId, initialCritRaw, element, role, true);
   const preDiskBase = finish(base, pre, engineAtk);
 
   const charFx = characterEffects({
@@ -439,6 +452,7 @@ export function computeTotalStats(preset: Preset): TotalStats {
     set4Name: set4?.name ?? '없음',
     set2Name: set2?.name ?? '없음',
     base: raw,
+    townBase: townRaw,
     raw,
     preDiskBase,
     initialCritRate,

@@ -1,10 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Button, Card, Chip, Field, Modal, NumberInput, Stat, Stepper } from '../components/ui';
+import { Button, Card, Chip, Field, IssueList, Modal, NumberInput, Segment, Stat, Stepper } from '../components/ui';
 import { CharacterCatalogPicker, EngineCatalogPicker, SetCatalogPicker } from '../components/CatalogPickers';
 import DiskOcrDialog from '../components/DiskOcrDialog';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
-import { mainStatLabel, SUBSTATS, substatLabel, SLOT_MAIN_STATS } from '../lib/defs';
+import { mainStatLabel, SUBSTATS, substatLabel, substatMeta, SLOT_MAIN_STATS } from '../lib/defs';
 import { SIGNATURE_ENGINE_BY_CHARACTER, engineFor, normalizeDisk } from '../lib/build';
+import { validateDisk } from '../lib/hits';
 import { getCharacterImage, getDiscSetImage } from '../lib/images';
 import { engineIconUrl } from '../lib/data/engineImages';
 import {
@@ -60,6 +61,7 @@ export default function PresetTab({
   const [saveName, setSaveName] = useState('');
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [presetQuery, setPresetQuery] = useState('');
+  const [presetView, setPresetView] = useState<'list' | 'make'>('make');
   const [presetChar, setPresetChar] = useState('전체');
   const [ocrContinuous, setOcrContinuous] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -254,7 +256,7 @@ export default function PresetTab({
   };
 
   const copyStats = async () => {
-    const lines = [`${character?.name ?? '캐릭터'}${engine ? ` · ${engine.name}` : ''}`, `Lv.60 · 코어 F · 디스크 +15`];
+    const lines = [`${character?.name ?? '캐릭터'}${engine ? ` · ${engine.name}` : ''}`];
     for (const row of BASE_ROWS) {
       const now = (total.base[row.key] as number) ?? 0;
       lines.push(`${row.label} ${NUM(now, row.digits)}${row.suffix ?? ''}`);
@@ -273,43 +275,117 @@ export default function PresetTab({
 
   return (
     <div className="stack">
-      <Card title="프리셋 안내" subtitle="이 화면은 내 계정 상태를 그대로 적는 곳입니다.">
-        <div className="stack" style={{ gap: 8 }}>
-          <p style={{ margin: 0 }}>
-            현재 이용자분의 젠레스 존 제로 계정에서 이용자분이 선택하시는 캐릭터의 정보를 입력하면, 그 캐릭터의
-            전체 스펙을 계산해 불러옵니다.
-          </p>
-          <p style={{ margin: 0 }}>그 스펙을 기준으로 아래 일을 할 수 있습니다.</p>
-          <ul style={{ margin: 0, paddingLeft: 18 }}>
-            <li>캐릭터의 현재 총스탯과 기초값을 비교합니다.</li>
-            <li>계산기에서 디스크 명중 목표를 세우고, 목표에 닿았는지 확인합니다.</li>
-            <li>카메라나 화면 공유로 디스크를 읽어, 1~6번 디스크 정보를 바로 채웁니다.</li>
-            <li>디스크를 바꿔 끼웠을 때의 데미지를 비교해 더 좋은 쪽을 추천합니다.</li>
-          </ul>
-          <div className="hint-box">
-            <b>고정값</b>
-            <div className="small" style={{ marginTop: 4 }}>
-              캐릭터 레벨 60 · 코어 스킬 F · 디스크 강화 +15 · 1~3번 주옵션 고정. 이 값은 바꿀 수 없습니다.
-            </div>
-          </div>
-          <div className="hint-box">
-            <b>HoYoLab에서 디스크 보기</b>
-            <ol className="small" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
-              <li>HoYoLab에서 젠레스 존 제로 계정으로 로그인합니다.</li>
-              <li>계정 정보에 들어가 캐릭터를 누릅니다.</li>
-              <li>아래로 내리면 장착한 디스크 6개가 모두 보입니다.</li>
-              <li>그 화면을 캡처하거나 화면 공유로 읽어 옵니다.</li>
-            </ol>
-          </div>
-        </div>
-      </Card>
+      <div className="row" style={{ marginBottom: 4 }}>
+        <Segment
+          value={presetView}
+          options={[
+            { value: 'list', label: '프리셋 목록' },
+            { value: 'make', label: '프리셋 제작 및 수정' },
+          ]}
+          onChange={(v) => setPresetView(v as 'list' | 'make')}
+          ariaLabel="프리셋 하위 탭"
+        />
+      </div>
 
+      {presetView === 'list' ? (
+        <Card title="저장된 프리셋" subtitle={`${account.presets.length}개 · 같은 캐릭터는 여러 개를 저장할 수 있습니다.`}>
+        {account.presets.length > 0 ? (
+          <div className="grid grid-2" style={{ marginBottom: 10 }}>
+            <Field label="프리셋 검색">
+              <input
+                className="input"
+                value={presetQuery}
+                onChange={(e) => setPresetQuery(e.target.value)}
+                placeholder="이름으로 찾기"
+                aria-label="프리셋 검색"
+              />
+            </Field>
+            <Field label="캐릭터">
+              <select
+                className="select"
+                value={presetChar}
+                onChange={(e) => setPresetChar(e.target.value)}
+                aria-label="프리셋 캐릭터 필터"
+              >
+                <option value="전체">전체</option>
+                {presetCharacters.map((id) => (
+                  <option key={id} value={id}>
+                    {characterById(id)?.name ?? id}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        ) : null}
+        {account.presets.length === 0 ? (
+          <p className="field-hint">아직 저장한 프리셋이 없습니다. '프리셋 제작' 탭에서 저장하세요.</p>
+        ) : visiblePresets.length === 0 ? (
+          <p className="field-hint">조건에 맞는 프리셋이 없습니다.</p>
+        ) : (
+          <div className="stack">
+            {visiblePresets
+              .map((preset) => {
+                const c = characterById(preset.characterId);
+                const image = c ? getCharacterImage(c.id) : undefined;
+                return (
+                  <div className="list-item" key={preset.id}>
+                    <div className="row" style={{ width: '100%' }}>
+                      <div className="pick-thumb small-thumb">{image ? <img src={image} alt="" /> : <span>?</span>}</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="row-between">
+                          <b>{preset.name}</b>
+                          {account.activePresetId === preset.id ? <Chip tone="ok">편집 중</Chip> : null}
+                        </div>
+                        <div className="small muted">
+                          마지막 수정 {new Date(preset.updatedAt).toLocaleString('ko-KR')}
+                        </div>
+                      </div>
+                      <Button size="sm" variant="ghost" onClick={() => { loadPreset(preset); setPresetView('make'); }}>
+                        불러오기
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => duplicatePreset(preset)}>
+                        복제
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => renamePreset(preset)}>
+                        이름
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => deletePreset(preset)}>
+                        삭제
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+        <div className="row" style={{ marginTop: 10 }}>
+          <Button size="sm" variant="ghost" onClick={exportBackup}>
+            파일로 내보내기
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => importRef.current?.click()}>
+            파일에서 가져오기
+          </Button>
+          <input
+            ref={importRef}
+            type="file"
+            accept="application/json,.json"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              void importBackup(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </div>
+        {savedAt ? <p className="field-hint">저장됨 · {new Date(savedAt).toLocaleTimeString('ko-KR')}</p> : null}
+      </Card>
+      ) : (
+      <>
       <Card
         title="캐릭터 · 엔진"
         subtitle={`${character?.name ?? '캐릭터 미선택'} · ${engine?.name ?? '엔진 없음'}`}
         right={
           <div className="row">
-            <Button size="sm" onClick={requestSave} disabled={!build.characterId}>
+            <Button size="sm" variant="primary" onClick={requestSave} disabled={!build.characterId}>
               프리셋 저장
             </Button>
           </div>
@@ -327,10 +403,9 @@ export default function PresetTab({
                 <div className="chip-row" style={{ marginTop: 6 }}>
                   {character ? <span className="chip tiny">{character.role}</span> : null}
                   {character ? <span className="chip tiny">{character.element}</span> : null}
-                  <span className="chip tiny">Lv.60 고정</span>
                 </div>
               </div>
-              <Button size="sm" variant="ghost" onClick={() => setCharOpen(true)}>
+              <Button size="sm" variant="good" onClick={() => setCharOpen(true)}>
                 변경
               </Button>
             </div>
@@ -344,11 +419,10 @@ export default function PresetTab({
                 <b>{engine?.name ?? '엔진 없음'}</b>
                 <div className="chip-row" style={{ marginTop: 6 }}>
                   {engine ? <span className="chip tiny">기본 공격력 {engine.baseAtk}</span> : null}
-                  <span className="chip tiny">Lv.60 고정</span>
                 </div>
               </div>
               <div className="row">
-                <Button size="sm" variant="ghost" onClick={() => setEngineOpen(true)}>
+                <Button size="sm" variant="good" onClick={() => setEngineOpen(true)}>
                   변경
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => updateBuild({ engineId: null })} disabled={!build.engineId}>
@@ -383,70 +457,8 @@ export default function PresetTab({
             </Field>
           </div>
 
-          <div className="grid grid-2">
-            <Field label="코어 스킬" hint="F는 6단계입니다. 고정값이라 바꿀 수 없습니다.">
-              <div className="readonly-value">F (6단계 고정)</div>
-            </Field>
-            <Field label="추가 능력" hint="조건부 추가 능력은 발동 상태로 계산합니다.">
-              <div className="readonly-value">발동 (고정)</div>
-            </Field>
-          </div>
-        </div>
-      </Card>
 
-      <Card
-        title="현재 총스탯"
-        subtitle="입력값으로 계산한 값입니다."
-        right={
-          <div className="row">
-            <Chip tone="ok">계산값</Chip>
-            <Button size="sm" variant="ghost" onClick={() => void copyStats()}>
-              {copied ? '복사됨' : '스탯 복사'}
-            </Button>
-          </div>
-        }
-      >
-        <div className="stat-grid">
-          <Stat label="HP" value={NUM(total.base.hp)} />
-          <Stat label="공격력" value={NUM(total.base.atk)} />
-          <Stat label="방어력" value={NUM(total.base.def)} />
-          <Stat label="충격력" value={NUM(total.base.impact)} />
-          <Stat label="치명타 확률" value={`${NUM(total.base.critRate, 1)}%`} />
-          <Stat label="치명타 피해" value={`${NUM(total.base.critDmg, 1)}%`} />
-          <Stat label="관통률" value={`${NUM(total.base.penRate, 1)}%`} />
-          <Stat label="에너지 회복" value={NUM(total.base.energyRegen, 2)} />
         </div>
-        <div className="table-wrap" style={{ marginTop: 12 }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>스탯</th>
-                <th className="num">기초</th>
-                <th className="num">현재</th>
-                <th className="num">증가</th>
-              </tr>
-            </thead>
-            <tbody>
-              {BASE_ROWS.map((row) => {
-                const base = presetForBase.base[row.key] ?? 0;
-                const now = (total.base[row.key] as number) ?? 0;
-                const diff = now - base;
-                return (
-                  <tr key={row.key}>
-                    <td>{row.label}</td>
-                    <td className="num">{NUM(base, row.digits)}{row.suffix}</td>
-                    <td className="num"><b>{NUM(now, row.digits)}{row.suffix}</b></td>
-                    <td className="num">{diff > 0 ? '+' : ''}{NUM(diff, row.digits)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="field-hint" style={{ marginTop: 8 }}>
-          퍼센트 증가는 언제나 캐릭터 기본 스탯을 기준으로 계산합니다. 중간 계산은 자르지 않고 마지막 표시에서만
-          정리합니다.
-        </p>
       </Card>
 
       <Card
@@ -465,7 +477,6 @@ export default function PresetTab({
               <div className="disk-card" key={disk.slot}>
                 <div className="row-between">
                   <strong>{disk.slot}번 디스크</strong>
-                  <span className="chip tiny">+15 고정</span>
                 </div>
 
                 <div className="pick-card" style={{ padding: 6 }}>
@@ -478,7 +489,7 @@ export default function PresetTab({
                       {setEffect?.name ?? '세트 없음'}
                     </div>
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => setSetOpen(disk.slot)}>
+                  <Button size="sm" variant="good" onClick={() => setSetOpen(disk.slot)}>
                     선택
                   </Button>
                 </div>
@@ -486,7 +497,7 @@ export default function PresetTab({
                 <Field label="주옵션">
                   {fixed ? (
                     <div className="readonly-value">
-                      {fixed.label} {NUM(fixed.value)} (고정)
+                      {fixed.label} {NUM(fixed.value)}
                     </div>
                   ) : (
                     <select
@@ -564,22 +575,18 @@ export default function PresetTab({
                             })
                           }
                         />
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          aria-label={`${disk.slot}번 ${index + 1}번째 부옵션 삭제`}
-                          onClick={() => updateDisk(disk.slot, { ...disk, substats: disk.substats.filter((_, i) => i !== index) })}
-                        >
-                          ×
-                        </button>
+                        <span className="small muted" title="롤당 기본값 → 현재값" style={{ minWidth: 72, textAlign: 'right' }}>
+                          {Math.round(substatMeta(sub.id).roll * (sub.rolls + 1) * 10) / 10}{substatMeta(sub.id).kind === 'percent' ? '%' : ''}
+                        </span>
                       </div>
                     ))}
                   </div>
                 )}
 
+                <IssueList issues={validateDisk(disk)} />
                 <div className="row" style={{ marginTop: 4 }}>
-                  <Button size="sm" variant="ghost" onClick={() => setOcrSlot(disk.slot)}>
-                    OCR로 가져오기
+                  <Button size="sm" variant="primary" onClick={() => setOcrSlot(disk.slot)}>
+                    카메라로 읽기
                   </Button>
                   <span className="small muted">부옵션 {disk.substats.length}줄</span>
                 </div>
@@ -602,96 +609,63 @@ export default function PresetTab({
         </div>
       </Card>
 
-      <Card title="저장된 프리셋" subtitle={`${account.presets.length}개 · 같은 캐릭터는 여러 개를 저장할 수 있습니다.`}>
-        {account.presets.length > 0 ? (
-          <div className="grid grid-2" style={{ marginBottom: 10 }}>
-            <Field label="프리셋 검색">
-              <input
-                className="input"
-                value={presetQuery}
-                onChange={(e) => setPresetQuery(e.target.value)}
-                placeholder="이름으로 찾기"
-                aria-label="프리셋 검색"
-              />
-            </Field>
-            <Field label="캐릭터">
-              <select
-                className="select"
-                value={presetChar}
-                onChange={(e) => setPresetChar(e.target.value)}
-                aria-label="프리셋 캐릭터 필터"
-              >
-                <option value="전체">전체</option>
-                {presetCharacters.map((id) => (
-                  <option key={id} value={id}>
-                    {characterById(id)?.name ?? id}
-                  </option>
-                ))}
-              </select>
-            </Field>
+      <Card
+        title="현재 총스탯"
+        subtitle="입력값으로 계산한 값입니다."
+        right={
+          <div className="row">
+            <Chip tone="ok">계산값</Chip>
+            <Button size="sm" variant="ghost" onClick={() => void copyStats()}>
+              {copied ? '복사됨' : '스탯 복사'}
+            </Button>
           </div>
-        ) : null}
-        {account.presets.length === 0 ? (
-          <p className="field-hint">아직 저장한 프리셋이 없습니다. 위의 '프리셋 저장'을 누르세요.</p>
-        ) : visiblePresets.length === 0 ? (
-          <p className="field-hint">조건에 맞는 프리셋이 없습니다.</p>
-        ) : (
-          <div className="stack">
-            {visiblePresets
-              .map((preset) => {
-                const c = characterById(preset.characterId);
-                const image = c ? getCharacterImage(c.id) : undefined;
+        }
+      >
+        <div className="stat-grid">
+          <Stat label="HP" value={NUM(total.base.hp)} />
+          <Stat label="공격력" value={NUM(total.base.atk)} />
+          <Stat label="방어력" value={NUM(total.base.def)} />
+          <Stat label="충격력" value={NUM(total.base.impact)} />
+          <Stat label="치명타 확률" value={`${NUM(total.base.critRate, 1)}%`} />
+          <Stat label="치명타 피해" value={`${NUM(total.base.critDmg, 1)}%`} />
+          <Stat label="관통률" value={`${NUM(total.base.penRate, 1)}%`} />
+          <Stat label="에너지 회복" value={NUM(total.base.energyRegen, 2)} />
+        </div>
+        <div className="table-wrap" style={{ marginTop: 12 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>스탯</th>
+                <th className="num">기초</th>
+                <th className="num">마을</th>
+                <th className="num">실제</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BASE_ROWS.map((row) => {
+                const base = presetForBase.base[row.key] ?? 0;
+                const town = (total.townBase[row.key] as number) ?? 0;
+                const combat = (total.base[row.key] as number) ?? 0;
                 return (
-                  <div className="list-item" key={preset.id}>
-                    <div className="row" style={{ width: '100%' }}>
-                      <div className="pick-thumb small-thumb">{image ? <img src={image} alt="" /> : <span>?</span>}</div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="row-between">
-                          <b>{preset.name}</b>
-                          {account.activePresetId === preset.id ? <Chip tone="ok">편집 중</Chip> : null}
-                        </div>
-                        <div className="small muted">
-                          마지막 수정 {new Date(preset.updatedAt).toLocaleString('ko-KR')}
-                        </div>
-                      </div>
-                      <Button size="sm" variant="ghost" onClick={() => loadPreset(preset)}>
-                        불러오기
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => duplicatePreset(preset)}>
-                        복제
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => renamePreset(preset)}>
-                        이름
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => deletePreset(preset)}>
-                        삭제
-                      </Button>
-                    </div>
-                  </div>
+                  <tr key={row.key}>
+                    <td>{row.label}</td>
+                    <td className="num">{NUM(base, row.digits)}{row.suffix}</td>
+                    <td className="num"><b>{NUM(town, row.digits)}{row.suffix}</b></td>
+                    <td className="num"><b>{NUM(combat, row.digits)}{row.suffix}</b></td>
+                  </tr>
                 );
               })}
-          </div>
-        )}
-        <div className="row" style={{ marginTop: 10 }}>
-          <Button size="sm" variant="ghost" onClick={exportBackup}>
-            파일로 내보내기
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => importRef.current?.click()}>
-            파일에서 가져오기
-          </Button>
-          <input
-            ref={importRef}
-            type="file"
-            accept="application/json,.json"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              void importBackup(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
+            </tbody>
+          </table>
         </div>
-        {savedAt ? <p className="field-hint">저장됨 · {new Date(savedAt).toLocaleTimeString('ko-KR')}</p> : null}
+        <p className="field-hint" style={{ marginTop: 8 }}>
+          기초는 캐릭터 기본 스탯입니다. 마을은 조건 없는 장비·세트·엔진 효과를 더한 값입니다.
+          실제는 조건부 버프(스택·발동 조건)까지 최대로 적용한 값입니다. 퍼센트 증가는 캐릭터 기본 스탯 기준으로
+          계산하며, 중간 계산은 자르지 않고 마지막 표시에서만 정리합니다.
+        </p>
       </Card>
+      </>
+      )}
 
       <CharacterCatalogPicker
         open={charOpen}

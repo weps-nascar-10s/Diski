@@ -34,7 +34,7 @@ export const SUBSTATS: SubstatMeta[] = [
   { id: 'hpPct', label: 'HP%', short: 'HP%', kind: 'percent', roll: 3, axis: 'survival' },
   { id: 'hpFlat', label: 'HP', short: 'HP', kind: 'flat', roll: 112, axis: 'survival' },
   { id: 'defPct', label: '방어력%', short: '방어력%', kind: 'percent', roll: 4.8, axis: 'survival' },
-  { id: 'defFlat', label: '방어력', short: '방어력', kind: 'flat', roll: 23, axis: 'survival' },
+  { id: 'defFlat', label: '방어력', short: '방어력', kind: 'flat', roll: 15, axis: 'survival' },
   // id는 구버전 저장 데이터 호환을 위해 유지한다. 실제 인게임 부옵션 명칭은
   // '이상 마스터리'(이상 피해량, 고정 수치)이며, '이상 장악력'은 6번 주옵션의 % 스탯이다.
   { id: 'anomalyMastery', label: '이상 마스터리', short: '이상 마스터리', kind: 'flat', roll: 9, axis: 'anomaly' },
@@ -162,7 +162,7 @@ export const BASE_STAT_FIELDS: BaseStatField[] = [
   { key: 'anomalyMastery', label: '이상 장악력', max: 999, step: 1, hint: '같은 화면의 이상 장악력. 6번 주옵션의 이상 장악력%가 이 값에 곱해집니다.' },
   { key: 'anomalyProficiency', label: '이상 마스터리', max: 999, step: 1, hint: '같은 화면의 이상 마스터리. 4번 주옵션과 부옵션에서 얻습니다.' },
   { key: 'penRate', label: '관통률 (%)', max: 100, step: 0.1, percent: true, hint: '같은 화면의 관통률. % 숫자만 넣으세요(예: 24.5).' },
-  { key: 'energyRegen', label: '에너지 자동 회복', max: 99.9, step: 0.1, hint: '같은 화면의 에너지 자동 회복. 소수점 한 자리까지 넣으세요(예: 1.2).' },
+  { key: 'energyRegen', label: '에너지 자동 회복', max: 99.9, step: 0.1, hint: '같은 화면의 에너지 자동 회복. 퍼센트가 아니라 소수로 넣으세요(예: 60% → 0.6, 120% → 1.2).' },
 ];
 
 export const emptyBase = (): BaseStats => ({

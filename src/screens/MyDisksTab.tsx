@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Button, Card, Chip, Field } from '../components/ui';
+import { Button, Card, Chip, Field, IssueList } from '../components/ui';
 import DiskOcrDialog from '../components/DiskOcrDialog';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, substatLabel } from '../lib/defs';
-import { computeHits } from '../lib/hits';
+import { computeHits, validateDisk } from '../lib/hits';
 import { normalizeDisk } from '../lib/build';
 import { getDiscSetImage } from '../lib/images';
 import { newId, type Account } from '../lib/account';
@@ -98,8 +98,8 @@ export default function MyDisksTab({
                 </option>
               ))}
             </select>
-            <Button size="sm" onClick={() => setOcrOpen(true)}>
-              OCR로 추가
+            <Button size="sm" variant="primary" onClick={() => setOcrOpen(true)}>
+              카메라로 읽기
             </Button>
           </div>
         }
@@ -155,7 +155,7 @@ export default function MyDisksTab({
           ) : null}
 
           {disks.length === 0 ? (
-            <p className="field-hint">아직 담은 디스크가 없습니다. OCR로 추가를 누르세요.</p>
+            <p className="field-hint">아직 담은 디스크가 없습니다. 카메라로 읽기를 누르세요.</p>
           ) : filtered.length === 0 ? (
             <p className="field-hint">조건에 맞는 디스크가 없습니다. 필터를 바꾸세요.</p>
           ) : (
@@ -188,9 +188,10 @@ export default function MyDisksTab({
                                 .map((s) => `${substatLabel(s.id)} ${s.rolls}회${disk.values?.[s.id] != null ? ` (${NUM(disk.values[s.id] ?? 0)})` : ''}`)
                                 .join(' · ')}
                         </div>
+                        <IssueList issues={validateDisk(normalizeDisk({ ...disk, level: 15 }, disk.slot))} />
                       </div>
                       <div className="stack" style={{ gap: 4 }}>
-                        <Button size="sm" variant="ghost" onClick={() => applyToPreset(normalizeDisk(disk, disk.slot))}>
+                        <Button size="sm" variant="good" onClick={() => applyToPreset(normalizeDisk(disk, disk.slot))}>
                           프리셋에 넣기
                         </Button>
                         <Button

@@ -2,18 +2,18 @@
 
 젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: **v0.7.6**
+최신 버전: **v0.8.1**
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://diski-net-wd40q1.freebuff.site |
-| Windows (ZIP) | Diski-0.7.6-win.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.7.6/Diski-0.7.6-win.zip |
-| Android (APK) | app-debug.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.7.6/app-debug.apk |
+| Windows (ZIP) | Diski-0.8.1-win.zip | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.8.1 |
+| Android (APK) | app-debug.apk | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.8.1 |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다. 
-웹 버전이 가장 최신(v0.7.6)입니다
+웹 버전이 가장 최신(v0.8.1)입니다
 - 게임 계정·메모리와 연동하지 않습니다. 촬영한 이미지는 서버로 보내지 않고 기기 안에서만 읽습니다
 
 ## 한눈에 보기
@@ -99,7 +99,7 @@ npm test        # 단위 테스트
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v0.7.6**입니다. `release/`와 GitHub Releases의 Windows·Android 파일은 이전 화면 기준으로 만든 빌드일 수 있습니다. 웹 버전이 가장 최신입니다.
+현재 버전은 **v0.8.1**입니다. `release/`와 GitHub Releases의 Windows·Android 파일은 이전 화면 기준으로 만든 빌드일 수 있습니다. 웹 버전이 가장 최신입니다.
 
 ## 제한 사항
 

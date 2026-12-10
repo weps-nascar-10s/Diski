@@ -118,6 +118,14 @@ export function validateDisk(disk: DiskState): ValidationIssue[] {
       field: 'rolls',
     });
   }
+  // 부옵션 강화 횟수의 합은 5회를 넘을 수 없다.
+  if (sum > 5) {
+    issues.push({
+      code: 'E-DISK-009',
+      message: `잘못된 디스크: 부옵션 강화 횟수의 합은 5회 이하여야 합니다. 현재 ${sum}회입니다.`,
+      field: 'rolls',
+    });
+  }
   return issues;
 }
 

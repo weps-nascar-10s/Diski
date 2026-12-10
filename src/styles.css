@@ -238,6 +238,10 @@ button {
 
 .menu-btn {
   display: inline-flex;
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--accent);
+  font-weight: 700;
 }
 
 @media (min-width: 1024px) {
@@ -836,7 +840,14 @@ button {
 }
 
 .btn-ghost {
-  background: transparent;
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .btn-row {
@@ -3909,11 +3920,15 @@ textarea.input {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border: 0;
+  border: 1px solid var(--border-strong);
   padding: 0;
   cursor: pointer;
   color: inherit;
   font-weight: 700;
+}
+
+.pick-thumb:hover {
+  border-color: var(--accent);
 }
 
 .pick-thumb img {

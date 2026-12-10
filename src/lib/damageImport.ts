@@ -48,7 +48,7 @@ const emptySub = (): Record<SubstatId, number> => {
 export function diskContribution(disk: DiskState): DiskContribution {
   const sub = emptySub();
   for (const entry of disk.substats) {
-    sub[entry.id] += entry.rolls * substatMeta(entry.id).roll;
+    sub[entry.id] += (entry.rolls + 1) * substatMeta(entry.id).roll;
   }
 
   let penRate = 0;

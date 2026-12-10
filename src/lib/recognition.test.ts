@@ -49,7 +49,7 @@ describe('공통 디스크 인식 엔진', () => {
     fallback.slot = 4;
     fallback.mainStat = 'critDmg';
     const rec = recognizeText(
-      '4번\n+15\n치명타 확률 2.4%\n공격력 19\n관통 9\n방어력 23',
+      '4번\n+15\n치명타 확률 2.4%\n공격력 19\n관통 9\n방어력 15',
       { source: 'screen', fallbackDisk: fallback, layoutScore: 0.7, layoutDetected: true },
     );
     expect(rec.detected).toBe(true);
@@ -58,7 +58,7 @@ describe('공통 디스크 인식 엔진', () => {
     expect(rec.disk?.level).toBe(15);
     expect(rec.disk?.substats.map((s) => s.id)).toEqual(['critRate', 'atkFlat', 'penFlat', 'defFlat']);
     expect(rec.substats.find((s) => s.id === 'critRate')?.value).toBe(2.4);
-    expect(rec.substats.find((s) => s.id === 'critRate')?.rolls).toBe(1);
+    expect(rec.substats.find((s) => s.id === 'critRate')?.rolls).toBe(0);
     expect(rec.needsReview).toBe(false);
   });
 
@@ -101,11 +101,11 @@ describe('공통 디스크 인식 엔진', () => {
 
   it('수치에서 강화 롤을 추정한다', () => {
     const cases: [SubstatId, number, number][] = [
-      ['critRate', 2.4, 1],
-      ['critRate', 9.6, 4],
-      ['atkFlat', 19, 1],
-      ['atkFlat', 76, 4],
-      ['penFlat', 18, 2],
+      ['critRate', 2.4, 0],
+      ['critRate', 9.6, 3],
+      ['atkFlat', 19, 0],
+      ['atkFlat', 76, 3],
+      ['penFlat', 18, 1],
     ];
     for (const [id, value, rolls] of cases) expect(estimateRolls(id, value)).toBe(rolls);
   });

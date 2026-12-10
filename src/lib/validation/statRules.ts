@@ -13,7 +13,7 @@ export interface StatRule {
   source: string;
 }
 
-const MAX_ROLLS = 5;
+const MAX_ROLLS = 6;
 
 function scaleValue(kind: 'percent' | 'flat', value: number): number {
   return kind === 'percent' ? Math.round(value * 10) : Math.round(value);

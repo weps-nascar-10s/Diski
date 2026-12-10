@@ -118,7 +118,10 @@ export default function DiskOcrDialog({
   const [apply, setApply] = useState(true);
   const [save, setSave] = useState(true);
   const [name, setName] = useState('');
+  const [camOn, setCamOn] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -129,6 +132,7 @@ export default function DiskOcrDialog({
     setApply(true);
     setSave(true);
     setName('');
+    stopCamera();
   }, [open, slot]);
 
   const analyze = (raw: string, source: 'camera' | 'screen') => {
@@ -145,9 +149,43 @@ export default function DiskOcrDialog({
     );
   };
 
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCamOn(false);
+  };
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCamOn(true);
+    } catch (e) {
+      setMessage(`카메라를 켜지 못했습니다: ${(e as Error).message}`);
+    }
+  };
+  const captureFrame = async () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0);
+    const dataUrl = canvas.toDataURL('image/png');
+    await runImage(dataUrl, 'camera');
+  };
   const runImage = async (dataUrl: string, source: 'camera' | 'screen') => {
     setBusy(true);
-    setMessage('OCR 엔진을 준비하는 중입니다. 처음 한 번만 시간이 걸립니다.');
+    setMessage('인식 엔진을 준비하는 중입니다. 처음 한 번만 시간이 걸립니다.');
     try {
       const worker = await getWorker();
       setMessage('글자를 읽는 중입니다.');
@@ -208,7 +246,7 @@ export default function DiskOcrDialog({
   return (
     <Modal
       open={open}
-      title={`${slot}번 디스크 OCR`}
+      title={`${slot}번 디스크 읽기`}
       onClose={onClose}
       wide
       footer={
@@ -245,8 +283,22 @@ export default function DiskOcrDialog({
           <Button size="sm" variant="ghost" onClick={startScreenShare} disabled={busy}>
             화면공유로 가져오기
           </Button>
+          <Button size="sm" variant="ghost" onClick={camOn ? stopCamera : startCamera} disabled={busy}>
+            {camOn ? '카메라 끄기' : '라이브 카메라'}
+          </Button>
+          {camOn ? (
+            <Button size="sm" onClick={captureFrame} disabled={busy}>
+              촬영
+            </Button>
+          ) : null}
           {busy ? <Chip tone="warn">처리 중</Chip> : null}
         </div>
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          style={{ width: '100%', maxHeight: 320, borderRadius: 8, background: '#000', display: camOn ? 'block' : 'none' }}
+        />
         <input
           ref={fileRef}
           type="file"

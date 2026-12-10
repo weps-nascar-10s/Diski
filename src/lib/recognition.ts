@@ -255,7 +255,7 @@ export function shouldAnalyzeFrame(
 export function estimateRolls(id: SubstatId, value: number): number {
   const roll = SUBSTATS.find((s) => s.id === id)?.roll ?? 1;
   if (!Number.isFinite(value) || value <= 0) return 0;
-  return Math.max(0, Math.min(5, Math.round(value / roll)));
+  return Math.max(0, Math.min(5, Math.round(value / roll) - 1));
 }
 
 function normalizeSubstats(rows: ParsedRow[], mainStat: MainStatId | null): { entries: SubstatEntry[]; recognized: RecognizedSubstat[]; dropped: string[] } {
