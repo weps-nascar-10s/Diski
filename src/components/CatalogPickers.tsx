@@ -17,6 +17,10 @@ import {
   type SetCatalogEntry,
 } from '../lib/catalog';
 
+function stripColorTags(s: string): string {
+  return s.replace(/<color=[^>]*>/gi, '').replace(/<\/color>/gi, '');
+}
+
 function CatalogBanner() {
   return (
     <div className="hint-box" style={{ margin: 0 }}>
@@ -277,8 +281,8 @@ export function SetCatalogPicker({
                     </div>
                     {effectByName.get(s.name) ? (
                       <div className="small muted" style={{ marginTop: 6 }}>
-                        <div>2세트: {effectByName.get(s.name)?.twoPiece}</div>
-                        <div style={{ marginTop: 2 }}>4세트: {effectByName.get(s.name)?.fourPieceCondition ?? effectByName.get(s.name)?.fourPiece}</div>
+                        <div>2세트: {stripColorTags(effectByName.get(s.name)?.twoPiece ?? '')}</div>
+                        <div style={{ marginTop: 2 }}>4세트: {stripColorTags(effectByName.get(s.name)?.fourPieceCondition ?? effectByName.get(s.name)?.fourPiece ?? '')}</div>
                       </div>
                     ) : null}
                   </div>
