@@ -1,27 +1,26 @@
 # Diski — ZZZ 드라이브 디스크 강화 보조
 
-젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, **명중 목표**와 **디스크 교체 데미지**를 보여 주는 팬메이드 웹 도구입니다.
+젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-- 버전: **v0.7.6**
-- 웹: https://diski-net-wd40q1.freebuff.site
-- 미리보기: https://diski-net-wd40q1-preview.freebuff.site
+최신 버전: **v0.7.6**
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
-| 웹 (Freebuff) | 브라우저에서 바로 사용 | https://diski-net-wd40q1.freebuff.site |
+| 웹 | 브라우저에서 바로 사용 | https://diski-net-wd40q1.freebuff.site |
 | Windows (EXE) | Diski-0.6.2-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/Diski-0.6.2-setup.exe |
 | Android (APK) | Diski-0.6.2-debug.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/Diski-0.6.2-debug.apk |
 | Windows (ZIP) | windows.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/windows.zip |
 | Android (ZIP) | android.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/android.zip |
 
-모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다. 웹 버전이 가장 최신(v0.7.6)입니다.
-- 게임 계정·메모리와 연동하지 않습니다. 촬영한 이미지는 서버로 보내지 않고 기기 안에서만 읽습니다.
+모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다. 
+웹 버전이 가장 최신(v0.7.6)입니다
+- 게임 계정·메모리와 연동하지 않습니다. 촬영한 이미지는 서버로 보내지 않고 기기 안에서만 읽습니다
 
 ## 한눈에 보기
 
-Diski는 3개 탭으로 동작합니다.
+Diski는 주요 3개 탭으로 동작합니다.
 
 1. **프리셋** — 내 계정 상태(캐릭터·엔진·디스크 6개)를 그대로 입력·저장합니다.
 2. **계산기** — 명중 목표를 세우고, 딜러는 디스크 교체 시 데미지 변화를 비교합니다.
