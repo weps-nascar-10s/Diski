@@ -24,11 +24,13 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm run build
-      - run: npx electron-builder --win portable --x64 --publish never
+      - run: npx electron-builder --win --dir --publish never
+      - name: Zip Windows build
+        run: Compress-Archive -Path release/win-unpacked/* -DestinationPath release/Diski-0.7.6-win.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: release/*.exe
+          path: release/Diski-0.7.6-win.zip
 
   build-android:
     runs-on: ubuntu-latest
@@ -44,10 +46,12 @@ jobs:
       - run: npm ci
       - name: Build Android APK (retry on Maven rate limit)
         run: |
+          set -o pipefail
           for i in 1 2 3; do
-            if npm run android:debug; then exit 0; fi
+            if npm run build && npx cap sync android && cd android && ./gradlew assembleDebug --stacktrace 2>&1 | tail -120; then exit 0; fi
             echo "Attempt $i failed; retrying in 60s..."
             sleep 60
+            cd $GITHUB_WORKSPACE
           done
           exit 1
       - uses: actions/upload-artifact@v4
