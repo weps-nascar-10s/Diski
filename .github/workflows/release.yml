@@ -48,7 +48,7 @@ jobs:
         run: |
           set -o pipefail
           for i in 1 2 3; do
-            if npm run build && npx cap sync android && cd android && ./gradlew assembleDebug --stacktrace 2>&1 | tail -120; then exit 0; fi
+            if npm run build && npx cap sync android && cd android && ./gradlew assembleDebug -q --stacktrace; then exit 0; fi
             echo "Attempt $i failed; retrying in 60s..."
             sleep 60
             cd $GITHUB_WORKSPACE
