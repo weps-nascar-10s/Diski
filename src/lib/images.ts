@@ -5,6 +5,7 @@ export const IMAGE_SOURCE = 'Enka.Network';
 export const IMAGE_SOURCE_URL = 'https://enka.network';
 
 export const CHARACTER_IMAGE_BY_ID: Record<string, string> = {
+  'secillia': '/characters/secillia.png', // 세실리아 (공식 아이콘 미공개, Nanoka 아트에서 추출)
   'sunbringer': 'https://enka.network/ui/zzz/IconRole1601.png', // 태양을 가져온 자
   'kafka': 'https://enka.network/ui/zzz/IconRole1651.png', // 카프카
   'robin': 'https://enka.network/ui/zzz/IconRole1661.png', // 로빈

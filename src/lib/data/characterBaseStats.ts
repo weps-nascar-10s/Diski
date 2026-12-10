@@ -49,6 +49,7 @@ export const CHARACTER_BASE_STATS: Record<string, Partial<BaseStats>> = {
   'seth': { hp: 8701, atk: 643, def: 746, impact: 94, critRate: 5.0, critDmg: 50.0, anomalyMastery: 86, anomalyProficiency: 90, penRate: 0, energyRegen: 1.56, sheerDmg: 0.0, impulsePower: 0 },
   'severian': { hp: 7826, atk: 934, def: 607, impact: 94, critRate: 5.0, critDmg: 78.8, anomalyMastery: 91, anomalyProficiency: 90, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },
   'sicia': { hp: 7674, atk: 938, def: 607, impact: 93, critRate: 5.0, critDmg: 50.0, anomalyMastery: 94, anomalyProficiency: 93, penRate: 0, energyRegen: 1.56, sheerDmg: 0.0, impulsePower: 0 },
+  'secillia': { hp: 8609, atk: 758, def: 594, impact: 83, critRate: 19.4, critDmg: 50.0, anomalyMastery: 93, anomalyProficiency: 92, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },
   'sigrid': { hp: 7789, atk: 938, def: 607, impact: 93, critRate: 19.4, critDmg: 50.0, anomalyMastery: 92, anomalyProficiency: 90, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },
   'soldier-11': { hp: 7674, atk: 889, def: 613, impact: 93, critRate: 19.4, critDmg: 50.0, anomalyMastery: 94, anomalyProficiency: 93, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },
   'soukaku': { hp: 8026, atk: 666, def: 598, impact: 86, critRate: 5.0, critDmg: 50.0, anomalyMastery: 93, anomalyProficiency: 96, penRate: 0, energyRegen: 1.56, sheerDmg: 0.0, impulsePower: 0 },

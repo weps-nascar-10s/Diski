@@ -108,4 +108,5 @@ export const ENGINE_BASE_STATS: NanokaEngineBase[] = [
   { id: '14164', name: "열반의 첫 깃", baseAtk: 714, secondary: { name: "Anomaly Mastery", format: "{0:0.#%}", value: 1200 }, randRate: 15000 },
   { id: '14165', name: "거미가 남긴 악장", baseAtk: 714, secondary: { name: "Energy Regen", format: "{0:0.#%}", value: 2400 }, randRate: 15000 },
   { id: '14166', name: "은하의 운율", baseAtk: 714, secondary: { name: "HP", format: "{0:0.#%}", value: 1200 }, randRate: 15000 },
+  { id: '14167', name: "바다 심장의 잃어버린 진주", baseAtk: 714, secondary: { name: "CRIT Rate", format: "{0:0.#%}", value: 960 }, randRate: 15000 },
 ];
