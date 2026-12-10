@@ -10,10 +10,7 @@ interface NanokaData {
   weapon: IndexMap | null;
   equipment: IndexMap | null;
   bangboo: IndexMap | null;
-  monster: IndexMap | null;
   boss: IndexMap | null;
-  shiyu: IndexMap | null;
-  simul: IndexMap | null;
   item: IndexMap | null;
   hollow: { tpp: IndexMap; card: IndexMap; gg: IndexMap; resonium: IndexMap } | null;
   achievement: any | null;
@@ -24,10 +21,7 @@ const ROOT_ENTITIES: { key: keyof NanokaData; path: string }[] = [
   { key: 'weapon', path: 'weapon.json' },
   { key: 'equipment', path: 'equipment.json' },
   { key: 'bangboo', path: 'bangboo.json' },
-  { key: 'monster', path: 'monster.json' },
   { key: 'boss', path: 'boss.json' },
-  { key: 'shiyu', path: 'shiyu.json' },
-  { key: 'simul', path: 'simul.json' },
 ];
 
 const ELEMENT_MAP: Record<number, string> = {
@@ -213,10 +207,7 @@ export default function InfoAnalysisScreen() {
     { id: 'weapons', label: 'W-엔진' },
     { id: 'equipment', label: '디스크 세트' },
     { id: 'bangboo', label: '방부' },
-    { id: 'monsters', label: '몬스터' },
     { id: 'assault', label: '강습전 분석' },
-    { id: 'shiyu', label: '시유 방어전' },
-    { id: 'simul', label: '시뮬레이션' },
     { id: 'items', label: '아이템' },
   ];
 
@@ -229,12 +220,12 @@ export default function InfoAnalysisScreen() {
   const weaponBySub = countBy(weaponEntries, ([, e]) => SUB_LABEL_KO[(e as any)?.sub] ?? (e as any)?.sub ?? '없음');
   const weaponByRank = countBy(weaponEntries, ([, e]) => RANK_LABEL[(e as any)?.rank] ?? `랭크${(e as any)?.rank}`);
 
-  const monsterEntries = data?.monster ? Object.entries(data.monster) : [];
-  const monsterByRarity = countBy(monsterEntries, ([, e]) => `레어도 ${(e as any)?.rarity ?? '?'}`);
-  const monsterByGroup = countBy(monsterEntries, ([, e]) => `그룹 ${(e as any)?.group ?? '?'}`);
-
-  const itemEntries = data?.item ? Object.entries(data.item) : [];
-  const itemByClass = countBy(itemEntries, ([, e]) => `클래스 ${(e as any)?.class ?? '?'}`);
+  const itemEntries = data?.item
+    ? Object.entries(data.item).filter(([, e]) => {
+        const name = String((e as any)?.name ?? '');
+        return name.length > 0 && !name.includes('_');
+      })
+    : [];
   const itemByRank = countBy(itemEntries, ([, e]) => `랭크 ${(e as any)?.rank ?? '?'}`);
 
   const bossEntries = data?.boss ? Object.entries(data.boss) : [];
@@ -279,9 +270,7 @@ export default function InfoAnalysisScreen() {
               ['W-엔진', weaponEntries.length],
               ['디스크 세트', data.equipment ? Object.keys(data.equipment).length : 0],
               ['방부', data.bangboo ? Object.keys(data.bangboo).length : 0],
-              ['몬스터', monsterEntries.length],
               ['강습 시즌', bossEntries.length],
-              ['시유 노드', data.shiyu ? Object.keys(data.shiyu).length : 0],
               ['아이템', itemEntries.length],
             ].map(([label, count]) => (
               <Chip key={String(label)} tone="est">{label} {count}</Chip>
@@ -398,37 +387,6 @@ export default function InfoAnalysisScreen() {
         </Card>
       )}
 
-      {!loading && data && view === 'monsters' && (
-        <div className="stack">
-          <BarChart data={monsterByRarity} title="몬스터 레어도 분포" />
-          <BarChart data={monsterByGroup} title="몬스터 그룹 분포" />
-          <Card title={`몬스터 목록 (${monsterEntries.length})`}>
-            <div style={{ overflowX: 'auto', maxHeight: 400, overflowY: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left' }}>ID</th>
-                    <th style={{ textAlign: 'left' }}>이름</th>
-                    <th>레어도</th>
-                    <th>그룹</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {monsterEntries.map(([id, e]) => (
-                    <tr key={id}>
-                      <td>{id}</td>
-                      <td>{(e as any)?.en ?? id}</td>
-                      <td style={{ textAlign: 'center' }}>{(e as any)?.rarity}</td>
-                      <td style={{ textAlign: 'center' }}>{(e as any)?.group}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
-      )}
-
       {!loading && data && view === 'assault' && (
         <div className="stack">
           <Card title="강습전 시즌 분석" subtitle={`총 ${bossEntries.length}개 시즌. 시즌별 보스 체력은 Nanoka 보스 상세에서 가져옵니다.`}>
@@ -493,96 +451,29 @@ export default function InfoAnalysisScreen() {
         </div>
       )}
 
-      {!loading && data && view === 'shiyu' && (
-        <div className="stack">
-          <Card title={`시유 방어전 노드 (${data.shiyu ? Object.keys(data.shiyu).length : 0})`}>
-            <div style={{ overflowX: 'auto', maxHeight: 400, overflowY: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left' }}>ID</th>
-                    <th>구간</th>
-                    <th>시즌</th>
-                    <th>시작</th>
-                    <th>종료</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(() => {
-                    const groups: Record<string, [string, any][]> = {};
-                    for (const [id, e] of Object.entries(data.shiyu ?? {})) {
-                      const cat = (e as any)?.ko ?? '기타';
-                      (groups[cat] ??= []).push([id, e]);
-                    }
-                    for (const cat of Object.keys(groups)) {
-                      groups[cat].sort((a, b) => String((a[1] as any)?.live_begin ?? (a[1] as any)?.begin ?? '').localeCompare(String((b[1] as any)?.live_begin ?? (b[1] as any)?.begin ?? '')));
-                    }
-                    const rows: any[] = [];
-                    for (const [cat, entries] of Object.entries(groups)) {
-                      entries.forEach(([id, e], i) => {
-                        rows.push(
-                          <tr key={id}>
-                            <td>{id}</td>
-                            <td style={{ textAlign: 'center' }}>{cat}</td>
-                            <td style={{ textAlign: 'center' }}>S{i + 1}</td>
-                            <td style={{ textAlign: 'center' }}>{String((e as any)?.live_begin ?? (e as any)?.begin ?? '').slice(0, 10)}</td>
-                            <td style={{ textAlign: 'center' }}>{String((e as any)?.live_end ?? (e as any)?.end ?? '').slice(0, 10)}</td>
-                          </tr>,
-                        );
-                      });
-                    }
-                    return rows;
-                  })()}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {!loading && data && view === 'simul' && (
-        <Card title="시뮬레이션 (Combat Review)">
-          <div className="stack">
-            {data.simul && Object.entries(data.simul)
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([id, e], i) => (
-              <div key={id} className="damage-line">
-                <span>S{i + 1} · ID {id}</span>
-                <strong>종료 {(e as any)?.end ?? ''}</strong>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
       {!loading && data && view === 'items' && (
         <div className="stack">
-          <BarChart data={itemByClass} title="아이템 클래스 분포" />
           <BarChart data={itemByRank} title="아이템 랭크 분포" />
-          <Card title={`아이템 목록 (일부, ${itemEntries.length})`}>
-            <div style={{ overflowX: 'auto', maxHeight: 320, overflowY: 'auto' }}>
+          <Card title={`아이템 목록 (${itemEntries.length})`}>
+            <div style={{ overflowX: 'auto', maxHeight: 420, overflowY: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={{ textAlign: 'left' }}>ID</th>
                     <th style={{ textAlign: 'left' }}>이름</th>
                     <th>랭크</th>
-                    <th>클래스</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {itemEntries.slice(0, 200).map(([id, e]) => (
+                  {itemEntries.slice(0, 300).map(([id, e]) => (
                     <tr key={id}>
-                      <td>{id}</td>
-                      <td>{(e as any)?.name ?? id}</td>
+                      <td>{(e as any)?.name}</td>
                       <td style={{ textAlign: 'center' }}>{(e as any)?.rank}</td>
-                      <td style={{ textAlign: 'center' }}>{(e as any)?.class}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="small muted">처음 200개만 표시합니다.</p>
+            <p className="small muted">이름이 있는 아이템만 표시합니다. 처음 300개만 표시합니다.</p>
           </Card>
         </div>
       )}
