@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Chip, Field, Modal } from './ui';
 import { ENGINE_BASE_STATS } from '../lib/data/engineBaseStats';
+import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { applyEngineToBase } from '../lib/nanoka';
 import type { NanokaEngineBase } from '../lib/nanoka';
+import { getCharacterImage, getDiscSetImage } from '../lib/images';
+import { engineIconUrl, engineRank } from '../lib/data/engineImages';
 import {
   CATALOG_NOTE,
   CHARACTER_ELEMENTS,
@@ -26,10 +29,13 @@ export function CharacterCatalogPicker({
   open,
   onClose,
   onPick,
+  recentIds = [],
 }: {
   open: boolean;
   onClose: () => void;
   onPick: (entry: CharacterCatalogEntry) => void | Promise<void>;
+  /** 최근에 고른 캐릭터. 해당 캐릭터를 목록 맨 위에 둔다. */
+  recentIds?: string[];
 }) {
   const [query, setQuery] = useState('');
   const [element, setElement] = useState('전체');
@@ -44,7 +50,15 @@ export function CharacterCatalogPicker({
     setFaction('전체');
   }, [open]);
 
-  const list = useMemo(() => filterCharacters({ query, element, role, faction }), [query, element, role, faction]);
+  const list = useMemo(() => {
+    const filtered = filterCharacters({ query, element, role, faction });
+    if (recentIds.length === 0) return filtered;
+    const rank = (id: string) => {
+      const i = recentIds.indexOf(id);
+      return i < 0 ? recentIds.length : i;
+    };
+    return [...filtered].sort((a, b) => rank(a.id) - rank(b.id));
+  }, [query, element, role, faction, recentIds]);
 
   return (
     <Modal
@@ -133,13 +147,20 @@ export function CharacterCatalogPicker({
                   onClose();
                 }}
               >
-                <div className="row-between">
-                  <strong>{c.name}</strong>
-                  <span className="chip tiny">{c.role}</span>
-                </div>
-                <div className="chip-row" style={{ marginTop: 6 }}>
-                  <span className="chip">{c.element}</span>
-                  <span className="chip">{c.faction}</span>
+                <div className="row" style={{ alignItems: 'flex-start' }}>
+                  <div className="pick-thumb small-thumb">
+                    {getCharacterImage(c.id) ? <img src={getCharacterImage(c.id)} alt="" loading="lazy" /> : <span>?</span>}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="row-between">
+                      <strong>{c.name}</strong>
+                      <span className="chip tiny">{c.role}</span>
+                    </div>
+                    <div className="chip-row" style={{ marginTop: 6 }}>
+                      <span className="chip">{c.element}</span>
+                      <span className="chip">{c.faction}</span>
+                    </div>
+                  </div>
                 </div>
               </button>
             ))}
@@ -170,6 +191,10 @@ export function SetCatalogPicker({
   }, [open]);
   const list = useMemo(() => filterSets({ query, tag }), [query, tag]);
   const existing = useMemo(() => new Set(existingNames.map((n) => n.trim().toLowerCase())), [existingNames]);
+  const effectByName = useMemo(
+    () => new Map(DISC_SET_EFFECTS.map((effect) => [effect.name, effect])),
+    [],
+  );
 
   return (
     <Modal
@@ -233,17 +258,30 @@ export function SetCatalogPicker({
                   onClose();
                 }}
               >
-                <div className="row-between">
-                  <strong>{s.name}</strong>
-                  {existing.has(s.name.toLowerCase()) ? <span className="chip chip-ok tiny">등록됨</span> : null}
-                </div>
-                <div className="chip-row" style={{ marginTop: 6 }}>
-                  {s.tags.map((t) => (
-                    <span className="chip" key={t}>
-                      {t}
-                    </span>
-                  ))}
-                  <span className="chip chip-est tiny">태그 추정</span>
+                <div className="row" style={{ alignItems: 'flex-start' }}>
+                  <div className="pick-thumb small-thumb">
+                    {getDiscSetImage(s.name) ? <img src={getDiscSetImage(s.name)} alt="" loading="lazy" /> : <span>?</span>}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="row-between">
+                      <strong>{s.name}</strong>
+                      {existing.has(s.name.toLowerCase()) ? <span className="chip chip-ok tiny">등록됨</span> : null}
+                    </div>
+                    <div className="chip-row" style={{ marginTop: 6 }}>
+                      {s.tags.map((t) => (
+                        <span className="chip" key={t}>
+                          {t}
+                        </span>
+                      ))}
+                      <span className="chip chip-est tiny">태그 추정</span>
+                    </div>
+                    {effectByName.get(s.name) ? (
+                      <div className="small muted" style={{ marginTop: 6 }}>
+                        <div>2세트: {effectByName.get(s.name)?.twoPiece}</div>
+                        <div style={{ marginTop: 2 }}>4세트: {effectByName.get(s.name)?.fourPieceCondition ?? effectByName.get(s.name)?.fourPiece}</div>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               </button>
             ))}
@@ -263,10 +301,13 @@ export function EngineCatalogPicker({
   open,
   onClose,
   onPick,
+  signatureEngineId,
 }: {
   open: boolean;
   onClose: () => void;
   onPick: (engine: NanokaEngineBase) => void | Promise<void>;
+  /** 캐릭터 전용 엔진. 목록 맨 위에 고정한다. */
+  signatureEngineId?: string;
 }) {
   const [query, setQuery] = useState('');
 
@@ -277,10 +318,17 @@ export function EngineCatalogPicker({
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return ENGINE_BASE_STATS.filter((item) =>
-      q ? item.name.toLowerCase().includes(q) || item.secondary.name.toLowerCase().includes(q) : true,
-    );
-  }, [query]);
+    const filtered = ENGINE_BASE_STATS.filter((item) => {
+      // B급 엔진은 고를 수 없다. 전용 엔진은 등급 정보가 없어도 남긴다.
+      if (item.id !== signatureEngineId && engineRank(item.id) > 0 && engineRank(item.id) < 3) return false;
+      return q ? item.name.toLowerCase().includes(q) || item.secondary.name.toLowerCase().includes(q) : true;
+    });
+    return [...filtered].sort((a, b) => {
+      if (a.id === signatureEngineId) return -1;
+      if (b.id === signatureEngineId) return 1;
+      return a.name.localeCompare(b.name, 'ko');
+    });
+  }, [query, signatureEngineId]);
 
   return (
     <Modal open={open} title="엔진 목록에서 선택" onClose={onClose} wide>
@@ -307,12 +355,22 @@ export function EngineCatalogPicker({
                 onClose();
               }}
             >
-              <div className="row-between">
-                <strong>{item.name}</strong>
-                <span className="chip tiny">{item.baseAtk}</span>
-              </div>
-              <div className="chip-row" style={{ marginTop: 6 }}>
-                <span className="chip">{{ ATK: '공격력', 'CRIT Rate': '치명타 확률', 'CRIT DMG': '치명타 피해', 'Energy Regen': '에너지 자동 회복', HP: 'HP', Impact: '충격력', DEF: '방어력', 'Anomaly Proficiency': '이상 마스터리', 'PEN Ratio': '관통률', 'Anomaly Mastery': '이상 장악력' }[item.secondary.name] ?? item.secondary.name}</span>
+              <div className="row" style={{ alignItems: 'flex-start' }}>
+                <div className="pick-thumb small-thumb">
+                  {engineIconUrl(item.id) ? <img src={engineIconUrl(item.id)} alt="" loading="lazy" /> : <span>?</span>}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="row-between">
+                    <strong>
+                      {item.name}{' '}
+                      {item.id === signatureEngineId ? <span className="chip tiny chip-ok">전용</span> : null}
+                    </strong>
+                    <span className="chip tiny">{item.baseAtk}</span>
+                  </div>
+                  <div className="chip-row" style={{ marginTop: 6 }}>
+                    <span className="chip">{{ ATK: '공격력', 'CRIT Rate': '치명타 확률', 'CRIT DMG': '치명타 피해', 'Energy Regen': '에너지 자동 회복', HP: 'HP', Impact: '충격력', DEF: '방어력', 'Anomaly Proficiency': '이상 마스터리', 'PEN Ratio': '관통률', 'Anomaly Mastery': '이상 장악력' }[item.secondary.name] ?? item.secondary.name}</span>
+                  </div>
+                </div>
               </div>
             </button>
           ))}

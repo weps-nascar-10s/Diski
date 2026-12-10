@@ -3221,6 +3221,23 @@ textarea.input {
   line-height: 1.5;
 }
 
+.preset-card > .stat-grid {
+  margin: 10px 13px 0;
+}
+
+.stat-grid-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stat-grid-compact .stat-value {
+  font-size: 16px;
+}
+
+.preset-card-selected {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
 .preset-card > .chip-row {
   margin: 9px 13px 0;
 }
@@ -3589,7 +3606,7 @@ textarea.input {
   --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
 }
 
-/* ===== 0.6.5 처음 온 사람을 위한 강조 UI ===== */
+/* ===== 0.7.6 처음 온 사람을 위한 강조 UI ===== */
 .hero-start {
   position: relative;
   overflow: hidden;
@@ -3785,4 +3802,168 @@ textarea.input {
 :root[data-theme='white'] .nav-key.active .nav-ico,
 :root[data-theme='white'] .nav-key.active .nav-badge {
   color: #ffffff;
+}
+
+/* ===== 총스탯 전용 화면 ===== */
+.solo-main {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.disk-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 760px) {
+  .disk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.disk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.disk-card .field {
+  gap: 4px;
+}
+
+.disk-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.disk-sub-row .select {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+
+.disk-sub-row .stepper {
+  flex: 0 0 auto;
+}
+
+.disk-sub-row .icon-btn {
+  flex: 0 0 auto;
+}
+
+.solo-main .footer-note {
+  margin-top: 18px;
+}
+
+/* --- 상단 탭 --- */
+.tabbar {
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px 0;
+  overflow-x: auto;
+}
+
+.tab {
+  appearance: none;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab.active {
+  background: rgba(96, 165, 250, 0.18);
+  border-color: rgba(96, 165, 250, 0.7);
+}
+
+/* --- 이미지가 있는 선택 카드 --- */
+.pick-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  border-radius: 10px;
+  padding: 8px;
+  min-width: 0;
+}
+
+.pick-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font-weight: 700;
+}
+
+.pick-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.small-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+}
+
+.readonly-value {
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, 0.12);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hits-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.disk-card.hit-ok {
+  outline: 2px solid rgba(63, 191, 127, 0.8);
+  outline-offset: 1px;
+}
+
+.banner.ok {
+  border-color: rgba(63, 191, 127, 0.7);
+}
+
+@media (max-width: 520px) {
+  .hits-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pick-thumb {
+    width: 48px;
+    height: 48px;
+  }
+
+  .small-thumb {
+    width: 36px;
+    height: 36px;
+  }
 }

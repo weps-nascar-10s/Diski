@@ -180,7 +180,7 @@ export async function fetchEngineBaseStats(id: string, version?: string): Promis
   const data = await res.json();
   const level60 = data.level?.['60'] ?? data.level?.['6'] ?? {};
   const stars5 = data.stars?.['5'] ?? {};
-  const baseAtk = Math.round(
+  const baseAtk = Math.floor(
     (data.base_property?.value ?? 0) * (1 + (level60.rate ?? 0) / 10000 + (stars5.star_rate ?? 0) / 10000),
   );
   const randRate = stars5.rand_rate ?? 0;
@@ -217,10 +217,13 @@ export function applyEngineToBase(base: BaseStats, engine: NanokaEngineBase): Ba
       next.penRate = (next.penRate ?? 0) + (isPercent ? finalSecondary / 100 : finalSecondary);
       break;
     case 'Energy Regen':
-      next.energyRegen = (next.energyRegen ?? 0) + (isPercent ? finalSecondary / 100 : finalSecondary);
+      next.energyRegen = isPercent
+        ? (next.energyRegen ?? 0) * (1 + finalSecondary / 10000)
+        : (next.energyRegen ?? 0) + finalSecondary;
       break;
     case 'Anomaly Mastery':
-      next.anomalyMastery = (next.anomalyMastery ?? 0) + finalSecondary;
+      // 데이터의 value는 기준점(basis point)이라 %로 환산해 기본값에 곱한다.
+      next.anomalyMastery = Math.round((next.anomalyMastery ?? 0) * (1 + finalSecondary / 10000));
       break;
     case 'Anomaly Proficiency':
       next.anomalyProficiency = (next.anomalyProficiency ?? 0) + finalSecondary;

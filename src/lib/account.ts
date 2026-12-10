@@ -1,0 +1,320 @@
+// 계정 상태 저장소 — 프리셋(캐릭터별 여러 개), 마이 디스크, 명중 목표를 한 곳에 보관한다.
+// 기존 총스탯 저장 키(diski.total.v1)와 분리해 데이터를 잃지 않는다.
+
+import { CHARACTER_BASE_STATS } from './data/characterBaseStats';
+import { CHARACTER_CATALOG, type CharacterCatalogEntry } from './catalog';
+import { defaultBuild, normalizeBuild, normalizeDisk } from './build';
+import { SUBSTAT_IDS, emptyBase, makePreset } from './defs';
+import { computeTotalStats, type TotalStats } from './totalStats';
+import type { DiskState, MainStatId, Preset, PresetBuild, SubstatEntry, SubstatId } from './types';
+
+export const ACCOUNT_KEY = 'diski.account.v2';
+export const DEFAULT_CHARACTER = 'secillia';
+
+/** 목표 설정 3방식. */
+export type GoalMode = 'auto' | 'perDisk' | 'total';
+
+export interface Goals {
+  mode: GoalMode;
+  /** 디스크별 목표 명중. */
+  perDisk: number[];
+  /** 전체 목표 명중. 0이면 자동(현재+1). */
+  total: number;
+}
+
+export interface AccountPreset {
+  id: string;
+  name: string;
+  characterId: string;
+  build: PresetBuild;
+  valid: SubstatId[];
+  goals: Goals;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface MyDisk {
+  id: string;
+  name: string | null;
+  slot: number;
+  setId: string | null;
+  mainStat: MainStatId;
+  level: number;
+  initialLines: 3 | 4;
+  substats: SubstatEntry[];
+  /** OCR이 읽은 표시 수치. 없으면 rolls로 계산한다. */
+  values?: Partial<Record<SubstatId, number>>;
+  source: 'camera' | 'screen' | 'manual';
+  createdAt: number;
+}
+
+export interface Account {
+  version: 2;
+  /** 지금 편집 중인 값. */
+  draft: PresetBuild;
+  valid: SubstatId[];
+  goals: Goals;
+  presets: AccountPreset[];
+  myDisks: MyDisk[];
+  /** 유효 부옵션 묶음. 예: 딜러용, 서포터용. */
+  validBundles: ValidBundle[];
+  /** 최근에 고른 캐릭터 id. 최신이 앞이다. */
+  recentCharacters: string[];
+  activePresetId: string | null;
+}
+
+export interface ValidBundle {
+  id: string;
+  name: string;
+  substats: SubstatId[];
+}
+
+export function characterById(id?: string | null): CharacterCatalogEntry | null {
+  if (!id) return null;
+  return CHARACTER_CATALOG.find((c) => c.id === id) ?? null;
+}
+
+/** 역할별 기본 유효 부옵션. 계산기에서 바꿀 수 있다. */
+export function defaultValid(role?: string): SubstatId[] {
+  switch (role) {
+    case '이상':
+      return ['atkPct', 'anomalyMastery', 'penFlat', 'critRate'];
+    case '단조':
+      return ['critRate', 'critDmg', 'defPct'];
+    case '방어':
+      return ['defPct', 'critRate', 'critDmg'];
+    case '강공':
+    case '명파':
+    case '지원':
+    case '격파':
+    default:
+      return ['critRate', 'critDmg', 'atkPct'];
+  }
+}
+
+export const defaultGoals = (): Goals => ({ mode: 'auto', perDisk: [3, 4, 3, 5, 4, 3], total: 0 });
+
+export function draftBuild(characterId = DEFAULT_CHARACTER): PresetBuild {
+  const next = defaultBuild(characterId);
+  // 실제 엔진을 고르기 전에는 전용 엔진을 임의로 넣지 않는다.
+  next.engineId = null;
+  next.set4Id = null;
+  next.set2Id = null;
+  next.coreLevel = 6;
+  next.disks = [1, 2, 3, 4, 5, 6].map((slot) => {
+    const disk = normalizeDisk(undefined, slot);
+    return { ...disk, level: 15 };
+  });
+  return next;
+}
+
+const clampInt = (n: unknown, min: number, max: number, fallback: number): number => {
+  const v = typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : fallback;
+  return Math.max(min, Math.min(max, v));
+};
+
+function normalizeGoals(raw: unknown): Goals {
+  const base = defaultGoals();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Partial<Goals>;
+  const perDisk = Array.isArray(r.perDisk)
+    ? [0, 1, 2, 3, 4, 5].map((i) => clampInt(r.perDisk?.[i], 1, 9, base.perDisk[i]))
+    : base.perDisk;
+  return {
+    mode: r.mode === 'perDisk' || r.mode === 'total' ? r.mode : 'auto',
+    perDisk,
+    total: clampInt(r.total, 0, 54, 0),
+  };
+}
+
+function normalizeValid(raw: unknown, role?: string): SubstatId[] {
+  const list = Array.isArray(raw) ? raw.filter((id): id is SubstatId => SUBSTAT_IDS.includes(id as SubstatId)) : [];
+  return list.length > 0 ? Array.from(new Set(list)) : defaultValid(role);
+}
+
+export function normalizeMyDisk(raw: unknown): MyDisk | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<MyDisk>;
+  const slot = clampInt(r.slot, 1, 6, 1);
+  const disk = normalizeDisk({ ...r, slot }, slot);
+  const values: Partial<Record<SubstatId, number>> = {};
+  if (r.values && typeof r.values === 'object') {
+    for (const id of SUBSTAT_IDS) {
+      const v = (r.values as Partial<Record<SubstatId, number>>)[id];
+      if (typeof v === 'number' && Number.isFinite(v)) values[id] = v;
+    }
+  }
+  return {
+    id: typeof r.id === 'string' && r.id ? r.id : `disk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: typeof r.name === 'string' && r.name ? r.name.slice(0, 60) : null,
+    slot,
+    setId: disk.setId,
+    mainStat: disk.mainStat,
+    level: disk.level,
+    initialLines: disk.initialLines,
+    substats: disk.substats,
+    values: Object.keys(values).length ? values : undefined,
+    source: r.source === 'camera' || r.source === 'screen' ? r.source : 'manual',
+    createdAt: typeof r.createdAt === 'number' ? r.createdAt : Date.now(),
+  };
+}
+
+function normalizePreset(raw: unknown): AccountPreset | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<AccountPreset>;
+  const build = normalizeBuild(r.build);
+  if (!build || !build.characterId) return null;
+  if (!characterById(build.characterId)) return null;
+  const character = characterById(build.characterId);
+  const createdAt = typeof r.createdAt === 'number' ? r.createdAt : Date.now();
+  return {
+    id: typeof r.id === 'string' && r.id ? r.id : `preset-${createdAt}-${Math.random().toString(36).slice(2, 7)}`,
+    name: typeof r.name === 'string' && r.name ? r.name.slice(0, 40) : character?.name ?? '프리셋',
+    characterId: build.characterId,
+    build,
+    valid: normalizeValid(r.valid, character?.role),
+    goals: normalizeGoals(r.goals),
+    createdAt,
+    updatedAt: typeof r.updatedAt === 'number' ? r.updatedAt : createdAt,
+  };
+}
+
+export function createAccount(): Account {
+  return {
+    version: 2,
+    draft: draftBuild(),
+    valid: defaultValid(characterById(DEFAULT_CHARACTER)?.role),
+    goals: defaultGoals(),
+    presets: [],
+    myDisks: [],
+    validBundles: [],
+    recentCharacters: [],
+    activePresetId: null,
+  };
+}
+
+function normalizeValidBundles(raw: unknown): ValidBundle[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const r = item as Partial<ValidBundle>;
+    const substats = Array.isArray(r.substats)
+      ? r.substats.filter((id): id is SubstatId => SUBSTAT_IDS.includes(id as SubstatId))
+      : [];
+    if (substats.length === 0) return [];
+    return [
+      {
+        id: typeof r.id === 'string' && r.id ? r.id : `valid-${Math.random().toString(36).slice(2, 9)}`,
+        name: typeof r.name === 'string' && r.name ? r.name.slice(0, 24) : '내 유효 옵션',
+        substats: Array.from(new Set(substats)),
+      },
+    ];
+  });
+}
+
+function normalizeRecent(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(
+    new Set(raw.filter((id): id is string => typeof id === 'string' && !!characterById(id))),
+  ).slice(0, 8);
+}
+
+/** 저장된 값이나 가져온 파일을 계정 상태로 바꾼다. 잘못된 항목은 버린다. */
+export function normalizeAccount(raw: unknown): Account {
+  const fallback = createAccount();
+  if (!raw || typeof raw !== 'object') return fallback;
+  const parsed = raw as Partial<Account>;
+  const build = normalizeBuild(parsed.draft) ?? fallback.draft;
+  const character = characterById(build.characterId);
+  const presets = Array.isArray(parsed.presets)
+    ? parsed.presets.map(normalizePreset).filter((p): p is AccountPreset => !!p)
+    : [];
+  const myDisks = Array.isArray(parsed.myDisks)
+    ? parsed.myDisks.map(normalizeMyDisk).filter((d): d is MyDisk => !!d)
+    : [];
+  return {
+    version: 2,
+    draft: build,
+    valid: normalizeValid(parsed.valid, character?.role),
+    goals: normalizeGoals(parsed.goals),
+    presets,
+    myDisks,
+    validBundles: normalizeValidBundles(parsed.validBundles),
+    recentCharacters: normalizeRecent(parsed.recentCharacters),
+    activePresetId: typeof parsed.activePresetId === 'string' ? parsed.activePresetId : null,
+  };
+}
+
+export function loadAccount(): Account {
+  const fallback = createAccount();
+  try {
+    const raw = localStorage.getItem(ACCOUNT_KEY);
+    if (!raw) {
+      // 이전 단일 저장 값을 한 번만 옮긴다.
+      const legacy = localStorage.getItem('diski.total.v1');
+      if (legacy) {
+        const parsed = JSON.parse(legacy) as { build?: unknown };
+        const build = normalizeBuild(parsed.build);
+        if (build?.characterId && characterById(build.characterId)) {
+          return { ...fallback, draft: build, valid: defaultValid(characterById(build.characterId)?.role) };
+        }
+      }
+      return fallback;
+    }
+    const parsed = JSON.parse(raw) as Partial<Account>;
+    return normalizeAccount(parsed);
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveAccount(account: Account): void {
+  try {
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+  } catch {
+    // 저장소를 쓸 수 없어도 화면 계산은 계속한다.
+  }
+}
+
+/** 디스크 6개의 세트로 4세트·2세트를 정한다. 같은 세트가 4개 이상이면 4세트, 남은 세트가 2개 이상이면 2세트. */
+export function deriveSets(disks: DiskState[]): { set4Id: string | null; set2Id: string | null; counts: Record<string, number> } {
+  const counts: Record<string, number> = {};
+  for (const disk of disks) {
+    if (disk.setId) counts[disk.setId] = (counts[disk.setId] ?? 0) + 1;
+  }
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const set4Id = sorted.find(([, n]) => n >= 4)?.[0] ?? null;
+  const set2Id = sorted.find(([id, n]) => n >= 2 && id !== set4Id)?.[0] ?? null;
+  return { set4Id, set2Id, counts };
+}
+
+export function buildWithSets(build: PresetBuild): PresetBuild {
+  const disks = [1, 2, 3, 4, 5, 6].map((slot) => normalizeDisk(build.disks?.[slot - 1], slot));
+  const { set4Id, set2Id } = deriveSets(disks);
+  return { ...build, disks, set4Id, set2Id };
+}
+
+export function presetFromBuild(build: PresetBuild, name?: string): Preset {
+  const character = characterById(build.characterId);
+  const preset = makePreset('account-draft', name ?? character?.name ?? '내 캐릭터');
+  const effective = buildWithSets(build);
+  preset.role = character?.role;
+  preset.element = character?.element;
+  preset.build = effective;
+  preset.base = { ...emptyBase(), ...(build.characterId ? CHARACTER_BASE_STATS[build.characterId] : {}) };
+  return preset;
+}
+
+export function statsForBuild(build: PresetBuild): TotalStats {
+  return computeTotalStats(presetFromBuild(build));
+}
+
+export function newId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export const GOAL_MODE_LABEL: Record<GoalMode, string> = {
+  auto: '현재 명중 +1',
+  perDisk: '디스크별 목표',
+  total: '전체 합계 목표',
+};
