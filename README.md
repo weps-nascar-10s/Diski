@@ -2,27 +2,23 @@
 
 젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: **v0.7.6**
+최신 버전: **v0.8.0**
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://diski-net-wd40q1.freebuff.site |
-| Windows (ZIP) | Diski-0.7.6-win.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.7.6/Diski-0.7.6-win.zip |
-| Android (APK) | app-debug.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.7.6/app-debug.apk |
+| Windows (ZIP) | Diski-0.8.0-win.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.8.0/Diski-0.8.0-win.zip |
+| Android (APK) | app-debug.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.8.0/app-debug.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다. 
-웹 버전이 가장 최신(v0.7.6)입니다
+웹 버전이 가장 최신(v0.8.0)입니다
 - 게임 계정·메모리와 연동하지 않습니다. 촬영한 이미지는 서버로 보내지 않고 기기 안에서만 읽습니다
 
 ## 한눈에 보기
 
-Diski는 주요 3개 탭으로 동작합니다.
-
-1. **프리셋** — 내 계정 상태(캐릭터·엔진·디스크 6개)를 그대로 입력·저장합니다.
-2. **계산기** — 명중 목표를 세우고, 딜러는 디스크 교체 시 데미지 변화를 비교합니다.
-3. **마이 디스크** — OCR로 읽은 디스크를 모아 두고, 프리셋·계산기에 바로 넣습니다.
+Diski는 홈·프리셋·계산기·데미지·강습·시뮬·데이터베이스·설정 등 여러 탭으로 동작합니다.
 
 고정값(바꿀 수 없음): 캐릭터 Lv.60, 코어 스킬 F, 디스크 +15, 1~3번 주옵션(HP 2,200 / 공격력 316 / 방어력 184).
 
@@ -83,7 +79,7 @@ npm test        # 단위 테스트
 
 주요 파일:
 
-- `src/App.tsx` — 3개 탭, 계정 상태 로드·저장
+- `src/App.tsx` — 탭 라우팅, 계정/데이터 상태 로드·저장
 - `src/screens/PresetTab.tsx` — 계정 입력, 프리셋, OCR 진입
 - `src/screens/CalculatorTab.tsx` — 명중 3방식, 디스크 비교
 - `src/screens/MyDisksTab.tsx` — 마이 디스크 목록·필터
@@ -99,7 +95,7 @@ npm test        # 단위 테스트
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v0.7.6**입니다. `release/`와 GitHub Releases의 Windows·Android 파일은 이전 화면 기준으로 만든 빌드일 수 있습니다. 웹 버전이 가장 최신입니다.
+현재 버전은 **v0.8.0**입니다. `release/`와 GitHub Releases의 Windows·Android 파일은 이전 화면 기준으로 만든 빌드일 수 있습니다. 웹 버전이 가장 최신입니다.
 
 ## 제한 사항
 
