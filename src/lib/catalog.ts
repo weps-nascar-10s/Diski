@@ -91,7 +91,6 @@ export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
   { id: 'ye-shining', name: '엽빛나', element: '서슬', role: '강공', faction: '운규산', aliases: ['엽빛나', 'Ye Shining'] },
   { id: 'seed', name: '시드', element: '전기', role: '강공', faction: '오볼로스 소대', aliases: ['Seed'] },
   { id: 'sicia', name: '시시아', element: '전기', role: '강공', faction: '도시 관리부', aliases: ['Sicia'] },
-  { id: 'secillia', name: '세실리아', element: '바람', role: '지원', faction: 'AOD', aliases: ['Secilia', '세실리야'] },
   { id: 'pyrois', name: '피로이스', element: '에테르', role: '강공', faction: '파에톤', aliases: ['Pyrois'] },
   { id: 'aria', name: '아리아', element: '에테르', role: '이상', faction: 'AOD', aliases: ['Aria'] },
   { id: 'nangong-wu', name: '남궁우', element: '에테르', role: '격파', faction: 'AOD', aliases: ['Nangong Wu'] },

@@ -58,62 +58,6 @@ export interface BaseStats {
   impulsePower: number;
 }
 
-export type BuildStatId =
-  | 'atkPct'
-  | 'atkFlat'
-  | 'hpPct'
-  | 'hpFlat'
-  | 'defPct'
-  | 'defFlat'
-  | 'impactPct'
-  | 'critRate'
-  | 'critDmg'
-  | 'penRate'
-  | 'anomalyMastery'
-  | 'anomalyProficiency'
-  | 'energyPct'
-  | 'dmgPct'
-  | 'normalDmgPct'
-  | 'dazePct'
-  | 'elementDmg';
-
-/** 프리셋에 직접 더하는 추가 효과. 엔진 패시브·코어 패시브·파티 버프를 수동으로 보완한다. */
-export interface PresetBuff {
-  id: string;
-  label: string;
-  stat: BuildStatId;
-  value: number;
-}
-
-/** 프리셋이 저장하는 캐릭터 빌드. 없으면 구버전 프리셋으로 취급한다. */
-export interface PresetBuild {
-  /** 카탈로그 캐릭터 id. 1671 같은 Nanoka 숫자 id가 아니다. */
-  characterId?: string;
-  engineId?: string | null;
-  /** 엔진 중첩(1~5). */
-  engineRank?: number;
-  /** 돌파 0~6. */
-  mindscape?: number;
-  /** 핵심 패시브 0~6. */
-  coreLevel?: number;
-  /** 추가 능력 발동. 조건부 효과는 기본 발동이다. */
-  additionalAbility?: boolean;
-  /** 4세트 효과 id(Nanoka 숫자 id). */
-  set4Id?: string | null;
-  /** 2세트 효과 id(Nanoka 숫자 id). */
-  set2Id?: string | null;
-  /** 조건부 4세트를 최대 중첩으로 계산한다. */
-  conditional?: boolean;
-  /** 1~6번 디스크. 길이가 6보다 짧으면 빈 디스크로 보정한다. */
-  disks?: DiskState[];
-  /** 마을 치명타 확률 목표(%). */
-  critTarget?: number;
-  /** 수동 추가 효과. */
-  buffs?: PresetBuff[];
-  /** 디스크 밖에서 오는 속성 피해 보너스(%). */
-  elementDmgBonus?: number;
-}
-
 export interface Preset {
   id: string;
   name: string;
@@ -122,8 +66,6 @@ export interface Preset {
   role?: string;
   /** 카탈로그 기준 속성. */
   element?: string;
-  /** 캐릭터·엔진·세트·돌파를 저장하는 새 빌드. 구버전 프리셋에는 없다. */
-  build?: PresetBuild;
   base: BaseStats;
   weights: Record<SubstatId, number>;
   valid: SubstatId[];
