@@ -28,7 +28,7 @@ jobs:
       - name: Install NSIS
         run: choco install nsis -y
       - name: Build installer
-        run: makensis electron/installer.nsi
+        run: cd electron && makensis installer.nsi
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
@@ -46,7 +46,14 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
-      - run: npm run android:debug
+      - name: Build Android APK (retry on Maven rate limit)
+        run: |
+          for i in 1 2 3; do
+            if npm run android:debug; then exit 0; fi
+            echo "Attempt $i failed; retrying in 60s..."
+            sleep 60
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
