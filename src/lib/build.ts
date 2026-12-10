@@ -2,7 +2,7 @@ import { SLOT_MAIN_STATS, SUBSTAT_IDS } from './defs';
 import { DISC_SET_EFFECTS, type DiscSetEffect } from './data/discSetEffects';
 import { SET_CATALOG } from './catalog';
 import { ENGINE_BASE_STATS } from './data/engineBaseStats';
-import type { DiskState, MainStatId, Preset, PresetBuild, PresetBuff } from './types';
+import type { DiskState, MainStatId, Preset, PresetBuild, PresetBuff, SubstatId } from './types';
 import type { NanokaEngineBase } from './nanoka';
 
 // 캐릭터별 전용 W-엔진. S급은 각 캐릭터의 모티브 엔진, A급은 A급 전용 엔진이다.
@@ -98,13 +98,21 @@ export const BUILD_STAT_LABELS: Record<string, string> = {
 
 export function emptyDisk(slot: number): DiskState {
   const safeSlot = Math.max(1, Math.min(6, Math.round(slot)));
+  const mainStat = SLOT_MAIN_STATS[safeSlot][0];
+  // 부옵션은 항상 4줄이 기본이므로 4개를 미리 채운다 (주옵션과 중복 제외).
+  const defaults: SubstatId[] = [];
+  for (const s of SUBSTAT_IDS) {
+    if (s === mainStat) continue;
+    if (defaults.length >= 4) break;
+    defaults.push(s);
+  }
   return {
     slot: safeSlot,
-    mainStat: SLOT_MAIN_STATS[safeSlot][0],
+    mainStat,
     level: 0,
     initialLines: 4,
     setId: null,
-    substats: [],
+    substats: defaults.map((id) => ({ id, rolls: 0 })),
   };
 }
 
