@@ -32,45 +32,41 @@ export default function HomeScreen() {
         </div>
       </div>
 
-      <Card
-        title="다음 할 일"
-        subtitle="지금 상태에서 하나만 하면 됩니다."
-        right={<span className="chip">{!preset ? '1 / 3' : data.records.length === 0 ? '2 / 3' : '3 / 3'}</span>}
-      >
-        {!preset ? (
-          <div className="stack">
-            <p className="small" style={{ margin: 0 }}>
-              <b>1단계 · 캐릭터를 고릅니다.</b> 캐릭터를 고르면 유효 옵션과 목표가 자동으로 준비됩니다.
-            </p>
-            <div className="btn-row">
-              <Button variant="primary" onClick={() => setCharOpen(true)}>캐릭터 고르기</Button>
-              <Button variant="ghost" onClick={startPreset}>빈 프리셋으로 시작</Button>
-            </div>
+      <section className="hero-start" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <span className="hero-kicker">처음 오셨나요?</span>
+          <h2 id="hero-title">이 순서대로만 하면 됩니다.</h2>
+          <p>캐릭터를 고르고, 디스크를 읽고, 결과를 확인하세요. 지금 상태에서 필요한 단계는 하나뿐입니다.</p>
+        </div>
+        <div className="start-steps">
+          <div className={`start-step ${!preset ? 'start-step-active' : 'start-step-done'}`}>
+            <span className="start-step-no">1</span>
+            <strong>캐릭터 고르기</strong>
+            <p>캐릭터를 고르면 유효 옵션과 목표가 자동으로 준비됩니다.</p>
+            <Button variant="primary" onClick={() => setCharOpen(true)}>캐릭터 고르기</Button>
           </div>
-        ) : data.records.length === 0 ? (
-          <div className="stack">
-            <p className="small" style={{ margin: 0 }}>
-              <b>2단계 · 카메라로 디스크를 읽습니다.</b> “카메라 OCR”에서 엔진을 불러오고 카메라를 켜세요.
-            </p>
-            <div className="btn-row">
-              <Button variant="primary" onClick={() => navigate('ocr')}>카메라로 디스크 읽기</Button>
-              <Button variant="ghost" onClick={() => navigate('calculator')}>직접 입력하기</Button>
-            </div>
+          <div className={`start-step ${preset && data.records.length === 0 ? 'start-step-active' : preset ? 'start-step-done' : ''}`}>
+            <span className="start-step-no">2</span>
+            <strong>디스크 읽기</strong>
+            <p>카메라를 켜고 디스크 상세 화면을 비춥니다. 스크린샷도 됩니다.</p>
+            <Button variant="primary" onClick={() => navigate('ocr')}>카메라 OCR 열기</Button>
           </div>
-        ) : (
-          <div className="stack">
-            <p className="small" style={{ margin: 0 }}>
-              <b>3단계 · 계산기에서 판정을 봅니다.</b> 유효 명중·달성 확률·점수를 확인하고 기록을 저장하세요.
-            </p>
-            <div className="btn-row">
-              <Button variant="primary" onClick={() => navigate('calculator')}>계산기 열기</Button>
-              <Button variant="ghost" onClick={() => navigate('records')}>저장한 기록 보기</Button>
-            </div>
+          <div className={`start-step ${preset && data.records.length > 0 ? 'start-step-active' : ''}`}>
+            <span className="start-step-no">3</span>
+            <strong>결과 확인</strong>
+            <p>유효 명중·달성 확률·점수를 보고 기록을 저장합니다.</p>
+            <Button variant="primary" onClick={() => navigate('calculator')}>계산기 열기</Button>
           </div>
-        )}
-      </Card>
+        </div>
+        <div className="hero-foot">
+          <Button variant="ghost" onClick={startPreset}>빈 프리셋으로 시작</Button>
+          <Button variant="ghost" onClick={() => setCharOpen(true)}>캐릭터 목록 보기</Button>
+          <span className="hero-note">{!preset ? '1 / 3 단계' : data.records.length === 0 ? '2 / 3 단계' : '3 / 3 단계'}</span>
+        </div>
+      </section>
 
       <Card
+        className="card-emphasis"
         title="처음이세요? 이 순서만 따라 하세요"
         subtitle="잘 모르면 버튼만 누르면 됩니다. 5단계면 카메라로 디스크를 읽고 계산까지 끝납니다."
         right={
@@ -191,18 +187,18 @@ export default function HomeScreen() {
           )}
         </Card>
 
-        <Card title="빠른 시작">
+        <Card className="card-emphasis" title="빠른 시작">
           <div className="stack">
-            <Button full onClick={() => navigate('calculator')}>
+            <Button full variant="primary" onClick={() => navigate('calculator')}>
               계산기 — 디스크 판정
             </Button>
-            <Button full onClick={() => navigate('damage')}>
+            <Button full variant="primary" onClick={() => navigate('damage')}>
               강습 계산기 — 데미지 비교
             </Button>
-            <Button full onClick={() => navigate('planner')}>
+            <Button full variant="good" onClick={() => navigate('planner')}>
               플래너 — 손익분기·스탑 포인트
             </Button>
-            <Button full onClick={() => navigate('sim')}>
+            <Button full variant="ghost" onClick={() => navigate('sim')}>
               시뮬레이션 — 수동/자동/반복
             </Button>
             <Button full variant="ghost" onClick={() => navigate('records')}>

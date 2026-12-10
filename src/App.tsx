@@ -24,6 +24,8 @@ import DiskCompareScreen from './screens/DiskCompareScreen';
 import InfoAnalysisScreen from './screens/InfoAnalysisScreen';
 
 const SIMPLE_KEYS = new Set(['', 'presets', 'ocr', 'calculator', 'damage', 'records', 'settings']);
+const NAV_START_KEYS = new Set(['', 'presets', 'ocr', 'calculator', 'damage']);
+const NAV_KEY_ACTIONS = new Set(['presets', 'ocr', 'calculator', 'damage']);
 
 const NAV = [
   { key: '', label: '홈', ico: '🏠' },
@@ -220,24 +222,36 @@ export default function App() {
             </button>
           </div>
           <div className="nav-section-label">{data.settings.simpleMode ? '간단 메뉴' : 'MAIN TERMINAL'}</div>
-          {(data.settings.simpleMode ? NAV.filter((n) => SIMPLE_KEYS.has(n.key)) : NAV).map((n) => {
-            const badge = badgeFor(n.key);
-            return (
-              <button
-                key={n.key || 'home'}
-                className={`nav-item ${isActive(n.key) ? 'active' : ''}`}
-                onClick={() => go(n.key)}
-                aria-label={n.label}
-                title={navCollapsed ? n.label : undefined}
-              >
-                <span className="nav-ico" aria-hidden="true">
-                  {n.ico}
-                </span>
-                <span className="nav-label">{n.label}</span>
-                {badge > 0 && <span className="nav-badge">{badge > 99 ? '99+' : badge}</span>}
-              </button>
-            );
-          })}
+          {(() => {
+            const visible = data.settings.simpleMode ? NAV.filter((n) => SIMPLE_KEYS.has(n.key)) : NAV;
+            const groups = [
+              { label: '시작하기', items: visible.filter((n) => NAV_START_KEYS.has(n.key)) },
+              { label: '도구', items: visible.filter((n) => !NAV_START_KEYS.has(n.key)) },
+            ];
+            return groups.map((group) => group.items.length === 0 ? null : (
+              <React.Fragment key={group.label}>
+                <div className="nav-group-label">{group.label}</div>
+                {group.items.map((n) => {
+                  const badge = badgeFor(n.key);
+                  return (
+                    <button
+                      key={n.key || 'home'}
+                      className={`nav-item ${isActive(n.key) ? 'active' : ''} ${NAV_KEY_ACTIONS.has(n.key) ? 'nav-key' : ''}`}
+                      onClick={() => go(n.key)}
+                      aria-label={n.label}
+                      title={navCollapsed ? n.label : undefined}
+                    >
+                      <span className="nav-ico" aria-hidden="true">
+                        {n.ico}
+                      </span>
+                      <span className="nav-label">{n.label}</span>
+                      {badge > 0 && <span className="nav-badge">{badge > 99 ? '99+' : badge}</span>}
+                    </button>
+                  );
+                })}
+              </React.Fragment>
+            ));
+          })()}
           <div className="nav-foot">
             <span className="nav-foot-dot" aria-hidden="true" />
             <span className="nav-foot-text">LOCAL DATA ONLY</span>
@@ -247,7 +261,7 @@ export default function App() {
           )}
           <button
             type="button"
-            className="nav-item nav-mode"
+            className={`nav-item nav-mode ${data.settings.simpleMode ? 'nav-mode-advanced' : ''}`}
             onClick={() => setSettings({ simpleMode: !data.settings.simpleMode })}
             title={data.settings.simpleMode ? '모든 메뉴를 보여 줍니다' : '자주 쓰는 메뉴만 보여 줍니다'}
           >

@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Chip, Field } from '../components/ui';
+import React, { useEffect, useState } from 'react';
+import { Button, Card, Chip } from '../components/ui';
 import { getNanokaVersion } from '../lib/nanoka';
 
 type IndexMap = Record<string, any>;
@@ -10,7 +10,6 @@ interface NanokaData {
   weapon: IndexMap | null;
   equipment: IndexMap | null;
   bangboo: IndexMap | null;
-  boss: IndexMap | null;
   item: IndexMap | null;
   hollow: { tpp: IndexMap; card: IndexMap; gg: IndexMap; resonium: IndexMap } | null;
   achievement: any | null;
@@ -21,7 +20,6 @@ const ROOT_ENTITIES: { key: keyof NanokaData; path: string }[] = [
   { key: 'weapon', path: 'weapon.json' },
   { key: 'equipment', path: 'equipment.json' },
   { key: 'bangboo', path: 'bangboo.json' },
-  { key: 'boss', path: 'boss.json' },
 ];
 
 const ELEMENT_MAP: Record<number, string> = {
@@ -76,36 +74,6 @@ function BarChart({ data, title }: { data: Record<string, number>; title: string
   );
 }
 
-function bossStageHp(detail: any): { stage: string; hp: number; rank: string }[] {
-  const out: { stage: string; hp: number; rank: string }[] = [];
-  const modes = detail?.modes ?? [];
-  for (const m of modes) {
-    const zones = m?.zone ?? {};
-    for (const [zid, z] of Object.entries(zones)) {
-      const rooms = (z as any)?.layer_room ?? {};
-      for (const [rid, room] of Object.entries(rooms)) {
-        const ml = (room as any)?.monster_list ?? {};
-        for (const [vid, mon] of Object.entries(ml)) {
-          const hp = (mon as any)?.stats?.hp;
-          if (typeof hp === 'number') {
-            out.push({
-              stage: `${(z as any)?.name ?? zid} · ${(mon as any)?.name ?? vid}`,
-              hp,
-              rank: `S ${(z as any)?.s_rank_goal ?? ''} / A ${(z as any)?.a_rank_goal ?? ''}`,
-            });
-          }
-        }
-      }
-    }
-  }
-  return out;
-}
-
-function maxBossHp(detail: any): number {
-  const stages = bossStageHp(detail);
-  return stages.reduce((m, s) => Math.max(m, s.hp), 0);
-}
-
 export default function InfoAnalysisScreen() {
   const [versions, setVersions] = useState<string[]>([]);
   const [version, setVersion] = useState<string>('');
@@ -113,9 +81,6 @@ export default function InfoAnalysisScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<string>('overview');
-  const [bossDetails, setBossDetails] = useState<Record<string, any>>({});
-  const [selectedBoss, setSelectedBoss] = useState<string | null>(null);
-  const [bossLoading, setBossLoading] = useState(false);
 
   useEffect(() => {
     getNanokaVersion().then((v) => {
@@ -160,54 +125,12 @@ export default function InfoAnalysisScreen() {
     if (version) loadAll(version);
   }, [version]);
 
-  // background fetch boss details for HP chart
-  useEffect(() => {
-    if (!data?.boss) return;
-    const ids = Object.keys(data.boss);
-    let cancelled = false;
-    (async () => {
-      const entries = await Promise.all(
-        ids.map(async (id) => {
-          try {
-            const res = await fetch(`https://static.nanoka.cc/zzz/${version}/ko/boss/${id}.json`);
-            if (!res.ok) return [id, null] as const;
-            return [id, await res.json()] as const;
-          } catch {
-            return [id, null] as const;
-          }
-        }),
-      );
-      if (cancelled) return;
-      setBossDetails((prev) => {
-        const next = { ...prev };
-        for (const [id, d] of entries) if (d) next[id] = d;
-        return next;
-      });
-    })();
-    return () => { cancelled = true; };
-  }, [data?.boss, version]);
-
-  const loadBossDetail = async (id: string) => {
-    setSelectedBoss(id);
-    if (bossDetails[id]) return;
-    setBossLoading(true);
-    try {
-      const res = await fetch(`https://static.nanoka.cc/zzz/${version}/ko/boss/${id}.json`);
-      if (res.ok) {
-        const d = await res.json();
-        setBossDetails((prev) => ({ ...prev, [id]: d }));
-      }
-    } catch {}
-    setBossLoading(false);
-  };
-
   const views = [
     { id: 'overview', label: '개요' },
     { id: 'characters', label: '에이전트' },
     { id: 'weapons', label: 'W-엔진' },
     { id: 'equipment', label: '디스크 세트' },
     { id: 'bangboo', label: '방부' },
-    { id: 'assault', label: '강습전 분석' },
     { id: 'items', label: '아이템' },
   ];
 
@@ -228,27 +151,9 @@ export default function InfoAnalysisScreen() {
     : [];
   const itemByRank = countBy(itemEntries, ([, e]) => `랭크 ${(e as any)?.rank ?? '?'}`);
 
-  const bossEntries = data?.boss ? Object.entries(data.boss) : [];
-  const sortedBosses = [...bossEntries].sort((a, b) => {
-    const ta = (a[1] as any)?.live_begin ?? (a[1] as any)?.begin ?? '';
-    const tb = (b[1] as any)?.live_begin ?? (b[1] as any)?.begin ?? '';
-    return String(ta).localeCompare(String(tb));
-  });
-
-  const bossHpChart: Record<string, number> = {};
-  for (const [id, d] of Object.entries(bossDetails)) {
-    const hp = maxBossHp(d);
-    if (hp > 0) {
-      const begin = (data?.boss?.[id] as any)?.live_begin ?? id;
-      bossHpChart[`${id} (${String(begin).slice(0, 10)})`] = hp;
-    }
-  }
-
-  const nf = (n: number) => Number.isFinite(n) ? n.toLocaleString('ko-KR') : '—';
-
   return (
     <div className="stack">
-      <Card title="정보 분석 (Nanoka 데이터)" subtitle="zzz.nanoka.cc 정적 데이터를 가져와 분석합니다.">
+      <Card className="card-emphasis" title="정보 분석 · 데이터 목록" subtitle="에이전트·W-엔진·디스크 세트·방부·아이템만 봅니다. 강습전·시유·시뮬레이션·몬스터는 이 화면에서 뺐습니다.">
         <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
           <div>
             <strong>버전:</strong>{' '}
@@ -270,7 +175,6 @@ export default function InfoAnalysisScreen() {
               ['W-엔진', weaponEntries.length],
               ['디스크 세트', data.equipment ? Object.keys(data.equipment).length : 0],
               ['방부', data.bangboo ? Object.keys(data.bangboo).length : 0],
-              ['강습 시즌', bossEntries.length],
               ['아이템', itemEntries.length],
             ].map(([label, count]) => (
               <Chip key={String(label)} tone="est">{label} {count}</Chip>
@@ -385,70 +289,6 @@ export default function InfoAnalysisScreen() {
             ))}
           </div>
         </Card>
-      )}
-
-      {!loading && data && view === 'assault' && (
-        <div className="stack">
-          <Card title="강습전 시즌 분석" subtitle={`총 ${bossEntries.length}개 시즌. 시즌별 보스 체력은 Nanoka 보스 상세에서 가져옵니다.`}>
-            <BarChart data={bossHpChart} title="시즌별 최대 보스 체력" />
-            <p className="small muted">보스 상세가 모두 불러와지면 그래프가 채워집니다 ({Object.keys(bossDetails).length}/{bossEntries.length}).</p>
-          </Card>
-          <Card title="시즌 목록">
-            <div style={{ overflowX: 'auto', maxHeight: 320, overflowY: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left' }}>ID</th>
-                    <th>시즌</th>
-                    <th>시작</th>
-                    <th>종료</th>
-                    <th>타입</th>
-                    <th>상세</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedBosses.map(([id, e], i) => (
-                    <tr key={id}>
-                      <td>{id}</td>
-                      <td style={{ textAlign: 'center' }}>S{i + 1}</td>
-                      <td style={{ textAlign: 'center' }}>{String((e as any)?.live_begin ?? (e as any)?.begin ?? '').slice(0, 10)}</td>
-                      <td style={{ textAlign: 'center' }}>{String((e as any)?.live_end ?? (e as any)?.end ?? '').slice(0, 10)}</td>
-                      <td style={{ textAlign: 'center' }}>{(e as any)?.zone_type}</td>
-                      <td style={{ textAlign: 'center' }}>
-                        <Button size="sm" variant="ghost" onClick={() => loadBossDetail(id)}>보기</Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-          {selectedBoss && (
-            <Card title={`시즌 ${selectedBoss} 상세`} subtitle={bossLoading ? '불러오는 중...' : ''}>
-              {bossDetails[selectedBoss] ? (
-                <div className="stack">
-                  {bossStageHp(bossDetails[selectedBoss]).map((s, i) => (
-                    <div key={i} className="damage-line">
-                      <span>{s.stage}</span>
-                      <strong>HP {nf(s.hp)}</strong>
-                      <small>{s.rank}</small>
-                    </div>
-                  ))}
-                  {(bossDetails[selectedBoss]?.boss_adjust) && (
-                    <details>
-                      <summary>보스 조정 계수 (boss_adjust)</summary>
-                      <pre style={{ fontSize: 11, maxHeight: 200, overflow: 'auto' }}>
-                        {JSON.stringify(bossDetails[selectedBoss].boss_adjust, null, 2)}
-                      </pre>
-                    </details>
-                  )}
-                </div>
-              ) : (
-                <p className="small muted">상세 데이터가 없습니다.</p>
-              )}
-            </Card>
-          )}
-        </div>
       )}
 
       {!loading && data && view === 'items' && (
