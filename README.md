@@ -5,6 +5,18 @@
 - 버전: **v0.7.6**
 - 웹: https://diski-net-wd40q1.freebuff.site
 - 미리보기: https://diski-net-wd40q1-preview.freebuff.site
+
+## 다운로드
+
+| 플랫폼 | 파일 | 링크 |
+|---|---|---|
+| 웹 (Freebuff) | 브라우저에서 바로 사용 | https://diski-net-wd40q1.freebuff.site |
+| Windows (EXE) | Diski-0.6.2-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/Diski-0.6.2-setup.exe |
+| Android (APK) | Diski-0.6.2-debug.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/Diski-0.6.2-debug.apk |
+| Windows (ZIP) | windows.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/windows.zip |
+| Android (ZIP) | android.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/android.zip |
+
+모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다. 웹 버전이 가장 최신(v0.7.6)입니다.
 - 게임 계정·메모리와 연동하지 않습니다. 촬영한 이미지는 서버로 보내지 않고 기기 안에서만 읽습니다.
 
 ## 한눈에 보기
