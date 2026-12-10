@@ -9,10 +9,8 @@
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://diski-net-wd40q1.freebuff.site |
-| Windows (EXE) | Diski-0.6.2-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/Diski-0.6.2-setup.exe |
-| Android (APK) | Diski-0.6.2-debug.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/Diski-0.6.2-debug.apk |
-| Windows (ZIP) | windows.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/windows.zip |
-| Android (ZIP) | android.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.6.2-downloads/android.zip |
+| Windows (ZIP) | Diski-0.7.6-win.zip | https://github.com/weps-nascar-10s/Diski/releases/download/v0.7.6/Diski-0.7.6-win.zip |
+| Android (APK) | app-debug.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.7.6/app-debug.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다. 
 웹 버전이 가장 최신(v0.7.6)입니다
