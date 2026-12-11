@@ -232,7 +232,7 @@ export function makeSettings(): Settings {
     ocrCaptureConsent: false,
     showEstChips: true,
     reducedMotion: false,
-    simpleMode: true,
+    simpleMode: false,
   };
 }
 

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag name to release (e.g. v0.8.5)'
+        description: 'Tag name to release (e.g. v1.0.0)'
         required: true
-        default: 'v0.8.5'
+        default: 'v1.0.0'
 
 permissions:
   contents: write
@@ -30,20 +30,21 @@ jobs:
         run: choco install nsis --no-progress -y
       - name: Build Windows installer
         shell: pwsh
+        working-directory: electron
         run: |
           $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (-not (Test-Path $makensis)) { throw 'makensis not found' }
-          & $makensis electron/installer.nsi
+          & $makensis installer.nsi
       - name: Check installer
         shell: pwsh
         run: |
-          if (-not (Test-Path 'release/Diski-0.8.5-setup.exe')) {
+          if (-not (Test-Path 'release/Diski-1.0.0-setup.exe')) {
             throw 'Windows installer not found in release/'
           }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: release/Diski-0.8.5-setup.exe
+          path: release/Diski-1.0.0-setup.exe
 
   build-android:
     runs-on: ubuntu-latest
@@ -68,11 +69,11 @@ jobs:
           done
           exit 1
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Diski-0.8.5.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Diski-1.0.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: android/app/build/outputs/apk/debug/Diski-0.8.5.apk
+          path: android/app/build/outputs/apk/debug/Diski-1.0.0.apk
 
   release:
     needs: [build-windows, build-android]

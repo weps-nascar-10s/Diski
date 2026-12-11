@@ -5,6 +5,7 @@ import CalculatorTab from './screens/CalculatorTab';
 import MyDisksTab from './screens/MyDisksTab';
 import DiskEnhanceTab from './screens/DiskEnhanceTab';
 import PerformanceCompareTab, { type CompareViewState } from './screens/PerformanceCompareTab';
+import SettingsTab from './screens/SettingsTab';
 import { Button } from './components/ui';
 import { loadAccount, saveAccount, type Account } from './lib/account';
 import { loadMenuPosition, saveMenuPosition, type MenuPosition } from './lib/uiPrefs';
@@ -15,9 +16,12 @@ import {
   MyDiskIcon,
   EnhanceIcon,
   CompareIcon,
+  SettingsIcon,
 } from './components/TabIcons';
 
-type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'compare';
+type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'compare' | 'settings';
+
+const SIMPLE_TABS = new Set<TabId>(['home', 'preset', 'calc', 'enhance', 'settings']);
 
 const TABS: { id: TabId; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'home', label: '홈', Icon: HomeIcon },
@@ -26,6 +30,7 @@ const TABS: { id: TabId; label: string; Icon: React.ComponentType<{ className?: 
   { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
   { id: 'enhance', label: '강화도우미', Icon: EnhanceIcon },
   { id: 'compare', label: '디스크 비교', Icon: CompareIcon },
+  { id: 'settings', label: '설정', Icon: SettingsIcon },
 ];
 
 const AUTOSAVE_KEY = 'diski.autosave';
@@ -92,6 +97,22 @@ export default function App() {
     if (autoSave) saveAccount(account);
   }, [account, autoSave]);
 
+  // 설정은 자동 저장이 꺼져 있어도 즉시 보관한다.
+  useEffect(() => {
+    saveAccount(account);
+  }, [account.settings]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = account.settings.theme;
+    root.dataset.motion = account.settings.reducedMotion ? 'reduced' : 'normal';
+    root.dataset.chart = account.settings.chartAnimate ? 'on' : 'off';
+  }, [account.settings]);
+
+  useEffect(() => {
+    if (account.settings.simpleMode && !SIMPLE_TABS.has(tab)) setTab('home');
+  }, [account.settings.simpleMode, tab]);
+
   // 새로고침은 sessionStorage 표시로 구분한다. 새로고침에서는 이전 화면을 복원하지 않는다.
   useEffect(() => {
     let isRefresh = false;
@@ -121,16 +142,25 @@ export default function App() {
     if (tab !== 'compare') setCompareDiskId(null);
   }, [tab]);
 
-  const toggleAutoSave = () => {
-    setAutoSave((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(AUTOSAVE_KEY, next ? 'on' : 'off');
-      } catch {
-        // 저장이 막힌 브라우저에서는 이번 화면에서만 바뀝니다.
-      }
-      return next;
-    });
+  const setAutoSaveValue = (next: boolean) => {
+    setAutoSave(next);
+    try {
+      localStorage.setItem(AUTOSAVE_KEY, next ? 'on' : 'off');
+    } catch {
+      // 저장이 막힌 브라우저에서는 이번 화면에서만 바뀝니다.
+    }
+  };
+
+  const toggleAutoSave = () => setAutoSaveValue(!autoSave);
+
+  const replaceAccount = (next: Account) => {
+    setAccount(next);
+    saveAccount(next);
+  };
+
+  const reloadAccount = () => {
+    setAccount(loadAccount());
+    setMenuPosition(loadMenuPosition());
   };
 
   const changeMenuPosition = (next: MenuPosition) => {
@@ -185,7 +215,7 @@ export default function App() {
         <div className="nav-head">
           <b>Diski</b>
         </div>
-        {TABS.map((item) => (
+        {(account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS).map((item) => (
           <button
             key={item.id}
             className={`nav-item ${tab === item.id ? 'active' : ''}`}
@@ -245,9 +275,7 @@ export default function App() {
       </header>
 
       <main className="main solo-main">
-        {tab === 'home' ? (
-          <HomeTab menuPosition={menuPosition} onMenuPositionChange={changeMenuPosition} />
-        ) : null}
+        {tab === 'home' ? <HomeTab /> : null}
         {tab === 'preset' ? (
           <PresetTab
             account={account}
@@ -276,6 +304,19 @@ export default function App() {
             initialDiskId={compareDiskId}
             initialState={compareState}
             onStateChange={setCompareState}
+          />
+        ) : null}
+        {tab === 'settings' ? (
+          <SettingsTab
+            account={account}
+            onChange={patch}
+            onReplace={replaceAccount}
+            onReload={reloadAccount}
+            onNavigate={(next) => setTab(next)}
+            autoSave={autoSave}
+            onAutoSaveChange={setAutoSaveValue}
+            menuPosition={menuPosition}
+            onMenuPositionChange={changeMenuPosition}
           />
         ) : null}
         <p className="footer-note">

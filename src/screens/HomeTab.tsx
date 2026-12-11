@@ -1,6 +1,5 @@
 import React from 'react';
-import { Card, Chip, Field, Segment } from '../components/ui';
-import { MENU_POSITION_OPTIONS, type MenuPosition } from '../lib/uiPrefs';
+import { Card, Chip } from '../components/ui';
 import {
   HomeIcon,
   PresetIcon,
@@ -8,6 +7,7 @@ import {
   MyDiskIcon,
   EnhanceIcon,
   CompareIcon,
+  SettingsIcon,
 } from '../components/TabIcons';
 
 const TAB_GUIDE = [
@@ -17,6 +17,7 @@ const TAB_GUIDE = [
   { Icon: MyDiskIcon, name: '마이 디스크', desc: '디스크를 읽어 모아 두고, 프리셋에 넣거나 디스크 비교 탭에서 씁니다.' },
   { Icon: EnhanceIcon, name: '강화도우미', desc: '디스크를 읽고 목표 명중에 도달할 확률을 계산합니다.' },
   { Icon: CompareIcon, name: '디스크 비교', desc: '프리셋의 디스크 하나를 마이 디스크로 바꿔 실제 스탯과 강습전 피해 지수를 비교합니다.' },
+  { Icon: SettingsIcon, name: '설정', desc: '테마·메뉴 위치·자동 저장·백업·초기화를 한곳에서 바꿉니다.' },
 ];
 
 const GLOSSARY = [
@@ -56,13 +57,7 @@ const METHODS = [
   { name: '글자', desc: '이미 읽은 글자를 붙여넣기' },
 ];
 
-export default function HomeTab({
-  menuPosition,
-  onMenuPositionChange,
-}: {
-  menuPosition: MenuPosition;
-  onMenuPositionChange: (value: MenuPosition) => void;
-}) {
+export default function HomeTab() {
   return (
     <div className="stack home">
       <Card
@@ -93,7 +88,7 @@ export default function HomeTab({
             </div>
           </div>
           <div className="home-meta">
-            <Chip tone="ok">v0.8.5</Chip>
+            <Chip tone="ok">v1.0.0</Chip>
             <span>젠레스 존 제로 3.4 버전 데이터 기준</span>
           </div>
         </div>
@@ -189,17 +184,6 @@ export default function HomeTab({
             <b> 파일로 내보내기</b>로 백업하세요.
           </p>
         </div>
-      </Card>
-
-      <Card title="화면 설정" subtitle="메뉴 버튼 위치를 고릅니다. 기본값은 왼쪽 위입니다.">
-        <Field label="메뉴 버튼 위치" hint="오른쪽 위는 오른쪽에서, 아래 중앙은 아래에서 탭 목록이 열립니다.">
-          <Segment
-            value={menuPosition}
-            options={MENU_POSITION_OPTIONS}
-            onChange={onMenuPositionChange}
-            ariaLabel="메뉴 버튼 위치"
-          />
-        </Field>
       </Card>
 
       <Card title="제한 사항·주의" subtitle="정확도와 계산 조건입니다.">

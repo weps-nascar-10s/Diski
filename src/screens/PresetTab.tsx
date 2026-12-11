@@ -264,6 +264,7 @@ export default function PresetTab({
         myDisks: account.myDisks,
         validBundles: account.validBundles,
         recentCharacters: account.recentCharacters,
+        settings: account.settings,
       },
       null,
       2,
@@ -295,6 +296,7 @@ export default function PresetTab({
         validBundles: next.validBundles,
         recentCharacters: next.recentCharacters,
         activePresetId: null,
+        settings: next.settings,
       });
       setSavedAt(Date.now());
     } catch (e) {

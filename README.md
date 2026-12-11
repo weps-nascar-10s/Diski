@@ -2,15 +2,15 @@
 
 젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: **v0.8.5**
+최신 버전: **v1.0.0**
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-0.8.5-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.8.5/Diski-0.8.5-setup.exe |
-| Android (APK) | Diski-0.8.5.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.8.5/Diski-0.8.5.apk |
+| Windows (EXE) | Diski-1.0.0-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.0/Diski-1.0.0-setup.exe |
+| Android (APK) | Diski-1.0.0.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.0/Diski-1.0.0.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
@@ -18,7 +18,7 @@
 
 ## 한눈에 보기
 
-Diski는 6개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵니다.
+Diski는 7개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵니다.
 
 1. **홈** — 사용법, 탭 안내, 용어 설명, OCR 방법, 저장·백업 안내를 한곳에 모았습니다.
 2. **프리셋** — 내 계정 상태(캐릭터·엔진·디스크 6개)를 입력·저장합니다. 상단에서 **프리셋 목록** / **프리셋 제작 및 수정** 하위 탭을 바꿉니다.
@@ -26,6 +26,7 @@ Diski는 6개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵�
 4. **마이 디스크** — OCR로 읽은 디스크를 모아 두고, 프리셋·목표 명중 설정에 바로 넣습니다.
 5. **강화도우미** — 카메라로 디스크를 읽고, 강화 추천과 마이 디스크 저장을 합니다.
 6. **디스크 비교** — 프리셋의 디스크 하나를 마이 디스크로 바꿔 실제 스탯과 강습전 피해 지수를 비교합니다.
+7. **설정** — 테마·메뉴 위치·자동 저장·백업·초기화를 한곳에서 바꿉니다.
 
 고정값(바꿀 수 없음): 캐릭터 Lv.60, 코어 스킬 F, 디스크 +15, 1~3번 주옵션(HP 2,200 / 공격력 316 / 방어력 184).
 
@@ -55,6 +56,13 @@ Diski는 6개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵�
 - 주옵·부옵·강화 횟수가 같으면 `=`로 표시합니다.
 - `결과 복사`로 A/B 스탯과 피해 지수를 한 번에 복사합니다.
 - 프리셋 저장 창에서 `디스크 비교 해보기`를 누르면 저장하지 않고 현재 입력으로 바로 비교합니다.
+
+### 설정 탭
+- 테마 4종(로프넷·화이트·블랙·그린), 소수점 자리, 애니메이션 줄이기, 차트 애니메이션을 바꿉니다.
+- 메뉴 버튼 위치를 **왼쪽 위 / 오른쪽 위 / 아래 중앙** 중에서 고릅니다. 아래 중앙은 반원형 버튼과 위로 올라오는 탭 목록을 씁니다.
+- 간단 모드: 홈·프리셋·목표 명중 설정·강화도우미·설정만 보입니다.
+- 자동 저장 켜기/끄기, 저장소 사용량, 마지막 백업 시각을 보여 줍니다.
+- 전체 백업 JSON 내보내기·가져오기, 범위별 초기화와 초기화 되돌리기를 지원합니다.
 
 ### 마이 디스크 탭
 - OCR로 읽은 디스크를 모읍니다. 디스크 번호·세트·이름·주옵션으로 필터.
@@ -112,7 +120,7 @@ npm test        # 단위 테스트
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v0.8.5**입니다. GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 [v0.8.5 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.8.5)에 올립니다. 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
+현재 버전은 **v1.0.0**입니다. GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 [v1.0.0 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v1.0.0)에 올립니다. 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
 
 ## 제한 사항
 

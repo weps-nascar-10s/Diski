@@ -4,9 +4,9 @@
 import { CHARACTER_BASE_STATS } from './data/characterBaseStats';
 import { CHARACTER_CATALOG, type CharacterCatalogEntry } from './catalog';
 import { defaultBuild, normalizeBuild, normalizeDisk } from './build';
-import { SUBSTAT_IDS, emptyBase, makePreset } from './defs';
+import { SUBSTAT_IDS, emptyBase, makePreset, makeSettings } from './defs';
 import { computeTotalStats, type TotalStats } from './totalStats';
-import type { DiskState, MainStatId, Preset, PresetBuild, SubstatEntry, SubstatId } from './types';
+import type { DiskState, MainStatId, Preset, PresetBuild, Settings, SubstatEntry, SubstatId } from './types';
 
 export const ACCOUNT_KEY = 'diski.account.v2';
 export const DEFAULT_CHARACTER = 'secillia';
@@ -61,6 +61,8 @@ export interface Account {
   /** 최근에 고른 캐릭터 id. 최신이 앞이다. */
   recentCharacters: string[];
   activePresetId: string | null;
+  /** 화면·동작 설정. 구버전 저장 값에는 없으므로 기본값으로 보정한다. */
+  settings: Settings;
 }
 
 export interface ValidBundle {
@@ -190,6 +192,39 @@ export function createAccount(): Account {
     validBundles: [],
     recentCharacters: [],
     activePresetId: null,
+    settings: makeSettings(),
+  };
+}
+
+function normalizeSettings(raw: unknown): Settings {
+  const base = makeSettings();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Partial<Settings>;
+  const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+  return {
+    ...base,
+    theme:
+      r.theme === 'white' || r.theme === 'black' || r.theme === 'green' || r.theme === 'ropenet'
+        ? r.theme
+        : base.theme,
+    decimals: r.decimals === 0 || r.decimals === 2 ? r.decimals : 1,
+    defaultRepeat: r.defaultRepeat === 100 || r.defaultRepeat === 10000 ? r.defaultRepeat : 1000,
+    recordSaveMode: r.recordSaveMode === 'instant' ? 'instant' : 'confirm',
+    defaultSort:
+      r.defaultSort === 'score' || r.defaultSort === 'hits' || r.defaultSort === 'goal'
+        ? r.defaultSort
+        : 'recent',
+    chartAnimate: bool(r.chartAnimate, base.chartAnimate),
+    ocrLanguage: r.ocrLanguage === 'en' ? 'en' : 'ko',
+    ocrInterval:
+      r.ocrInterval === 0 || r.ocrInterval === 500 || r.ocrInterval === 2000 ? r.ocrInterval : 1000,
+    ocrPreprocess: bool(r.ocrPreprocess, base.ocrPreprocess),
+    ocrAutoApply: bool(r.ocrAutoApply, base.ocrAutoApply),
+    ocrAutoDetect: bool(r.ocrAutoDetect, base.ocrAutoDetect),
+    ocrCaptureConsent: bool(r.ocrCaptureConsent, base.ocrCaptureConsent),
+    showEstChips: bool(r.showEstChips, base.showEstChips),
+    reducedMotion: bool(r.reducedMotion, base.reducedMotion),
+    simpleMode: bool(r.simpleMode, base.simpleMode),
   };
 }
 
@@ -242,6 +277,7 @@ export function normalizeAccount(raw: unknown): Account {
     validBundles: normalizeValidBundles(parsed.validBundles),
     recentCharacters: normalizeRecent(parsed.recentCharacters),
     activePresetId: typeof parsed.activePresetId === 'string' ? parsed.activePresetId : null,
+    settings: normalizeSettings(parsed.settings),
   };
 }
 
