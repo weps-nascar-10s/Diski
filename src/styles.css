@@ -5665,3 +5665,83 @@ textarea.input {
     grid-template-columns: 1fr;
   }
 }
+
+/* 메뉴가 열린 동안 메뉴 위 드래그가 뒤 화면으로 새지 않게 한다 */
+.sidebar {
+  overscroll-behavior: contain;
+}
+
+.sidebar.bottom-sheet {
+  touch-action: pan-y;
+}
+
+.nav-backdrop {
+  touch-action: none;
+  user-select: none;
+}
+
+/* ===== OCR: 라이브 화면 + 촬영 사진 가로 배치 ===== */
+.ocr-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ocr-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ocr-shot-panel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #000;
+}
+
+.ocr-shot-panel img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ocr-shot-empty {
+  padding: 12px;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.ocr-live-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.ocr-read-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .ocr-split {
+    grid-template-columns: 1fr;
+  }
+}

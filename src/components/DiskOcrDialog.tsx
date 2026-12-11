@@ -454,31 +454,12 @@ export default function DiskOcrDialog({
     setBusy(true);
     setCaptured(dataUrl);
     setLastSource(source);
-    setMessage(precise ? '정밀 인식 중입니다. 잠시 기다려 주세요.' : '인식 엔진을 준비하는 중입니다.');
+    setMessage(
+      precise
+        ? '주 엔진(PaddleOCR)과 보조 엔진(Tesseract)으로 동시에 정밀 인식 중입니다.'
+        : '주 엔진(PaddleOCR)과 보조 엔진(Tesseract)으로 동시에 읽는 중입니다.',
+    );
     try {
-      // 1) PaddleOCR (내장, 한국어 모델) — 키 불필요, 호출 제한 없음.
-      try {
-        setMessage('PaddleOCR로 읽는 중입니다. 잠시 기다려 주세요.');
-        const paddleText = await paddleOcrText(dataUrl);
-        if (paddleText) {
-          const parsed = parseOcrText(paddleText, { mainStat: null });
-          const recognized = recognizeParsed(parsed, {
-            text: paddleText,
-            source,
-            fallbackDisk: normalizeDisk(undefined, slot),
-            layoutScore: 0.85,
-            layoutDetected: true,
-          });
-          setText(paddleText);
-          applyRecognition(recognized, force, auto);
-          setEngineReady(true);
-          return;
-        }
-      } catch {
-        // PaddleOCR 실패 시 다음 엔진으로 넘어간다.
-      }
-      const worker = await getWorker();
-      setEngineReady(true);
       const image = await loadImage(dataUrl);
       const variants = buildOcrVariants(
         image,
@@ -489,34 +470,55 @@ export default function DiskOcrDialog({
         true,
       );
       if (variants.length === 0) throw new Error('인식할 이미지를 만들지 못했습니다.');
-      setMessage(precise ? '글자를 정밀하게 읽는 중입니다.' : '글자를 읽는 중입니다.');
-      const parses = [];
-      let rawAll = '';
-      // 정밀 모드에서는 페이지 분할 모드 4와 6을 모두 시도해
-      // 한 번에 놓친 줄을 다른 분할로 보완한다.
-      const psmList = precise ? [3, 4, 6, 11] : [4];
-      for (const psm of psmList) {
-        try {
-          await worker.setParameters?.({ tessedit_pageseg_mode: String(psm) });
-        } catch {
-          // 지원하지 않는 버전은 무시한다.
+      const psmList = precise ? [4, 6, 11] : [4];
+
+      // 주 엔진: PaddleOCR(한국어 모델). 보조 엔진: Tesseract.
+      // 둘을 동시에 돌리고 결과를 합쳐 한쪽이 놓친 줄을 다른 쪽이 채운다.
+      const paddleTask = (async () => {
+        const paddleText = await paddleOcrText(dataUrl);
+        if (!paddleText) return null;
+        return { text: paddleText, parsed: parseOcrText(paddleText, { mainStat: null }) };
+      })();
+
+      const tessTask = (async () => {
+        const worker = await getWorker();
+        const parses = [];
+        let rawAll = '';
+        for (const psm of psmList) {
+          try {
+            await worker.setParameters?.({ tessedit_pageseg_mode: String(psm) });
+          } catch {
+            // 지원하지 않는 버전은 무시한다.
+          }
+          for (const variant of variants) {
+            const result = await worker.recognize(variant);
+            const raw = result.data?.text ?? '';
+            rawAll += `\n${raw}`;
+            parses.push(parseOcrText(raw, { mainStat: null }));
+          }
         }
-        for (const variant of variants) {
-          const result = await worker.recognize(variant);
-          const raw = result.data?.text ?? '';
-          rawAll += `\n${raw}`;
-          parses.push(parseOcrText(raw, { mainStat: null }));
-        }
+        if (!parses.length) return null;
+        return { text: rawAll, parsed: mergeParseResults(parses) };
+      })();
+
+      const [paddleResult, tessResult] = await Promise.allSettled([paddleTask, tessTask]);
+      const parts: { text: string; parsed: ReturnType<typeof parseOcrText> }[] = [];
+      for (const result of [paddleResult, tessResult]) {
+        if (result.status === 'fulfilled' && result.value) parts.push(result.value);
       }
-      const merged = mergeParseResults(parses);
+      if (parts.length === 0) throw new Error('두 엔진 모두 글자를 읽지 못했습니다.');
+
+      const combinedText = parts.map((part) => part.text).join('\n');
+      const merged = mergeParseResults(parts.map((part) => part.parsed));
       const recognized = recognizeParsed(merged, {
-        text: rawAll,
+        text: combinedText,
         source,
         fallbackDisk: normalizeDisk(undefined, slot),
-        layoutScore: 0.7,
+        layoutScore: 0.8,
         layoutDetected: true,
       });
-      setText(rawAll);
+      setText(combinedText);
+      setEngineReady(true);
       applyRecognition(recognized, force, auto);
     } catch (e) {
       setFailedScans((n) => n + 1);
@@ -759,7 +761,7 @@ export default function DiskOcrDialog({
         {!engineReady ? (
           <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="field-hint" style={{ margin: 0 }}>
-              OCR 엔진이 아직 준비되지 않았습니다. 지금 불러올까요?
+              주 엔진 PaddleOCR과 보조 엔진 Tesseract를 함께 준비합니다. 지금 불러올까요?
             </span>
             <Button
               size="sm"
@@ -778,12 +780,12 @@ export default function DiskOcrDialog({
                 }
               }}
             >
-              {engineLoading ? '불러오는 중…' : 'OCR 엔진 불러오기'}
+              {engineLoading ? '불러오는 중…' : 'OCR 엔진 준비'}
             </Button>
           </div>
         ) : (
           <p className="field-hint" style={{ margin: 0 }}>
-            OCR 엔진 준비 완료 (앱 내부).
+            주 엔진 PaddleOCR + 보조 엔진 Tesseract, 두 엔진을 동시에 사용합니다 (앱 내부).
           </p>
         )}
         {method === 'choice' ? (
@@ -831,37 +833,54 @@ export default function DiskOcrDialog({
 
             {method === 'camera' ? (
               <div className="stack" style={{ gap: 8 }}>
-                <div className="camera-wrap">
-                  <video
-                    ref={videoRef}
-                    playsInline
-                    muted
-                    autoPlay
-                    style={{ display: camOn ? 'block' : 'none' }}
-                  />
-                  {camOn ? (
-                    <div className="camera-guide">
-                      <span>디스크 상세 정보</span>
+                <div className="ocr-split">
+                  <div className="ocr-pane">
+                    <div className="camera-wrap">
+                      <video
+                        ref={videoRef}
+                        playsInline
+                        muted
+                        autoPlay
+                        style={{ display: camOn ? 'block' : 'none' }}
+                      />
+                      {camOn ? (
+                        <div className="camera-guide">
+                          <span>디스크 상세 정보</span>
+                        </div>
+                      ) : (
+                        <div className="ocr-live-empty">카메라를 켜면 이곳에 라이브 화면이 보입니다</div>
+                      )}
                     </div>
-                  ) : null}
-                </div>
-                {!camOn ? (
-                  <Button onClick={() => void startCamera()} disabled={busy}>
-                    후면 카메라 켜기
-                  </Button>
-                ) : (
-                  <div className="row">
-                    <Button onClick={() => void captureFrame(false)} disabled={busy}>
-                      지금 촬영
-                    </Button>
-                    <Button variant="ghost" onClick={stopLive} disabled={busy}>
-                      카메라 끄기
-                    </Button>
-                    {busy ? <Chip tone="warn">읽는 중</Chip> : null}
                   </div>
-                )}
+                  <div className="ocr-pane">
+                    <div className="ocr-shot-panel">
+                      {captured ? (
+                        <img src={captured} alt="읽을 때 촬영한 화면" />
+                      ) : (
+                        <span className="ocr-shot-empty">읽기 버튼을 누르면 촬영한 사진이 이곳에 표시됩니다</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="ocr-read-row">
+                  {!camOn ? (
+                    <Button onClick={() => void startCamera()} disabled={busy}>
+                      후면 카메라 켜기
+                    </Button>
+                  ) : (
+                    <>
+                      <Button onClick={() => void captureFrame(false)} disabled={busy}>
+                        읽기
+                      </Button>
+                      <Button variant="ghost" onClick={stopLive} disabled={busy}>
+                        카메라 끄기
+                      </Button>
+                      {busy ? <Chip tone="warn">읽는 중</Chip> : null}
+                    </>
+                  )}
+                </div>
                 <p className="field-hint" style={{ margin: 0 }}>
-                  후면 카메라는 고정해야 정확도가 높아집니다. 손으로 들고 찍으면 흔들림 때문에 글자가 깨질 수 있습니다.
+                  왼쪽은 라이브 화면, 오른쪽은 읽기 버튼을 눌러 촬영한 사진입니다. 후면 카메라는 고정해야 정확도가 높아집니다.
                 </p>
                 {showAutoScan ? (
                   <Toggle
@@ -887,20 +906,6 @@ export default function DiskOcrDialog({
 
             {method === 'screen' ? (
               <div className="stack" style={{ gap: 8 }}>
-                <div className="camera-wrap">
-                  <video
-                    ref={videoRef}
-                    playsInline
-                    muted
-                    autoPlay
-                    style={{ display: camOn ? 'block' : 'none' }}
-                  />
-                  {camOn ? (
-                    <div className="camera-guide">
-                      <span>디스크 상세 정보</span>
-                    </div>
-                  ) : null}
-                </div>
                 {isElectron ? (
                   <div className="stack" style={{ gap: 6 }}>
                     <Field label="캡처할 창/화면" hint="게임 창을 선택한 뒤 화면 공유를 시작하세요.">
@@ -939,26 +944,58 @@ export default function DiskOcrDialog({
                     </Button>
                   </div>
                 ) : null}
-                <p className="field-hint" style={{ margin: 0 }}>
-                  {isElectron
-                    ? '게임 창을 선택한 뒤 화면 공유를 시작하세요. 선택한 창만 캡처합니다.'
-                    : 'PC에서 게임 화면을 공유합니다. 브라우저의 화면 공유 권한이 필요합니다.'}
-                </p>
-                {!camOn ? (
-                  <Button onClick={() => void startScreenShare()} disabled={busy}>
-                    화면 공유 시작
-                  </Button>
-                ) : (
-                  <div className="row">
-                    <Button onClick={() => void captureFrame(false)} disabled={busy}>
-                      지금 읽기
-                    </Button>
-                    <Button variant="ghost" onClick={stopLive} disabled={busy}>
-                      공유 중지
-                    </Button>
-                    {busy ? <Chip tone="warn">읽는 중</Chip> : null}
+                <div className="ocr-split">
+                  <div className="ocr-pane">
+                    <div className="camera-wrap">
+                      <video
+                        ref={videoRef}
+                        playsInline
+                        muted
+                        autoPlay
+                        style={{ display: camOn ? 'block' : 'none' }}
+                      />
+                      {camOn ? (
+                        <div className="camera-guide">
+                          <span>디스크 상세 정보</span>
+                        </div>
+                      ) : (
+                        <div className="ocr-live-empty">화면 공유를 시작하면 이곳에 라이브 화면이 보입니다</div>
+                      )}
+                    </div>
                   </div>
-                )}
+                  <div className="ocr-pane">
+                    <div className="ocr-shot-panel">
+                      {captured ? (
+                        <img src={captured} alt="읽을 때 촬영한 화면" />
+                      ) : (
+                        <span className="ocr-shot-empty">읽기 버튼을 누르면 촬영한 사진이 이곳에 표시됩니다</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="ocr-read-row">
+                  {!camOn ? (
+                    <Button onClick={() => void startScreenShare()} disabled={busy}>
+                      화면 공유 시작
+                    </Button>
+                  ) : (
+                    <>
+                      <Button onClick={() => void captureFrame(false)} disabled={busy}>
+                        읽기
+                      </Button>
+                      <Button variant="ghost" onClick={stopLive} disabled={busy}>
+                        공유 중지
+                      </Button>
+                      {busy ? <Chip tone="warn">읽는 중</Chip> : null}
+                    </>
+                  )}
+                </div>
+                <p className="field-hint" style={{ margin: 0 }}>
+                  왼쪽은 라이브 화면, 오른쪽은 읽기 버튼을 눌러 촬영한 사진입니다.
+                  {isElectron
+                    ? ' 게임 창을 선택한 뒤 화면 공유를 시작하세요. 선택한 창만 캡처합니다.'
+                    : ' PC에서 게임 화면을 공유합니다. 브라우저의 화면 공유 권한이 필요합니다.'}
+                </p>
                 {showAutoScan ? (
                   <Toggle
                     checked={autoScan}
@@ -1003,7 +1040,7 @@ export default function DiskOcrDialog({
         {message ? <div className="hint-box">{message}</div> : null}
         {retryHint ? <div className="warn-box" role="alert">{retryHint}</div> : null}
 
-        {captured ? (
+        {captured && method !== 'camera' && method !== 'screen' ? (
           <div className="ocr-shot-wrap">
             <img className="ocr-shot" src={captured} alt="읽은 디스크 화면" />
           </div>
@@ -1030,12 +1067,7 @@ export default function DiskOcrDialog({
               <div className="warn-box" role="alert">
                 <b>{countIssue}</b>
                 <div className="small" style={{ marginTop: 4 }}>
-                  부옵션 줄을 직접 고치거나, 디스크 상세 화면을 다시 맞춰 읽어 주세요.
-                </div>
-                <div style={{ marginTop: 6 }}>
-                  <Button size="sm" variant="good" onClick={retryPreview}>
-                    다시 인식하기
-                  </Button>
+                  아래 미리보기에서 부옵션 줄을 직접 고치거나, 디스크 상세 화면을 다시 맞춰 읽어 주세요.
                 </div>
               </div>
             ) : null}

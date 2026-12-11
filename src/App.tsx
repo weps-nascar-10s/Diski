@@ -148,6 +148,17 @@ export default function App() {
     if (tab !== 'compare') setCompareDiskId(null);
   }, [tab]);
 
+  // 메뉴가 열려 있을 때 메뉴 위에서 드래그해도 뒤 화면이 따라 움직이지 않게 막는다.
+  useEffect(() => {
+    if (!navOpen) return;
+    if (!window.matchMedia('(max-width: 1023px)').matches) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [navOpen]);
+
   const setAutoSaveValue = (next: boolean) => {
     setAutoSave(next);
     try {
