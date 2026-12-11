@@ -2,15 +2,15 @@
 
 젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: **v1.0.0**
+최신 버전: **v1.0.1**
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-1.0.0-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.0/Diski-1.0.0-setup.exe |
-| Android (APK) | Diski-1.0.0.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.0/Diski-1.0.0.apk |
+| Windows (EXE) | Diski-1.0.1-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.1/Diski-1.0.1-setup.exe |
+| Android (APK) | Diski-1.0.1.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.1/Diski-1.0.1.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
@@ -58,7 +58,7 @@ Diski는 7개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵�
 - 프리셋 저장 창에서 `디스크 비교 해보기`를 누르면 저장하지 않고 현재 입력으로 바로 비교합니다.
 
 ### 설정 탭
-- 테마 4종(로프넷·화이트·블랙·그린), 소수점 자리, 애니메이션 줄이기, 차트 애니메이션을 바꿉니다.
+- 테마 4종(기본·화이트·블랙·그린), 소수점 자리, 애니메이션 줄이기, 차트 애니메이션을 바꿉니다.
 - 메뉴 버튼 위치를 **왼쪽 위 / 오른쪽 위 / 아래 중앙** 중에서 고릅니다. 아래 중앙은 반원형 버튼과 위로 올라오는 탭 목록을 씁니다.
 - 간단 모드: 홈·프리셋·목표 명중 설정·강화도우미·설정만 보입니다.
 - 자동 저장 켜기/끄기, 저장소 사용량, 마지막 백업 시각을 보여 줍니다.
@@ -120,7 +120,7 @@ npm test        # 단위 테스트
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v1.0.0**입니다. GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 [v1.0.0 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v1.0.0)에 올립니다. 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
+현재 버전은 **v1.0.1**입니다. GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 [v1.0.1 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v1.0.1)에 올립니다. 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
 
 ## 제한 사항
 

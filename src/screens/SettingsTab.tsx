@@ -202,12 +202,12 @@ export default function SettingsTab({
 
       <Card title="화면 · 테마">
         <div className="stack">
-          <Field label="테마" hint="로프넷(기본) · 화이트 · 블랙 · 그린.">
+          <Field label="테마" hint="기본 · 화이트 · 블랙 · 그린.">
             <Segment
               ariaLabel="테마"
               value={settings.theme}
               options={[
-                { value: 'ropenet', label: '로프넷' },
+                { value: 'ropenet', label: '기본' },
                 { value: 'white', label: '화이트' },
                 { value: 'black', label: '블랙' },
                 { value: 'green', label: '그린' },
