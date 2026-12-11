@@ -17,7 +17,7 @@
 | 항목 | 명령 | 결과 |
 | --- | --- | --- |
 | TypeScript | `npx tsc -b` | 통과 (exit 0) |
-| 단위 테스트 | `npx vitest run` | 12개 파일, 128개 테스트 통과 |
+| 단위 테스트 | `npx vitest run` | 6개 파일, 41개 테스트 통과 |
 | 프로덕션 빌드 | `npm run build` | 통과, 625.76kB JS 청크 경고만 있음 |
 | 공통 엔진 테스트 | `npx vitest run src/lib/recognition.test.ts` | 7개 통과 |
 | Android 동기화 | `npx cap sync android` | 통과 |

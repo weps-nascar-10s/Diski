@@ -102,7 +102,7 @@ npm test        # 단위 테스트
 
 주요 파일:
 
-- `src/App.tsx` — 6개 메뉴, 계정 상태 로드·저장
+- `src/App.tsx` — 7개 메뉴, 계정 상태 로드·저장
 - `src/screens/HomeTab.tsx` — 홈 화면(사용법·용어·안내)
 - `src/screens/PresetTab.tsx` — 계정 입력, 프리셋, 하위 탭, 총스탯 3단계
 - `src/screens/CalculatorTab.tsx` — 목표 명중 3방식

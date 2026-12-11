@@ -21,3 +21,4 @@ ios/App/App/public/
 # Final release bundle (local deliverable)
 DiskiNet_Final/
 DiskiNet_Final_Release.zip
+deploy/site.json

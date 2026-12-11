@@ -44,7 +44,7 @@ interface DpCtx {
   memo: Map<string, number>;
 }
 
-/** 목표 달성 확률 DP: 상태 (hits, 유효 줄 수, 해금 대기, 남은 이벤트) */
+/** 목표 달성 확률 DP: 상태 (hits, 유효 줄 수, 해금 대기, 남은 이벤트). 롤 확률은 매 단계 min(1, 유효줄수/4). */
 export function dpSuccess(
   hits: number,
   validLines: number,
@@ -66,7 +66,8 @@ export function dpSuccess(
     if (lock) {
       v = ctx.pv * walk(h + 1, e + 1, false, r - 1) + (1 - ctx.pv) * walk(h, e, false, r - 1);
     } else {
-      v = ctx.q * walk(h + 1, e, false, r - 1) + (1 - ctx.q) * walk(h, e, false, r - 1);
+      const qq = Math.min(1, e / 4);
+      v = qq * walk(h + 1, e, false, r - 1) + (1 - qq) * walk(h, e, false, r - 1);
     }
     ctx.memo.set(key, v);
     return v;
@@ -85,7 +86,8 @@ function expectedFinal(hits: number, validLines: number, locked: boolean, events
     if (lock) {
       v = pv * walk(h + 1, e + 1, false, r - 1) + (1 - pv) * walk(h, e, false, r - 1);
     } else {
-      v = q * walk(h + 1, e, false, r - 1) + (1 - q) * walk(h, e, false, r - 1);
+      const qq = Math.min(1, e / 4);
+      v = qq * walk(h + 1, e, false, r - 1) + (1 - qq) * walk(h, e, false, r - 1);
     }
     memo.set(key, v);
     return v;
