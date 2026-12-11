@@ -56,11 +56,12 @@ export function candidates(disk: DiskState): SubstatId[] {
   return SUBSTAT_IDS.filter((id) => id !== disk.mainStat && !used.has(id));
 }
 
-export function resolveTarget(preset: Preset, slot: number, override?: number | null): number {
-  if (override != null && Number.isFinite(override)) return Math.max(1, Math.min(9, Math.round(override)));
-  if (preset.targetMode === 'uniform') return Math.max(1, Math.min(9, Math.round(preset.uniformTarget)));
+export function resolveTarget(preset: Preset, slot: number, override?: number | null, initialLines?: number): number {
+  const cap = initialLines === 3 ? 8 : 9;
+  if (override != null && Number.isFinite(override)) return Math.max(1, Math.min(cap, Math.round(override)));
+  if (preset.targetMode === 'uniform') return Math.max(1, Math.min(cap, Math.round(preset.uniformTarget)));
   const v = preset.slotTargets[slot - 1];
-  return Math.max(1, Math.min(9, Math.round(Number.isFinite(v) ? v : preset.uniformTarget)));
+  return Math.max(1, Math.min(cap, Math.round(Number.isFinite(v) ? v : preset.uniformTarget)));
 }
 
 export function defaultMainStat(slot: number): MainStatId {

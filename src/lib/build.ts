@@ -140,7 +140,7 @@ export function normalizeDisk(raw: unknown, slot: number): DiskState {
   const level = Number.isFinite(r.level) ? Math.max(0, Math.min(15, Math.round(r.level as number))) : 0;
   const initialLines = r.initialLines === 3 || r.initialLines === 4 ? r.initialLines : 4;
   const seen = new Set<string>();
-  const substats = Array.isArray(r.substats)
+  const rawSubstats = Array.isArray(r.substats)
     ? r.substats
         .filter((s) => s && SUBSTAT_IDS.includes(s.id) && s.id !== mainStat && !seen.has(s.id))
         .map((s) => {
@@ -149,6 +149,18 @@ export function normalizeDisk(raw: unknown, slot: number): DiskState {
         })
         .slice(0, 4)
     : [];
+  // 롤 합계가 5를 넘으면 뒤쪽 부옵션부터 깎아 5 이하로 맞춘다.
+  const substats = [...rawSubstats];
+  let totalRolls = substats.reduce((s, x) => s + x.rolls, 0);
+  let idx = substats.length - 1;
+  while (totalRolls > 5 && idx >= 0) {
+    const excess = totalRolls - 5;
+    const reduce = Math.min(substats[idx].rolls, excess);
+    substats[idx].rolls -= reduce;
+    totalRolls -= reduce;
+    if (substats[idx].rolls <= 0) idx -= 1;
+    else break;
+  }
   return {
     slot,
     mainStat,
