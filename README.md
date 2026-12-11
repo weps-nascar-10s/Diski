@@ -1,16 +1,17 @@
 # Diski — ZZZ 드라이브 디스크 강화 보조
 
-젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
+젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, 
+**명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: **v1.0.4**
+최신 버전: v1.0.4
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-1.0.3-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.4/Diski-1.0.3-setup.exe |
-| Android (APK) | Diski-1.0.3.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.4/Diski-1.0.3.apk |
+| Windows (EXE) | Diski-1.0.3-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.4/Diski-1.0.4-setup.exe |
+| Android (APK) | Diski-1.0.3.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.4/Diski-1.0.4.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
@@ -27,8 +28,6 @@ Diski는 7개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵�
 5. **강화도우미** — 카메라로 디스크를 읽고, 강화 추천과 마이 디스크 저장을 합니다.
 6. **디스크 비교** — 프리셋의 디스크 하나를 마이 디스크로 바꿔 실제 스탯과 강습전 피해 지수를 비교합니다.
 7. **설정** — 테마·메뉴 위치·자동 저장·백업·초기화를 한곳에서 바꿉니다.
-
-고정값(바꿀 수 없음): 캐릭터 Lv.60, 코어 스킬 F, 디스크 +15, 1~3번 주옵션(HP 2,200 / 공격력 316 / 방어력 184).
 
 ## 주요 기능
 
@@ -69,7 +68,7 @@ Diski는 7개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵�
 - `프리셋에 넣기`로 같은 번호 칸에 바로 넣습니다.
 - 디스크 비교의 B 디스크로도 고를 수 있습니다.
 
-## 디스크 OCR
+## 디스크 인식 (OCR)
 
 - 입력: 카메라 촬영, 이미지 파일, 화면 공유, 글자 붙여넣기.
 - 언어: 한국어 + 영어. OCR 엔진과 학습 데이터가 앱에 포함되어 오프라인 동작.
@@ -83,7 +82,9 @@ Diski는 7개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵�
 4. 그 화면을 캡처하거나 화면 공유로 읽어 옵니다.
 
 ### OCR 화면이 잘려 보일 때
-카메라 미리보기는 기기 화면 비율에 맞춰 보여 주기 때문에 가장자리가 잘릴 수 있습니다. 읽으려는 숫자가 화면 안쪽에 들어오게 맞추고, 그래도 잘리면 이미지 파일이나 화면 공유를 쓰세요. 인식하지 못한 값은 `확인 필요`로 표시되고 직접 고칠 수 있습니다.
+카메라 미리보기는 기기 화면 비율에 맞춰 보여 주기 때문에 가장자리가 잘릴 수 있습니다. 
+읽으려는 숫자가 화면 안쪽에 들어오게 맞추고, 그래도 잘리면 이미지 파일이나 화면 공유를 쓰세요. 
+인식하지 못한 값은 `확인 필요`로 표시되고 직접 고칠 수 있습니다.
 
 ## 저장
 
@@ -120,7 +121,9 @@ npm test        # 단위 테스트
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v1.0.4**입니다. GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 [v1.0.4 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v1.0.4)에 올립니다. 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
+현재 버전은 **v1.0.4**입니다. GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 
+[v1.0.4 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v1.0.4)에 올립니다. 
+웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
 
 ## 제한 사항
 
