@@ -9,8 +9,8 @@
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-1.0.2-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.3/Diski-1.0.2-setup.exe |
-| Android (APK) | Diski-1.0.2.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.3/Diski-1.0.2.apk |
+| Windows (EXE) | Diski-1.0.2-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.3/Diski-1.0.3-setup.exe |
+| Android (APK) | Diski-1.0.2.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.3/Diski-1.0.3.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
