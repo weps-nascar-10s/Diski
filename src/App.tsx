@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import HomeTab from './screens/HomeTab';
 import PresetTab from './screens/PresetTab';
 import CalculatorTab from './screens/CalculatorTab';
@@ -7,7 +7,7 @@ import DiskEnhanceTab from './screens/DiskEnhanceTab';
 import PerformanceCompareTab, { type CompareViewState } from './screens/PerformanceCompareTab';
 import SettingsTab from './screens/SettingsTab';
 import { Button } from './components/ui';
-import { loadAccount, saveAccount, type Account } from './lib/account';
+import { loadAccount, saveAccount, saveSettings, type Account } from './lib/account';
 import { loadMenuPosition, saveMenuPosition, type MenuPosition } from './lib/uiPrefs';
 import {
   HomeIcon,
@@ -92,14 +92,18 @@ export default function App() {
   const [compareState, setCompareState] = useState<CompareViewState | null>(null);
   const [restorePrompt, setRestorePrompt] = useState<LastView | null>(null);
   const [restoreChecked, setRestoreChecked] = useState(false);
-
+  const mountedRef = useRef(false);
   useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
     if (autoSave) saveAccount(account);
   }, [account, autoSave]);
 
-  // 설정은 자동 저장이 꺼져 있어도 즉시 보관한다.
+  // 설정은 자동 저장이 꺼져 있어도 즉시 보관한다 (프리셋·초안은 건드리지 않는다).
   useEffect(() => {
-    saveAccount(account);
+    saveSettings(account.settings);
   }, [account.settings]);
 
   useEffect(() => {

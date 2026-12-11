@@ -162,7 +162,8 @@ export function damageForBuild(
       assaultAnomalyMastery: 0,
     });
     return { role, label: '이상 피해 지수', damage: result.damage, raw: result.raw, result };
-  } catch {
+  } catch (error) {
+    console.warn('damageForBuild failed', error);
     return null;
   }
 }

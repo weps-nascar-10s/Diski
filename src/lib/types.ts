@@ -100,8 +100,10 @@ export interface PresetBuild {
   additionalAbility?: boolean;
   /** 4세트 효과 id(Nanoka 숫자 id). */
   set4Id?: string | null;
-  /** 2세트 효과 id(Nanoka 숫자 id). */
+  /** 2세트 효과 id(Nanoka 숫자 id). 하위 호환용 단일 값. */
   set2Id?: string | null;
+  /** 2세트 효과 id 목록 (2+2+2 조합에서 여러 개). */
+  set2Ids?: string[] | null;
   /** 조건부 4세트를 최대 중첩으로 계산한다. */
   conditional?: boolean;
   /** 1~6번 디스크. 길이가 6보다 짧으면 빈 디스크로 보정한다. */

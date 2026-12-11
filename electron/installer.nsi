@@ -7,7 +7,7 @@
 !include "MUI2.nsh"
 
 !define APP_NAME "Diski"
-!define APP_VERSION "1.0.3"
+!define APP_VERSION "1.0.4"
 !define APP_EXE "Diski.exe"
 !define APP_DIR "${__FILEDIR__}\..\release\win-unpacked"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskiNet"
@@ -20,6 +20,9 @@ RequestExecutionLevel admin
 Unicode true
 SetCompressor zlib
 BrandingText "${APP_NAME} ${APP_VERSION}"
+
+!define MUI_ICON "${__FILEDIR__}\..\build\icon.ico"
+!define MUI_UNICON "${__FILEDIR__}\..\build\icon.ico"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -36,10 +39,10 @@ Section "Diski" SecMain
   SetOutPath "$INSTDIR"
   File /r "${APP_DIR}\*"
 
-  CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
+  CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
-  CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
-  CreateShortCut "$SMPROGRAMS\${APP_NAME}\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\Uninstall.lnk" "$INSTDIR\Uninstall.exe" "" "$INSTDIR\${APP_EXE}" 0
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "${UNINST_KEY}" "DisplayName" "${APP_NAME}"

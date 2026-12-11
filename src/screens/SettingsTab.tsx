@@ -115,7 +115,16 @@ export default function SettingsTab({
     if (!file) return;
     try {
       const text = await file.text();
-      const next = normalizeAccount(JSON.parse(text));
+      const parsed = JSON.parse(text) as { app?: unknown; version?: unknown };
+      if (parsed?.app !== 'diski') {
+        setNotice('Diski 백업 파일이 아닙니다(app 필드 확인).');
+        return;
+      }
+      if (typeof parsed.version !== 'number') {
+        setNotice('백업 버전 정보가 없습니다. 가져올 수 없습니다.');
+        return;
+      }
+      const next = normalizeAccount(parsed);
       setRestorePreview({ data: next, fileName: file.name });
     } catch (error) {
       setNotice(`파일을 읽지 못했습니다: ${(error as Error).message}`);
@@ -124,14 +133,22 @@ export default function SettingsTab({
 
   const applyRestore = () => {
     if (!restorePreview) return;
+    try {
+      localStorage.setItem(RESET_SNAPSHOT_KEY, JSON.stringify(account));
+      setCanUndo(true);
+    } catch {
+      // 스냅샷 저장 실패 시 되돌리기 불가.
+    }
     onReplace(restorePreview.data);
     setRestorePreview(null);
     setNotice('백업으로 전체 데이터를 교체했습니다.');
   };
 
   const runReset = () => {
+    let saved = false;
     try {
       localStorage.setItem(RESET_SNAPSHOT_KEY, JSON.stringify(account));
+      saved = true;
     } catch {
       // 스냅샷을 저장하지 못해도 초기화는 진행한다.
     }
@@ -142,7 +159,7 @@ export default function SettingsTab({
           ? { ...account, presets: [], activePresetId: null }
           : { ...account, myDisks: [] };
     onReplace(next);
-    setCanUndo(true);
+    if (saved) setCanUndo(true);
     setResetOpen(false);
     setConfirmText('');
     setNotice(

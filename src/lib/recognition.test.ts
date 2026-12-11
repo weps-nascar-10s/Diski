@@ -115,7 +115,7 @@ describe('공통 디스크 인식 엔진', () => {
     expect(substatCountIssue(15, 3)).toContain('4개');
     expect(substatCountIssue(15, 2)).toContain('2개 이하');
     expect(substatCountIssue(0, 3)).toBeNull();
-    expect(substatCountIssue(0, 4)).toContain('3개');
+    expect(substatCountIssue(0, 4)).toBeNull();
     expect(substatCountIssue(15, 4)).toBeNull();
   });
 

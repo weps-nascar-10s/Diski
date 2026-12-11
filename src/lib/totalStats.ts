@@ -328,7 +328,10 @@ function collectorFor(
   addEngineSecondary(c, build);
   addSet(c, build.set4Id, 'two', element, role, includeConditional);
   if (build.conditional !== false) addSet(c, build.set4Id, 'four', element, role, includeConditional);
-  if (build.set2Id && build.set2Id !== build.set4Id) addSet(c, build.set2Id, 'two', element, role, includeConditional);
+  const twoIds = build.set2Ids && build.set2Ids.length ? build.set2Ids : build.set2Id ? [build.set2Id] : [];
+  for (const sid of twoIds) {
+    if (sid && sid !== build.set4Id) addSet(c, sid, 'two', element, role, includeConditional);
+  }
   addDiscs(c, disks, element);
   if (includeConditional && build.elementDmgBonus) c.elementDmg += build.elementDmgBonus;
   if (includeConditional) for (const buff of build.buffs ?? []) add(c, { [buff.stat]: buff.value });

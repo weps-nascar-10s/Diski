@@ -147,6 +147,7 @@ export function normalizeDisk(raw: unknown, slot: number): DiskState {
           seen.add(s.id);
           return { id: s.id, rolls: Number.isFinite(s.rolls) ? Math.max(0, Math.min(5, Math.round(s.rolls))) : 0 };
         })
+        .slice(0, 4)
     : [];
   return {
     slot,
@@ -187,6 +188,11 @@ export function normalizeBuild(raw: unknown): PresetBuild | undefined {
     additionalAbility: r.additionalAbility !== false,
     set4Id: typeof r.set4Id === 'string' && r.set4Id ? r.set4Id : null,
     set2Id: typeof r.set2Id === 'string' && r.set2Id ? r.set2Id : null,
+    set2Ids: Array.isArray(r.set2Ids)
+      ? r.set2Ids.filter((x): x is string => typeof x === 'string' && !!x)
+      : typeof r.set2Id === 'string' && r.set2Id
+        ? [r.set2Id]
+        : null,
     conditional: r.conditional !== false,
     disks: normalizeDisks(r.disks),
     critTarget: Math.max(0, Math.min(100, Number.isFinite(r.critTarget) ? (r.critTarget as number) : 78)),
@@ -208,6 +214,7 @@ export function defaultBuild(characterId?: string): PresetBuild {
     additionalAbility: true,
     set4Id: null,
     set2Id: null,
+    set2Ids: null,
     conditional: true,
     disks: defaultDisks(),
     critTarget: 78,
@@ -243,6 +250,7 @@ export function seedBuildFromCharacter(characterId: string, role?: string): Pres
   if (role === '지원') {
     build.set4Id = '33400'; // 달빛 기사의 칭송: 지원 에너지 회복 구성
     build.set2Id = '31600'; // 스윙 재즈
+    build.set2Ids = ['31600'];
     build.critTarget = 78;
   }
   return build;

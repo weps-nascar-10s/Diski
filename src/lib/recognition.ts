@@ -92,9 +92,6 @@ export function substatCountIssue(level: number, count: number): string | null {
   if (level >= 3 && count < 4) {
     return `+${level} 디스크는 부옵션이 4개여야 합니다. 다시 인식해 주세요.`;
   }
-  if (level <= 0 && count >= 4) {
-    return '0레벨 디스크는 부옵션이 3개여야 합니다. 다시 인식해 주세요.';
-  }
   return null;
 }
 

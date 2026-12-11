@@ -277,15 +277,19 @@ export function normalizeAccount(raw: unknown): Account {
     myDisks,
     validBundles: normalizeValidBundles(parsed.validBundles),
     recentCharacters: normalizeRecent(parsed.recentCharacters),
-    activePresetId: typeof parsed.activePresetId === 'string' ? parsed.activePresetId : null,
+    activePresetId:
+      typeof parsed.activePresetId === 'string' && presets.some((p) => p.id === parsed.activePresetId)
+        ? parsed.activePresetId
+        : null,
     settings: normalizeSettings(parsed.settings),
   };
 }
 
 export function loadAccount(): Account {
   const fallback = createAccount();
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(ACCOUNT_KEY);
+    raw = localStorage.getItem(ACCOUNT_KEY);
     if (!raw) {
       // 이전 단일 저장 값을 한 번만 옮긴다.
       const legacy = localStorage.getItem('diski.total.v1');
@@ -301,6 +305,11 @@ export function loadAccount(): Account {
     const parsed = JSON.parse(raw) as Partial<Account>;
     return normalizeAccount(parsed);
   } catch {
+    try {
+      if (raw) localStorage.setItem('diski.account.corrupt', raw);
+    } catch {
+      // 보관에 실패해도 계속 진행한다.
+    }
     return fallback;
   }
 }
@@ -313,22 +322,36 @@ export function saveAccount(account: Account): void {
   }
 }
 
-/** 디스크 6개의 세트로 4세트·2세트를 정한다. 같은 세트가 4개 이상이면 4세트, 남은 세트가 2개 이상이면 2세트. */
-export function deriveSets(disks: DiskState[]): { set4Id: string | null; set2Id: string | null; counts: Record<string, number> } {
+/** 설정만 저장한다(자동 저장이 꺼져도 설정 변경은 보관). */
+export function saveSettings(settings: Settings): void {
+  try {
+    const raw = localStorage.getItem(ACCOUNT_KEY);
+    const base = raw ? (JSON.parse(raw) as Partial<Account>) : {};
+    const next = { ...base, settings };
+    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(next));
+  } catch {
+    // 저장소를 쓸 수 없어도 화면 계산은 계속한다.
+  }
+}
+
+/** 디스크 6개의 세트로 4세트·2세트를 정한다. 같은 세트가 4개 이상이면 4세트, 나머지 중 2개 이상인 세트는 모두 2세트로 인정한다(2+2+2). */
+export function deriveSets(disks: DiskState[]): { set4Id: string | null; set2Ids: string[]; counts: Record<string, number> } {
   const counts: Record<string, number> = {};
   for (const disk of disks) {
     if (disk.setId) counts[disk.setId] = (counts[disk.setId] ?? 0) + 1;
   }
   const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const set4Id = sorted.find(([, n]) => n >= 4)?.[0] ?? null;
-  const set2Id = sorted.find(([id, n]) => n >= 2 && id !== set4Id)?.[0] ?? null;
-  return { set4Id, set2Id, counts };
+  const set2Ids = sorted
+    .filter(([id, n]) => n >= 2 && id !== set4Id)
+    .map(([id]) => id);
+  return { set4Id, set2Ids, counts };
 }
 
 export function buildWithSets(build: PresetBuild): PresetBuild {
   const disks = [1, 2, 3, 4, 5, 6].map((slot) => normalizeDisk(build.disks?.[slot - 1], slot));
-  const { set4Id, set2Id } = deriveSets(disks);
-  return { ...build, disks, set4Id, set2Id };
+  const { set4Id, set2Ids } = deriveSets(disks);
+  return { ...build, disks, set4Id, set2Id: set2Ids[0] ?? null, set2Ids };
 }
 
 export function presetFromBuild(build: PresetBuild, name?: string): Preset {
