@@ -319,6 +319,8 @@ export interface Settings {
   ocrCaptureConsent: boolean;
   showEstChips: boolean;
   reducedMotion: boolean;
+  /** 글자 크기 (작게/보통/크게). */
+  fontSize: 'small' | 'medium' | 'large';
   /** 초보자 모드: 자주 쓰는 메뉴만 보여 준다. */
   simpleMode: boolean;
 }

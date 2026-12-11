@@ -232,6 +232,7 @@ export function makeSettings(): Settings {
     ocrCaptureConsent: false,
     showEstChips: true,
     reducedMotion: false,
+    fontSize: 'medium',
     simpleMode: false,
   };
 }

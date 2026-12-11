@@ -227,6 +227,17 @@ export default function SettingsTab({
               onChange={(value) => patchSettings({ decimals: value as 0 | 1 | 2 })}
             />
           </Field>
+          <Field label="글자 크기" hint="화면 글자 크기를 조절합니다.">
+            <Segment
+              value={settings.fontSize}
+              options={[
+                { value: 'small', label: '작게' },
+                { value: 'medium', label: '보통' },
+                { value: 'large', label: '크게' },
+              ]}
+              onChange={(value) => patchSettings({ fontSize: value as 'small' | 'medium' | 'large' })}
+            />
+          </Field>
           <Toggle
             label="애니메이션 줄이기"
             hint="차트·전환 애니메이션을 최소화합니다."
@@ -283,6 +294,16 @@ export default function SettingsTab({
             <b>저장 공간이 거의 찼습니다.</b> 백업 후 오래된 데이터를 정리하세요(약 5MB 제한).
           </div>
         ) : null}
+        {(() => {
+          const stale =
+            lastBackupAt == null || Date.now() - lastBackupAt > 7 * 24 * 60 * 60 * 1000;
+          return stale ? (
+            <div className="banner" style={{ marginTop: 8 }}>
+              <b>백업이 오래됐습니다.</b> 마지막 백업:{' '}
+              {lastBackupAt ? fmtDateTime(lastBackupAt) : '없음'}. 전체 백업 JSON을 내보내세요.
+            </div>
+          ) : null;
+        })()}
       </Card>
 
       <Card title="내보내기 · 가져오기" subtitle="프리셋·마이 디스크·설정을 한 파일로 백업하거나 복원합니다.">

@@ -225,6 +225,7 @@ function normalizeSettings(raw: unknown): Settings {
     showEstChips: bool(r.showEstChips, base.showEstChips),
     reducedMotion: bool(r.reducedMotion, base.reducedMotion),
     simpleMode: bool(r.simpleMode, base.simpleMode),
+    fontSize: r.fontSize === 'small' || r.fontSize === 'large' ? r.fontSize : 'medium',
   };
 }
 

@@ -107,6 +107,8 @@ export default function App() {
     root.dataset.theme = account.settings.theme;
     root.dataset.motion = account.settings.reducedMotion ? 'reduced' : 'normal';
     root.dataset.chart = account.settings.chartAnimate ? 'on' : 'off';
+    const scale = account.settings.fontSize === 'small' ? 0.9 : account.settings.fontSize === 'large' ? 1.1 : 1;
+    root.style.fontSize = `${scale * 100}%`;
   }, [account.settings]);
 
   useEffect(() => {
