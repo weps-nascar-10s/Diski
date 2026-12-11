@@ -482,7 +482,7 @@ export function recognizeParsed(
   if (mainValueInvalid && rawMain && mainMax != null && mainValue != null) {
     const flatMain = rawMain === 'hpFlat' || rawMain === 'atkFlat' || rawMain === 'defFlat' || rawMain === 'anomalyMastery';
     warnings.push(
-      `주옵션 수치 ${mainValue}${flatMain ? '' : '%'}가 ${mainStatLabel(rawMain)} 최대 ${mainMax}와 맞지 않습니다 — 주옵션을 확인하세요`,
+      `주옵션 수치 ${mainValue}${flatMain ? '' : '%'}가 ${mainStatLabel(rawMain)} 최대 ${mainMax}${flatMain ? '' : '%'}와 맞지 않습니다 — 주옵션을 확인하세요`,
     );
   }
   if (meta.level == null) warnings.push(`레벨 미확인 — +${level}은(는) 임시값`);
