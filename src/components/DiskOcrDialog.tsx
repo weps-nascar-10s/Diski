@@ -257,6 +257,7 @@ export default function DiskOcrDialog({
   renderAnalysis,
   initialMethod,
   showAutoScan = false,
+  levelChangeOnly = false,
   myDiskActions = false,
   onGoCompare,
   onNextDisk,
@@ -282,6 +283,8 @@ export default function DiskOcrDialog({
   initialMethod?: Exclude<OcrMethod, 'choice'>;
   /** 라이브 카메라·화면 공유에서 레벨 변화 자동 인식 옵션을 보여 준다. */
   showAutoScan?: boolean;
+  /** 레벨 변화 감지 자동 읽기. 디스크강화 화면에서만 켠다. */
+  levelChangeOnly?: boolean;
   /** 마이 디스크: +15 검증과 세 가지 저장 동작을 보여 준다. */
   myDiskActions?: boolean;
   onGoCompare?: (diskId?: string) => void;
@@ -363,7 +366,7 @@ export default function DiskOcrDialog({
   }, []);
 
   useEffect(() => {
-    if (!open || !showAutoScan || (method !== 'camera' && method !== 'screen') || !camOn || !autoScan) return;
+    if (!open || !showAutoScan || !levelChangeOnly || (method !== 'camera' && method !== 'screen') || !camOn || !autoScan) return;
     const id = window.setInterval(() => {
       if (!busyRef.current) captureRef.current(true);
     }, 1000);
@@ -571,7 +574,8 @@ export default function DiskOcrDialog({
   const captureFrame = async (auto = false) => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
-    if (auto) {
+    const isLevelAuto = auto && levelChangeOnly;
+    if (isLevelAuto) {
       const now = Date.now();
       if (now - lastAutoAtRef.current < 1500) return;
       const sample = frameSample(video);
@@ -591,8 +595,15 @@ export default function DiskOcrDialog({
       lastAutoAtRef.current = now;
     }
     const dataUrl = frameFromVideo(video);
-    // 자동 인식은 두 엔진을 켜되 정밀 다중 패스는 수동 읽기에서만 한다.
-    await runImage(dataUrl, method === 'screen' ? 'screen' : 'camera', !auto, !auto, auto);
+    // 레벨 변화 자동 읽기는 디스크강화에서만 빠른 모드로 돈다.
+    // 등록·프리셋의 수동 읽기는 항상 정밀하게 다시 읽는다.
+    await runImage(
+      dataUrl,
+      method === 'screen' ? 'screen' : 'camera',
+      !isLevelAuto,
+      !isLevelAuto,
+      isLevelAuto,
+    );
   };
   captureRef.current = (auto = false) => {
     void captureFrame(auto);

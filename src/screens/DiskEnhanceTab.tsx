@@ -233,6 +233,7 @@ export default function DiskEnhanceTab({
         slot={slot}
         initialMethod={startMethod}
         showAutoScan
+        levelChangeOnly
         autoScan={autoScan}
         onAutoScanChange={setAutoScan}
         onClose={() => setOcrOpen(false)}
