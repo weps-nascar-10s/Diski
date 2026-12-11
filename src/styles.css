@@ -5742,6 +5742,16 @@ textarea.input {
 
 @media (max-width: 640px) {
   .ocr-split {
-    grid-template-columns: 1fr;
+    gap: 6px;
   }
+
+  .ocr-shot-empty,
+  .ocr-live-empty {
+    padding: 6px;
+    font-size: 10.5px;
+  }
+}
+
+.modal-head h2::before {
+  content: none;
 }
