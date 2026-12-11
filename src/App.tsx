@@ -283,7 +283,12 @@ export default function App() {
         </nav>
 
         <main className="main solo-main">
-        {tab === 'home' ? <HomeTab /> : null}
+        {tab === 'home' ? (
+          <HomeTab
+            account={account}
+            onNavigate={(next) => setTab(next as TabId)}
+          />
+        ) : null}
         {tab === 'preset' ? (
           <PresetTab
             account={account}
