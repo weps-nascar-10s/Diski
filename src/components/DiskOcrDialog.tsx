@@ -283,8 +283,13 @@ export default function DiskOcrDialog({
   const [save, setSave] = useState(true);
   const [camOn, setCamOn] = useState(false);
   const [captured, setCaptured] = useState<string | null>(null);
+  const [engineReady, setEngineReady] = useState(false);
+  const [engineLoading, setEngineLoading] = useState(false);
+  const [captureSources, setCaptureSources] = useState<{ id: string; name: string; kind: string; thumbnail: string | null }[]>([]);
+  const [selectedCaptureSource, setSelectedCaptureSource] = useState<string | null>(null);
   const [localAuto, setLocalAuto] = useState(false);
   const [lastSource, setLastSource] = useState<RecognitionSource>('camera');
+  const isElectron = !!(window as any).diskiDesktop?.isElectron;
   const fileRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -427,6 +432,7 @@ export default function DiskOcrDialog({
     setMessage(precise ? '정밀 인식 중입니다. 잠시 기다려 주세요.' : '인식 엔진을 준비하는 중입니다.');
     try {
       const worker = await getWorker();
+      setEngineReady(true);
       const image = await loadImage(dataUrl);
       const variants = buildOcrVariants(
         image,
@@ -493,6 +499,17 @@ export default function DiskOcrDialog({
     setMethod('screen');
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
+      if (isElectron) {
+        const desktop = (window as any).diskiDesktop;
+        if (selectedCaptureSource) {
+          const ok = await desktop?.selectSource?.(selectedCaptureSource);
+          if (ok === false) throw new Error('선택한 창을 찾지 못했습니다. 목록을 새로고침하세요.');
+        } else if (captureSources.length) {
+          const ok = await desktop?.selectSource?.(captureSources[0].id);
+          if (ok === false) throw new Error('선택한 창을 찾지 못했습니다. 목록을 새로고침하세요.');
+          setSelectedCaptureSource(captureSources[0].id);
+        }
+      }
       if (!navigator.mediaDevices?.getDisplayMedia) {
         throw new Error('이 브라우저에서는 화면 공유를 쓸 수 없습니다. 이미지 파일을 사용하세요.');
       }
@@ -609,6 +626,20 @@ export default function DiskOcrDialog({
     return () => window.removeEventListener('paste', onPaste);
   }, [open, onPickFile]);
 
+  // 다이얼로그가 열릴 때 캡처 대상 목록을 미리 불러온다 (Electron).
+  useEffect(() => {
+    if (!open || !isElectron) return;
+    const desktop = (window as any).diskiDesktop;
+    desktop?.listSources?.().then((sources: any[]) => {
+      if (Array.isArray(sources)) {
+        setCaptureSources(sources);
+        if (sources.length && !selectedCaptureSource) {
+          setSelectedCaptureSource(sources[0].id);
+        }
+      }
+    }).catch(() => {});
+  }, [open, isElectron]);
+
   return (
     <Modal
       open={open}
@@ -669,6 +700,36 @@ export default function DiskOcrDialog({
       }
     >
       <div className="stack">
+        {!engineReady ? (
+          <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="field-hint" style={{ margin: 0 }}>
+              OCR 엔진이 아직 준비되지 않았습니다. 지금 불러올까요?
+            </span>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={engineLoading}
+              onClick={async () => {
+                setEngineLoading(true);
+                try {
+                  await getWorker();
+                  setEngineReady(true);
+                  setMessage('OCR 엔진 준비 완료 (앱 내부).');
+                } catch (e) {
+                  setMessage(`OCR 엔진을 불러오지 못했습니다: ${(e as Error).message}`);
+                } finally {
+                  setEngineLoading(false);
+                }
+              }}
+            >
+              {engineLoading ? '불러오는 중…' : 'OCR 엔진 불러오기'}
+            </Button>
+          </div>
+        ) : (
+          <p className="field-hint" style={{ margin: 0 }}>
+            OCR 엔진 준비 완료 (앱 내부).
+          </p>
+        )}
         {method === 'choice' ? (
           <>
             <p className="field-hint" style={{ margin: 0 }}>
@@ -784,8 +845,48 @@ export default function DiskOcrDialog({
                     </div>
                   ) : null}
                 </div>
+                {isElectron ? (
+                  <div className="stack" style={{ gap: 6 }}>
+                    <Field label="캡처할 창/화면" hint="게임 창을 선택한 뒤 화면 공유를 시작하세요.">
+                      <select
+                        value={selectedCaptureSource ?? ''}
+                        onChange={(e) => setSelectedCaptureSource(e.target.value || null)}
+                        style={{ width: '100%' }}
+                      >
+                        {captureSources.length === 0 ? (
+                          <option value="">목록 불러오는 중…</option>
+                        ) : (
+                          captureSources.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </Field>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        const desktop = (window as any).diskiDesktop;
+                        desktop?.listSources?.().then((sources: any[]) => {
+                          if (Array.isArray(sources)) {
+                            setCaptureSources(sources);
+                            if (sources.length && !selectedCaptureSource) {
+                              setSelectedCaptureSource(sources[0].id);
+                            }
+                          }
+                        });
+                      }}
+                    >
+                      목록 새로고침
+                    </Button>
+                  </div>
+                ) : null}
                 <p className="field-hint" style={{ margin: 0 }}>
-                  PC에서 게임 화면을 공유합니다. 브라우저의 화면 공유 권한이 필요합니다.
+                  {isElectron
+                    ? '게임 창을 선택한 뒤 화면 공유를 시작하세요. 선택한 창만 캡처합니다.'
+                    : 'PC에서 게임 화면을 공유합니다. 브라우저의 화면 공유 권한이 필요합니다.'}
                 </p>
                 {!camOn ? (
                   <Button onClick={() => void startScreenShare()} disabled={busy}>
