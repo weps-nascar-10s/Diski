@@ -806,14 +806,20 @@ export default function DiskOcrDialog({
   // 주옵션을 못 읽었으면 저장하지 않는다. 직접 고친 경우에는 사용자가 확인한 것으로 본다.
   const mainKnown = rec ? previewEdited || (rec.fieldConfidence.mainStat ?? 0) >= 0.6 : false;
   const mainIssue = rec?.warnings.find((w) => w.includes('주옵션 수치'));
-  const canConfirm = !!rec && !!effectiveDisk && !countIssue && slotKnown && mainKnown;
+  // 레벨과 부옵션 강화 횟수 합계가 맞아야 저장한다. 15레벨은 강화 5회다.
+  const levelConfirmed = rec ? levelWasRead || previewEdited || (myDiskActions && totalRolls === 5) : false;
+  const expectedRolls = effectiveDisk ? Math.round(effectiveDisk.level / 3) : 0;
+  const rollsValid = rec ? previewEdited || totalRolls === expectedRolls : false;
+  const canConfirm =
+    !!rec && !!effectiveDisk && !countIssue && slotKnown && mainKnown && levelConfirmed && rollsValid;
   const canRegister =
     !!effectiveDisk &&
     slotKnown &&
     mainKnown &&
     !countIssue &&
-    effectiveDisk.level === 15 &&
-    (levelWasRead || (totalRolls >= 4 && effectiveDisk.substats.length >= 4));
+    levelConfirmed &&
+    rollsValid &&
+    effectiveDisk.level === 15;
   const blockReason = !effectiveDisk
     ? null
     : countIssue
@@ -822,11 +828,13 @@ export default function DiskOcrDialog({
         ? '디스크 번호를 읽지 못했습니다. 이름 옆 [1]이 보이게 다시 읽어 주세요.'
         : !mainKnown
           ? mainIssue ?? '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'
-          : effectiveDisk.level !== 15
-            ? '15레벨이 아닌 것 같습니다.'
-            : !levelWasRead && totalRolls < 4
-              ? '레벨을 읽지 못했고 강화 횟수가 4회 미만입니다. 15레벨이 아닌 것 같습니다.'
-              : null;
+          : !levelConfirmed
+            ? '레벨을 읽지 못했습니다. 아래에서 레벨을 골라 주세요.'
+            : !rollsValid
+              ? `부옵션 강화 횟수 합계 ${totalRolls}회가 +${effectiveDisk.level} 기준 ${expectedRolls}회와 맞지 않습니다. 값을 고치거나 다시 읽어 주세요.`
+              : effectiveDisk.level !== 15
+                ? '15레벨이 아닌 것 같습니다.'
+                : null;
   const retryHint =
     failedScans >= 2 && (method === 'camera' || method === 'file')
       ? '카메라 인식이 계속 실패하면 화면 공유를 사용해 보세요. 화면 공유는 글자가 크고 흔들리지 않아 더 정확합니다.'
@@ -1287,11 +1295,15 @@ export default function DiskOcrDialog({
                 {levelWasRead ? ` · 레벨 +${effectiveDisk.level} 읽음` : ' · 레벨 미확인'}
               </div>
             ) : null}
-            {rec && (!slotKnown || !mainKnown) && !myDiskActions ? (
+            {rec && (!slotKnown || !mainKnown || !levelConfirmed || !rollsValid) && !myDiskActions ? (
               <div className="warn-box" role="alert">
                 {!slotKnown
                   ? '디스크 번호를 읽지 못했습니다. 이름 옆 [1]이 보이게 다시 읽어 주세요.'
-                  : mainIssue ?? '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'}
+                  : !mainKnown
+                    ? mainIssue ?? '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'
+                    : !levelConfirmed
+                      ? '레벨을 읽지 못했습니다. 아래에서 레벨을 골라 주세요.'
+                      : `부옵션 강화 횟수 합계 ${totalRolls}회가 +${effectiveDisk?.level ?? 0} 기준 ${expectedRolls}회와 맞지 않습니다. 값을 고치거나 다시 읽어 주세요.`}
               </div>
             ) : null}
             {countIssue ? (
