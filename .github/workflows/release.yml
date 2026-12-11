@@ -26,6 +26,12 @@ jobs:
       - run: npm run build
       - name: Build Windows app
         run: npx electron-builder --win --dir --x64 --publish never
+      - name: Check Windows app folder
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:GITHUB_WORKSPACE 'release\win-unpacked'
+          if (-not (Test-Path $app)) { throw "Missing $app" }
+          Get-ChildItem $app | Select-Object -First 5 | Format-Table Name
       - name: Install NSIS
         run: choco install nsis --no-progress -y
       - name: Build Windows installer

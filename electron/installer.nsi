@@ -9,11 +9,11 @@
 !define APP_NAME "Diski"
 !define APP_VERSION "1.0.0"
 !define APP_EXE "Diski.exe"
-!define APP_DIR "../release/win-unpacked"
+!define APP_DIR "${__FILEDIR__}..\release\win-unpacked"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskiNet"
 
 Name "${APP_NAME}"
-OutFile "../release/Diski-${APP_VERSION}-setup.exe"
+OutFile "${__FILEDIR__}..\release\Diski-${APP_VERSION}-setup.exe"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "${UNINST_KEY}" "InstallLocation"
 RequestExecutionLevel admin
@@ -34,7 +34,7 @@ BrandingText "${APP_NAME} ${APP_VERSION}"
 
 Section "Diski" SecMain
   SetOutPath "$INSTDIR"
-  File /r "${APP_DIR}/*"
+  File /r "${APP_DIR}\*"
 
   CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
