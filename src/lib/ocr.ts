@@ -426,30 +426,64 @@ export function pickBestParse(results: ParseResult[]): ParseResult {
  * 같은 옵션은 신뢰도가 높은 행을 남기고, 서로 다른 옵션은 모두 살린다.
  */
 export function mergeParseResults(results: ParseResult[]): ParseResult {
-  const rows: ParsedRow[] = [];
-  const byId = new Map<string, number>();
-  let mainCandidate: ParsedRow | null = null;
   const warnings: string[] = [];
+  const mainCandidates: ParsedRow[] = [];
+  const groups = new Map<string, ParsedRow[]>();
 
   for (const result of results) {
     for (const row of result.rows) {
       const key = String(row.statId);
-      const index = byId.get(key);
-      if (index == null) {
-        byId.set(key, rows.length);
-        rows.push(row);
-      } else if (row.confidence > rows[index].confidence) {
-        rows[index] = row;
-      }
+      const list = groups.get(key) ?? [];
+      list.push(row);
+      groups.set(key, list);
     }
-    if (result.mainCandidate && (!mainCandidate || result.mainCandidate.confidence > mainCandidate.confidence)) {
-      mainCandidate = result.mainCandidate;
-    }
+    if (result.mainCandidate) mainCandidates.push(result.mainCandidate);
     for (const warning of result.warnings) {
       if (!warnings.includes(warning)) warnings.push(warning);
     }
   }
 
+  const rows: ParsedRow[] = [];
+  for (const list of groups.values()) {
+    // 같은 값을 낸 읽기가 몇 번인지 센다. 여러 번/두 엔진이 같은 값을 내면 신뢰한다.
+    const byValue = new Map<string, ParsedRow[]>();
+    for (const row of list) {
+      const vk = String(Math.round(Number(row.value) * 10) / 10);
+      const bucket = byValue.get(vk) ?? [];
+      bucket.push(row);
+      byValue.set(vk, bucket);
+    }
+    let bestKey = '';
+    let bestScore = -1;
+    for (const [vk, bucket] of byValue) {
+      const maxConf = bucket.reduce((a, r) => Math.max(a, r.confidence), 0);
+      const score = bucket.length + maxConf;
+      if (score > bestScore) {
+        bestScore = score;
+        bestKey = vk;
+      }
+    }
+    const chosenBucket = byValue.get(bestKey) ?? list;
+    const chosen = chosenBucket.reduce((a, b) => (b.confidence > a.confidence ? b : a), chosenBucket[0]);
+    const agreeing = chosenBucket.length;
+    const total = list.length;
+    // 서로 다른 값이 갈렸고 표가 적게 모이면 확인 필요로 남긴다.
+    const conflict = byValue.size > 1 && agreeing < total * 0.6;
+    const lowSupport = total >= 3 && agreeing === 1;
+    const boosted = Math.min(1, chosen.confidence + (agreeing > 1 ? 0.09 * Math.min(3, agreeing - 1) : 0));
+    rows.push({
+      ...chosen,
+      confidence: Math.round(boosted * 100) / 100,
+      needsReview: chosen.needsReview || conflict || lowSupport,
+      reason: conflict
+        ? `${chosen.reason ? `${chosen.reason} · ` : ''}읽은 값이 갈려 가장 많이 나온 값으로 정했습니다(확인 필요)`
+        : chosen.reason,
+    });
+  }
+
+  const mainCandidate = mainCandidates.length
+    ? mainCandidates.reduce((a, b) => (b.confidence >= a.confidence ? b : a), mainCandidates[0])
+    : null;
   // 같은 옵션이 한 크롭에서는 주옵션, 다른 크롭에서는 부옵션으로 읽히면
   // 주옵션 판정을 우선하고 부옵션 목록에서는 제거한다(한 디스크에 동시에 존재할 수 없음).
   const mainId = mainCandidate?.statId;

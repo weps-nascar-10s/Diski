@@ -498,10 +498,19 @@ export default function DiskOcrDialog({
 
       // 주 엔진: PaddleOCR(한국어 모델). 보조 엔진: Tesseract.
       // 둘을 동시에 돌리고 결과를 합쳐 한쪽이 놓친 줄을 다른 쪽이 채운다.
+      // 정밀 읽기는 원본 + 확대·대비 보정 이미지를 모두 Paddle로 읽어 값을 투표한다.
+      const paddleInputs = precise ? [dataUrl, ...variants.slice(0, 5)] : [dataUrl];
       const paddleTask = (async () => {
-        const paddleText = await paddleOcrText(dataUrl);
-        if (!paddleText) return null;
-        return { text: paddleText, parsed: parseOcrText(paddleText, { mainStat: null }) };
+        const parses = [];
+        let text = '';
+        for (const input of paddleInputs) {
+          const paddleText = await paddleOcrText(input);
+          if (!paddleText) continue;
+          text += `\n${paddleText}`;
+          parses.push(parseOcrText(paddleText, { mainStat: null }));
+        }
+        if (!parses.length) return null;
+        return { text, parsed: mergeParseResults(parses) };
       })();
 
       const tessTask = (async () => {
@@ -528,7 +537,7 @@ export default function DiskOcrDialog({
       const TIMEOUT = '__ocr_timeout__' as const;
       const settledResult = await Promise.race([
         Promise.allSettled([paddleTask, tessTask]),
-        new Promise<typeof TIMEOUT>((resolve) => setTimeout(() => resolve(TIMEOUT), 30000)),
+        new Promise<typeof TIMEOUT>((resolve) => setTimeout(() => resolve(TIMEOUT), precise ? 60000 : 20000)),
       ]);
       if (settledResult === TIMEOUT) throw new Error('엔진 응답이 너무 느립니다. 화면을 맞추고 다시 읽어 주세요.');
       const [paddleResult, tessResult] = settledResult;
