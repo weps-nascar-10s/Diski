@@ -24,16 +24,22 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm run build
+      - name: Build Windows app
+        run: npx electron-builder --win --dir --x64 --publish never
+      - name: Install NSIS
+        run: choco install nsis --no-progress -y
       - name: Build Windows installer
-        run: npx electron-builder --win nsis --x64 --publish never
-      - name: Rename installer
         shell: pwsh
         run: |
-          $installer = Get-ChildItem release -Filter '*.exe' |
-            Where-Object { $_.Name -notlike '*uninstall*' } |
-            Select-Object -First 1
-          if (-not $installer) { throw 'Windows installer not found in release/' }
-          Copy-Item $installer.FullName release/Diski-0.8.5-setup.exe -Force
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { throw 'makensis not found' }
+          & $makensis electron/installer.nsi
+      - name: Check installer
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'release/Diski-0.8.5-setup.exe')) {
+            throw 'Windows installer not found in release/'
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
