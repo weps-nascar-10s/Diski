@@ -4,7 +4,7 @@
 
 import { defenseMultiplier } from './damage';
 
-export const EFFICIENCY_DEFENSES = [952.8, 476.4] as const;
+export const EFFICIENCY_DEFENSES = [952.8, 476.4, 1588] as const;
 export const DEF_SHRED_STEPS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95];
 export const PEN_STEPS = [0, 9, 18, 27, 36, 45, 54, 63, 72, 81, 90];
 

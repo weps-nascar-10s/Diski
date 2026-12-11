@@ -430,7 +430,7 @@ export default function PerformanceCompareTab({
         )}
       </Card>
 
-      <Card title="강습전 보스 참고" subtitle="Nanoka에 공개된 Lv.70 강습전 보스 값입니다. 시즌이 바뀌면 새 값으로 갱신하세요.">
+      <Card title="강습전 보스 참고" subtitle="Lv.70 강습전 보스 값입니다.">
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -438,7 +438,6 @@ export default function PerformanceCompareTab({
                 <th>보스</th>
                 <th className="num">HP</th>
                 <th className="num">방어력</th>
-                <th>출처</th>
               </tr>
             </thead>
             <tbody>
@@ -447,23 +446,18 @@ export default function PerformanceCompareTab({
                   <td>{boss.name}</td>
                   <td className="num">{NUM(boss.hp)}</td>
                   <td className="num">{boss.defense}</td>
-                  <td>
-                    <a href={boss.source} target="_blank" rel="noreferrer">
-                      Nanoka
-                    </a>
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="field-hint" style={{ margin: '8px 0 0' }}>
-          위 표는 현재 공개된 보스 예시입니다. 시즌·파티 회전·조작 점수까지 넣은 예상 점수는 보스별 HP와 방어력,
-          파티 버프 데이터가 더 쌓인 뒤 확장할 수 있게 계산부를 분리해 두었습니다.
-        </p>
       </Card>
 
-      <EfficiencyTable key={enemyDef} defaultEnemyDef={enemyDef} />
+      <EfficiencyTable
+        key={enemyDef}
+        defaultEnemyDef={enemyDef}
+        buildPenFlat={build ? statsForBuild(build).base.penFlat : undefined}
+      />
     </div>
   );
 }
