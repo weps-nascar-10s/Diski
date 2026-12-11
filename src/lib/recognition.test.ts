@@ -160,6 +160,16 @@ describe('공통 디스크 인식 엔진', () => {
     expect(rec.level).toBe(15);
   });
 
+  it('주옵션 수치가 그 옵션 최대를 넘면 주옵션 확인을 요구한다', () => {
+    const rec = recognizeText(
+      '깃털에 얽힌 맹세 [4]\nLv.15\n치명타 확률 48%\n치명타 확률 2.4%\n공격력 19\n관통 9\n방어력 15',
+      { source: 'screen', layoutScore: 0.7, layoutDetected: true },
+    );
+    expect(rec.warnings.join(' ')).toContain('주옵션 수치');
+    expect(rec.fieldConfidence.mainStat).toBeLessThan(0.6);
+    expect(rec.needsReview).toBe(true);
+  });
+
   it('천 단위 쉼표가 있는 주옵션 수치를 2200으로 읽는다', () => {
     const rec = recognizeText('+15\nHP 2,200\n치명타 확률 2.4%\n공격력 19\n관통 9', {
       source: 'screen',

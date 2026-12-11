@@ -93,7 +93,9 @@ async function getWorker(): Promise<OcrWorker> {
       });
     workerPromise = pending;
   }
-  return (await workerPromise)!;
+  const current = workerPromise;
+  if (!current) return getWorker();
+  return current;
 }
 
 /** 멈춘 Tesseract 작업을 끊고 다음 읽기가 새 작업으로 시작하게 한다. */
@@ -803,6 +805,7 @@ export default function DiskOcrDialog({
   const slotKnown = rec ? (rec.fieldConfidence.slot ?? 0) >= 0.6 : false;
   // 주옵션을 못 읽었으면 저장하지 않는다. 직접 고친 경우에는 사용자가 확인한 것으로 본다.
   const mainKnown = rec ? previewEdited || (rec.fieldConfidence.mainStat ?? 0) >= 0.6 : false;
+  const mainIssue = rec?.warnings.find((w) => w.includes('주옵션 수치'));
   const canConfirm = !!rec && !!effectiveDisk && !countIssue && slotKnown && mainKnown;
   const canRegister =
     !!effectiveDisk &&
@@ -818,7 +821,7 @@ export default function DiskOcrDialog({
       : !slotKnown
         ? '디스크 번호를 읽지 못했습니다. 이름 옆 [1]이 보이게 다시 읽어 주세요.'
         : !mainKnown
-          ? '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'
+          ? mainIssue ?? '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'
           : effectiveDisk.level !== 15
             ? '15레벨이 아닌 것 같습니다.'
             : !levelWasRead && totalRolls < 4
@@ -1288,7 +1291,7 @@ export default function DiskOcrDialog({
               <div className="warn-box" role="alert">
                 {!slotKnown
                   ? '디스크 번호를 읽지 못했습니다. 이름 옆 [1]이 보이게 다시 읽어 주세요.'
-                  : '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'}
+                  : mainIssue ?? '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'}
               </div>
             ) : null}
             {countIssue ? (

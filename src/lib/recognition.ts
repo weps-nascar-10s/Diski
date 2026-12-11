@@ -1,4 +1,5 @@
 import { SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatLabel } from './defs';
+import { MAIN_STAT_MAX } from './damageImport';
 import { findSetByName, findSetByNameFuzzy, SET_CATALOG, normalizeSearch } from './catalog';
 import { parseOcrText, type ParsedRow, type ParseResult } from './ocr';
 import { STAT_RULES } from './validation/statRules';
@@ -462,6 +463,13 @@ export function recognizeParsed(
     mainStat = null;
   }
   const level = meta.level ?? fallback?.level ?? 0;
+  // 주옵션 수치가 그 옵션의 최대값을 넘으면 이름을 잘못 읽은 것이다.
+  const mainValue = parsed.mainCandidate?.value ?? null;
+  const mainMax = rawMain ? MAIN_STAT_MAX[rawMain] : undefined;
+  const mainValueInvalid =
+    mainMax != null &&
+    mainValue != null &&
+    (mainValue > mainMax * 1.05 || (level === 15 && mainValue < mainMax * 0.55));
   const { entries, recognized, dropped } = normalizeSubstats(parsed.rows, mainStat);
   const warnings = [...parsed.warnings, ...dropped];
   if (slotCorrected && rawMain && meta.slot != null) {
@@ -471,6 +479,12 @@ export function recognizeParsed(
   } else if (meta.slot == null && slot != null) {
     warnings.push(`슬롯 번호 미확인 — 현재 계산기 슬롯 ${slot}을(를) 임시 사용`);
   }
+  if (mainValueInvalid && rawMain && mainMax != null && mainValue != null) {
+    const flatMain = rawMain === 'hpFlat' || rawMain === 'atkFlat' || rawMain === 'defFlat' || rawMain === 'anomalyMastery';
+    warnings.push(
+      `주옵션 수치 ${mainValue}${flatMain ? '' : '%'}가 ${mainStatLabel(rawMain)} 최대 ${mainMax}와 맞지 않습니다 — 주옵션을 확인하세요`,
+    );
+  }
   if (meta.level == null) warnings.push(`레벨 미확인 — +${level}은(는) 임시값`);
   const mainConf = parsed.mainCandidate?.confidence ?? 0;
   const metadata = clamp01(
@@ -479,8 +493,14 @@ export function recognizeParsed(
   const fieldConfidence: Record<string, number> = {
     slot: meta.slot != null ? (slotCorrected ? 0.85 : 0.95) : slotInferred ? 0.72 : fallback ? 0.45 : 0.2,
     level: meta.level != null ? 0.95 : fallback ? 0.35 : 0.2,
-    // 주옵션을 읽었어도 슬롯과 맞지 않아 fallback을 쓴 경우에는 낮게 본다.
-    mainStat: mainStat ? (rawMain ? (mainStat === rawMain ? mainConf : 0.45) : 0.55) : 0.2,
+    // 주옵션을 읽었어도 슬롯과 맞지 않거나 수치가 옵션 최대와 맞지 않으면 낮게 본다.
+    mainStat: mainStat
+      ? rawMain
+        ? mainStat === rawMain && !mainValueInvalid
+          ? mainConf
+          : 0.45
+        : 0.55
+      : 0.2,
     substats: textConf,
   };
   for (const sub of recognized) fieldConfidence[`sub.${sub.id}`] = sub.confidence;
@@ -542,6 +562,7 @@ export function recognizeParsed(
       conflicts.length > 0 ||
       recognized.some((s) => s.needsReview) ||
       parsed.mainCandidate?.needsReview ||
+      mainValueInvalid ||
       slotCorrected ||
       !slotKnown ||
       meta.level == null,
