@@ -309,11 +309,15 @@ function snapSubstatValue(
     (best, next) => (Math.abs(next - value) < Math.abs(best - value) ? next : best),
     rule.possibleValues[0],
   );
-  const tolerance = rule.kind === 'percent' ? 0.45 : 1.5;
+  const tolerance = rule.kind === 'percent' ? 0.9 : 3.0;
   const status = validateStatValue(id, value, row.isPercent).status;
   if (status === 'VALID') return { value, corrected: false };
 
   if (Math.abs(nearest - value) <= tolerance) {
+    return { value: nearest, corrected: true };
+  }
+  // 값이 가까운 유효 롤 값에 30% 이내면 가장 가까운 값으로 보정한다.
+  if (Math.abs(nearest - value) <= rule.baseValue * 0.3 + tolerance) {
     return { value: nearest, corrected: true };
   }
 
@@ -337,7 +341,7 @@ function snapSubstatValue(
       (best, next) => (Math.abs(next - scaled) < Math.abs(best - scaled) ? next : best),
       rule.possibleValues[0],
     );
-    if (Math.abs(scaledNear - scaled) <= tolerance) {
+    if (Math.abs(scaledNear - scaled) <= tolerance * 2) {
       return { value: scaledNear, corrected: true };
     }
   }

@@ -61,7 +61,8 @@ async function getWorker(): Promise<OcrWorker> {
   }
   try {
     await sharedWorker.setParameters?.({
-      tessedit_pageseg_mode: '6',
+      tessedit_pageseg_mode: '4',
+      tessedit_ocr_engine_mode: '1',
       preserve_interword_spaces: '1',
       user_defined_dpi: '300',
     });
@@ -384,7 +385,7 @@ export default function DiskOcrDialog({
     const base = diskFromRecognition(recognized, slot);
     let next: DiskState = forceLevel != null ? { ...base, level: forceLevel } : base;
     const totalRolls = next.substats.reduce((sum, s) => sum + s.rolls, 0);
-    if (myDiskActions && !levelRead && totalRolls >= 4 && next.level !== 15) {
+    if (myDiskActions && !levelRead && totalRolls >= 4 && next.substats.length >= 4 && next.level !== 15) {
       next = { ...next, level: 15 };
     }
     const countIssue = substatCountIssue(next.level, next.substats.length);
@@ -446,11 +447,21 @@ export default function DiskOcrDialog({
       setMessage(precise ? '글자를 정밀하게 읽는 중입니다.' : '글자를 읽는 중입니다.');
       const parses = [];
       let rawAll = '';
-      for (const variant of variants) {
-        const result = await worker.recognize(variant);
-        const raw = result.data?.text ?? '';
-        rawAll += `\n${raw}`;
-        parses.push(parseOcrText(raw, { mainStat: null }));
+      // 정밀 모드에서는 페이지 분할 모드 4와 6을 모두 시도해
+      // 한 번에 놓친 줄을 다른 분할로 보완한다.
+      const psmList = precise ? [4, 6] : [4];
+      for (const psm of psmList) {
+        try {
+          await worker.setParameters?.({ tessedit_pageseg_mode: String(psm) });
+        } catch {
+          // 지원하지 않는 버전은 무시한다.
+        }
+        for (const variant of variants) {
+          const result = await worker.recognize(variant);
+          const raw = result.data?.text ?? '';
+          rawAll += `\n${raw}`;
+          parses.push(parseOcrText(raw, { mainStat: null }));
+        }
       }
       const merged = mergeParseResults(parses);
       const recognized = recognizeParsed(merged, {
@@ -475,7 +486,7 @@ export default function DiskOcrDialog({
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
     const dataUrl = frameFromVideo(video);
-    await runImage(dataUrl, method === 'screen' ? 'screen' : 'camera', !auto);
+    await runImage(dataUrl, method === 'screen' ? 'screen' : 'camera', !auto, true);
   };
   captureRef.current = (auto = false) => {
     void captureFrame(auto);
@@ -488,7 +499,7 @@ export default function DiskOcrDialog({
       const image = await loadImage(dataUrl);
       const source: RecognitionSource = image.naturalWidth / Math.max(1, image.naturalHeight) >= 1.4 ? 'screen' : 'camera';
       setMethod('file');
-      await runImage(dataUrl, source, true);
+      await runImage(dataUrl, source, true, true);
     } catch (e) {
       setMessage((e as Error).message);
     }
@@ -563,7 +574,7 @@ export default function DiskOcrDialog({
     : null;
   const canConfirm = !!effectiveDisk && !countIssue;
   const canRegister =
-    !!effectiveDisk && !countIssue && effectiveDisk.level === 15 && (levelWasRead || totalRolls >= 4);
+    !!effectiveDisk && !countIssue && effectiveDisk.level === 15 && (levelWasRead || (totalRolls >= 4 && effectiveDisk.substats.length >= 4));
   const blockReason = !effectiveDisk
     ? null
     : countIssue

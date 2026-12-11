@@ -68,7 +68,7 @@ export function buildOcrVariants(
 
   for (const spec of selected) {
     const { sx, sy, sw, sh } = cropPixels(width, height, spec);
-    const scale = Math.min(3, Math.max(1.5, 1500 / Math.max(1, sw)));
+    const scale = Math.min(5, Math.max(3, 2500 / Math.max(1, sw)));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(sw * scale));
     canvas.height = Math.max(1, Math.round(sh * scale));

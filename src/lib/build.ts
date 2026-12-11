@@ -212,6 +212,7 @@ export function normalizeBuild(raw: unknown): PresetBuild | undefined {
       ? r.buffs.map(normalizeBuff).filter((b): b is PresetBuff => !!b).slice(0, 30)
       : [],
     elementDmgBonus: Math.max(0, Math.min(1000, Number.isFinite(r.elementDmgBonus) ? (r.elementDmgBonus as number) : 0)),
+    defShred: Math.max(0, Math.min(95, Number.isFinite(r.defShred) ? (r.defShred as number) : 0)),
   };
   return build;
 }
@@ -232,6 +233,7 @@ export function defaultBuild(characterId?: string): PresetBuild {
     critTarget: 78,
     buffs: [],
     elementDmgBonus: 0,
+    defShred: 0,
   };
 }
 

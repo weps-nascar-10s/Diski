@@ -203,7 +203,7 @@ export default function CalculatorTab({
                   <div className="small">
                     {hit.hits >= target
                       ? '목표를 채웠습니다.'
-                      : `목표까지 +${target - hit.hits} · 강화 ${target - hit.hits}회 더 필요`}
+                      : `목표까지 +${target - hit.hits}`}
                   </div>
                   {account.goals.mode === 'perDisk' ? (
                     <div className="row">

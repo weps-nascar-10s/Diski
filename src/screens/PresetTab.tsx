@@ -678,6 +678,19 @@ export default function PresetTab({
           </div>
         }
       >
+        <div className="grid grid-2" style={{ marginBottom: 8 }}>
+          <Field label="파티 방어력 감소 %" hint="Nicole 등 파티 버프로 깎는 적 방어력 감소입니다. 관통·방깎 효율표 자동 채우기에 쓴다.">
+            <input
+              type="number"
+              className="input"
+              min={0}
+              max={95}
+              step={1}
+              value={build.defShred ?? 0}
+              onChange={(e) => updateBuild({ defShred: Math.max(0, Math.min(95, Number(e.target.value) || 0)) })}
+            />
+          </Field>
+        </div>
         <div className="stat-grid">
           <Stat label="HP" value={NUM(total.base.hp)} />
           <Stat label="공격력" value={NUM(total.base.atk)} />

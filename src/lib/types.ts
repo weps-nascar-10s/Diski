@@ -114,6 +114,8 @@ export interface PresetBuild {
   buffs?: PresetBuff[];
   /** 디스크 밖에서 오는 속성 피해 보너스(%). */
   elementDmgBonus?: number;
+  /** 파티 버프로 깎는 적 방어력 감소(%). 관통·방깎 효율표 자동 채우기에 쓴다. */
+  defShred?: number;
 }
 
 export interface Preset {

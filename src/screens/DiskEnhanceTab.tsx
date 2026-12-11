@@ -182,7 +182,7 @@ export default function DiskEnhanceTab({
     <div className="stack">
       <Card
         title="디스크 읽기"
-        subtitle="들어오자마자 읽기 방식을 고르세요. 카메라·화면 공유를 고르면 1초 자동 인식이 기본으로 켜집니다."
+        subtitle="읽기 방식을 고르면 카메라·화면 공유에서는 1초 자동 인식이 기본으로 켜집니다."
       >
         <ReadMethodGrid onPick={openRead} />
         <div className="grid grid-2" style={{ marginTop: 10 }}>

@@ -127,6 +127,8 @@ export default function PerformanceCompareTab({
   const [replacementId, setReplacementId] = useState(initialState?.replacementId ?? '');
   const [enemyDef, setEnemyDef] = useState(initialState?.enemyDef ?? 952.8);
   const [copied, setCopied] = useState(false);
+  const [multiMode, setMultiMode] = useState(false);
+  const [multiRepl, setMultiRepl] = useState<Record<number, string>>({});
 
   const selected = options.find((option) => option.id === presetId) ?? options[0] ?? null;
   const candidates = useMemo(
@@ -171,9 +173,25 @@ export default function PerformanceCompareTab({
     : null;
   const newBuild = build && replacement && !replacementIssue ? replacePresetDisk(build, myDiskState(replacement)) : null;
   const newDisk = newBuild ? normalizeDisk(newBuild.disks?.[slot - 1], slot) : null;
+  const multiNewBuild = useMemo(() => {
+    if (!multiMode || !build) return null;
+    let nb = build;
+    let any = false;
+    for (let s = 1; s <= 6; s++) {
+      const id = multiRepl[s];
+      if (!id) continue;
+      const disk = account.myDisks.find((d) => d.id === id);
+      if (!disk || disk.slot !== s) continue;
+      if (substatCountIssue(disk.level, disk.substats.length)) continue;
+      nb = replacePresetDisk(nb, myDiskState(disk));
+      any = true;
+    }
+    return any ? nb : build;
+  }, [multiMode, build, multiRepl, account.myDisks]);
+  const activeNewBuild = multiMode ? (build ? (multiNewBuild ?? build) : null) : newBuild;
   const baseDamage = build ? damageForBuild(build, role, enemyDef) : null;
-  const newDamage = newBuild ? damageForBuild(newBuild, role, enemyDef) : null;
-  const sameDisk = baseDisk && newDisk ? diskSignature(baseDisk) === diskSignature(newDisk) : false;
+  const newDamage = activeNewBuild ? damageForBuild(activeNewBuild, role, enemyDef) : null;
+  const sameDisk = !multiMode && baseDisk && newDisk ? diskSignature(baseDisk) === diskSignature(newDisk) : false;
   const diffPct =
     baseDamage && newDamage && baseDamage.raw > 0
       ? ((newDamage.raw - baseDamage.raw) / baseDamage.raw) * 100
@@ -187,12 +205,11 @@ export default function PerformanceCompareTab({
           ? 'B'
           : 'A';
   const statsA = build ? statsForBuild(build).base : null;
-  const statsB = newBuild ? statsForBuild(newBuild).base : null;
+  const statsB = activeNewBuild ? statsForBuild(activeNewBuild).base : null;
 
   const copyResult = async () => {
-    if (!selected || !character || !role || !baseDamage || !newDamage || !statsA || !statsB || !baseDisk || !newDisk) {
-      return;
-    }
+    if (!selected || !character || !role || !baseDamage || !newDamage || !statsA || !statsB) return;
+    if (!multiMode && (!baseDisk || !newDisk)) return;
     const lines = [
       'Diski 디스크 비교',
       `프리셋: [${role}] ${character.name} · ${selected.name}`,
@@ -243,6 +260,21 @@ export default function PerformanceCompareTab({
           </div>
         ) : (
           <div className="stack">
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <Button
+                size="sm"
+                variant={multiMode ? 'primary' : 'ghost'}
+                onClick={() => setMultiMode((v) => !v)}
+              >
+                {multiMode ? '여러 개 바꾸기 모드 (켜짐)' : '디스크 여러 개 바꿔서 비교하기'}
+              </Button>
+              <span className="field-hint" style={{ margin: 0, alignSelf: 'center' }}>
+                여러 슬롯을 한 번에 바꿔 비교합니다. 고르지 않은 슬롯은 원본 그대로 둡니다.
+              </span>
+            </div>
+
+            {!multiMode ? (
+              <>
             <div className="grid grid-2">
               <Field label="비교할 프리셋" hint="딜러 4직군의 저장 프리셋과 현재 편집 중인 캐릭터를 고릅니다.">
                 <select className="select" value={selected?.id ?? ''} onChange={(e) => setPresetId(e.target.value)}>
@@ -353,8 +385,8 @@ export default function PerformanceCompareTab({
                     ) : (
                       <>
                         <b>{winner === 'B' ? 'B 마이 디스크' : 'A 원본 디스크'}가 우세합니다.</b>{' '}
-                        강습전 피해 지수 차이는 {diffPct > 0 ? '+' : ''}
-                        {diffPct.toFixed(2)}%입니다.
+                        강습전 피해 지수(상대적 피해량) 차이는 {diffPct > 0 ? '+' : ''}
+                        {diffPct.toFixed(2)}%입니다. 강습전 점수 자체의 차이가 아니라, 같은 조건에서 디스크 교체로 인한 피해량 차이입니다.
                       </>
                     )}
                   </div>
@@ -426,6 +458,133 @@ export default function PerformanceCompareTab({
                 </div>
               </div>
             )}
+              </>
+            ) : null}
+            {multiMode ? (
+              <div className="stack">
+                <div className="grid grid-2">
+                  <Field label="비교할 프리셋" hint="딜러 4직군의 저장 프리셋과 현재 편집 중인 캐릭터를 고릅니다.">
+                    <select className="select" value={selected?.id ?? ''} onChange={(e) => setPresetId(e.target.value)}>
+                      {options.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          [{option.role}] {option.characterName} · {option.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="적 방어력" hint="강습전 보스 방어력입니다. 기본 952.8, 방어력 절반 476.4.">
+                    <select className="select" value={enemyDef} onChange={(e) => setEnemyDef(Number(e.target.value))}>
+                      {ASSAULT_DEFENSES.map((def) => (
+                        <option key={def} value={def}>
+                          {def}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                {character && role ? (
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                    <Chip tone="ok">{role}</Chip>
+                    <span className="small muted">
+                      {character.name} · {selected?.name} · 적 방어력 {enemyDef}
+                    </span>
+                  </div>
+                ) : null}
+                {[1, 2, 3, 4, 5, 6].map((s) => {
+                  const myDisksForSlot = account.myDisks.filter((d) => d.slot === s);
+                  const chosenId = multiRepl[s] ?? '';
+                  const chosenDisk = chosenId ? account.myDisks.find((d) => d.id === chosenId) : null;
+                  const issue = chosenDisk ? substatCountIssue(chosenDisk.level, chosenDisk.substats.length) : null;
+                  return (
+                    <div className="row" key={s} style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span style={{ width: 36, fontWeight: 600 }}>{s}번</span>
+                      <select
+                        className="select"
+                        style={{ flex: 1, minWidth: 200 }}
+                        value={chosenId}
+                        onChange={(e) => setMultiRepl((prev) => ({ ...prev, [s]: e.target.value }))}
+                      >
+                        <option value="">변경 안 함</option>
+                        {myDisksForSlot.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name ?? `${d.slot}번 디스크`} · {mainStatLabel(d.mainStat)} · +{d.level}
+                            {substatCountIssue(d.level, d.substats.length) ? ' · 부옵션 확인 필요' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      {issue ? <span className="small" style={{ color: '#dc2626' }}>부옵션 확인 필요</span> : null}
+                    </div>
+                  );
+                })}
+                {activeNewBuild && baseDamage && newDamage && statsA && statsB ? (
+                  <>
+                    <div className={`banner ${winner === 'B' ? 'ok' : ''}`}>
+                      <span aria-hidden="true">{winnerLabel(winner)}</span>
+                      <div>
+                        {winner === 'same' ? (
+                          <>
+                            <b>바뀐 디스크가 없어 두 쪽이 같습니다.</b>{' '}
+                            하나 이상 슬롯을 바꾸면 차이를 볼 수 있습니다.
+                          </>
+                        ) : (
+                          <>
+                            <b>{winner === 'B' ? 'B 마이 디스크 조합' : 'A 원본 조합'}이 우세합니다.</b>{' '}
+                            강습전 피해 지수(상대적 피해량) 차이는 {diffPct > 0 ? '+' : ''}
+                            {diffPct.toFixed(2)}%입니다. 강습전 점수 자체의 차이가 아니라, 디스크 교체로 인한 피해량 차이입니다.
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="row" style={{ justifyContent: 'flex-end' }}>
+                      <Button size="sm" variant="ghost" onClick={() => void copyResult()}>
+                        {copied ? '복사됨' : '결과 복사'}
+                      </Button>
+                    </div>
+                    <div className="table-wrap">
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>실제 전투 스탯</th>
+                            <th className="num">A 원본</th>
+                            <th className="num">B 교체</th>
+                            <th className="num">차이</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {DIFF_ROWS.map((row) => {
+                            const a = statsA[row.key] ?? 0;
+                            const b = statsB[row.key] ?? 0;
+                            const diff = b - a;
+                            return (
+                              <tr key={row.key}>
+                                <td>{row.label}</td>
+                                <td className="num">
+                                  {NUM(a, row.digits)}
+                                  {row.suffix}
+                                </td>
+                                <td className="num">
+                                  {NUM(b, row.digits)}
+                                  {row.suffix}
+                                </td>
+                                <td className="num">
+                                  {diff > 0 ? '+' : ''}
+                                  {NUM(diff, row.digits)}
+                                  {row.suffix}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                ) : (
+                  <div className="warn-box">
+                    <b>프리셋과 바꿀 디스크를 확인하세요.</b>
+                  </div>
+                )}
+              </div>
+            ) : null}
           </div>
         )}
       </Card>
@@ -457,6 +616,7 @@ export default function PerformanceCompareTab({
         key={enemyDef}
         defaultEnemyDef={enemyDef}
         buildPenFlat={build ? statsForBuild(build).base.penFlat : undefined}
+        buildDefShred={build && build.defShred ? build.defShred : undefined}
       />
     </div>
   );
