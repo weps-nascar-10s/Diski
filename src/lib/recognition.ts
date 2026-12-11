@@ -1,6 +1,7 @@
 import { SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatLabel } from './defs';
-import { findSetByName, SET_CATALOG, normalizeSearch } from './catalog';
+import { findSetByName, findSetByNameFuzzy, SET_CATALOG, normalizeSearch } from './catalog';
 import { parseOcrText, type ParsedRow, type ParseResult } from './ocr';
+import { STAT_RULES } from './validation/statRules';
 import { validateStatValue } from './validation/statValidator';
 import type { ValidationStatus } from './validation/validationTypes';
 import type { DiskState, MainStatId, SubstatEntry, SubstatId } from './types';
@@ -51,6 +52,8 @@ export interface RecognizedDisk {
   level: number;
   grade: string | null;
   name: string | null;
+  /** OCR이 읽은 세트 id. 부옵션이 3개 미만이라 disk가 null이어도 세트를 보존한다. */
+  setId: string | null;
   mainStat: MainStatId | null;
   mainValue: number | null;
   substats: RecognizedSubstat[];
@@ -78,6 +81,23 @@ export interface FrameMemo {
   at: number;
 }
 
+/**
+ * 레벨과 인식된 부옵션 줄 수가 실제 디스크 규칙에 맞는지 확인한다.
+ * 0레벨은 3줄, +3 이상은 4줄이다. 2줄 이하는 OCR이 한 줄 이상 놓친 것이다.
+ */
+export function substatCountIssue(level: number, count: number): string | null {
+  if (count <= 2) {
+    return '부옵션을 2개 이하로 읽었습니다. 다시 인식해 주세요.';
+  }
+  if (level >= 3 && count < 4) {
+    return `+${level} 디스크는 부옵션이 4개여야 합니다. 다시 인식해 주세요.`;
+  }
+  if (level <= 0 && count >= 4) {
+    return '0레벨 디스크는 부옵션이 3개여야 합니다. 다시 인식해 주세요.';
+  }
+  return null;
+}
+
 const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -91,13 +111,18 @@ export function parseDiskMeta(text: string): DiskMeta {
       if (grade) meta.grade = grade[1].toUpperCase();
     }
     if (meta.slot == null) {
-      // '4번', '4번 슬롯', '슬롯 4'만 인정한다. 옵션 수치의 숫자는 슬롯으로 쓰지 않는다.
-      const slot = line.match(/^\s*(?:슬롯\s*)?([1-6])\s*번(?:\s*슬롯)?\s*$/i) ?? line.match(/^\s*슬롯\s*([1-6])\s*$/i);
+      // '4번', '4번 슬롯', '4번 디스크', '슬롯 4'를 인정한다.
+      // 세트 이름 뒤에 붙은 '깃털에 얽힌 맹세[1] 1번디스크'도 읽는다.
+      const slot =
+        line.match(/^\s*(?:슬롯\s*)?([1-6])\s*번(?:\s*(?:슬롯|디스크))?\s*$/i) ??
+        line.match(/^\s*슬롯\s*([1-6])\s*$/i) ??
+        line.match(/(?:^|\s)([1-6])\s*번\s*디스크\s*$/i) ??
+        line.match(/\[([1-6])\]\s*$/i);
       if (slot) meta.slot = Number(slot[1]);
     }
     if (meta.level == null) {
       const plus = line.match(/^\s*\+\s*(\d{1,2})\s*$/);
-      const lv = line.match(/^\s*Lv\.?\s*(\d{1,2})\s*(?:급)?\s*$/i);
+      const lv = line.match(/^\s*Lv\.?\s*(\d{1,2})\s*(?:급)?\s*$/i) ?? line.match(/(?:Lv|레벨)\.?\s*(\d{1,2})\b/i);
       const n = plus ? Number(plus[1]) : lv ? Number(lv[1]) : null;
       if (n != null && n >= 0 && n <= 15) meta.level = n;
     }
@@ -118,6 +143,18 @@ export function parseDiskMeta(text: string): DiskMeta {
         meta.name = found.name;
         meta.setId = found.id;
       }
+    }
+  }
+  if (meta.setId == null) {
+    // 정확/부분 일치가 실패하면 줄 전체에서 가장 비슷한 세트 이름을 고른다.
+    let fuzzy: { entry: typeof SET_CATALOG[number]; score: number } | undefined;
+    for (const line of lines) {
+      const found = findSetByNameFuzzy(line);
+      if (found && (!fuzzy || found.score > fuzzy.score)) fuzzy = found;
+    }
+    if (fuzzy) {
+      meta.name = fuzzy.entry.name;
+      meta.setId = fuzzy.entry.id;
     }
   }
   return meta;
@@ -258,6 +295,58 @@ export function estimateRolls(id: SubstatId, value: number): number {
   return Math.max(0, Math.min(5, Math.round(value / roll) - 1));
 }
 
+/**
+ * OCR 숫자를 실제로 나올 수 있는 롤 값에 맞춘다.
+ * '+1'처럼 강화 횟수만 읽힌 경우 그 옆의 실제 수치를 복원한다.
+ */
+function snapSubstatValue(
+  id: SubstatId,
+  value: number,
+  row: ParsedRow,
+): { value: number; corrected: boolean } {
+  const rule = STAT_RULES[id];
+  if (!rule || rule.possibleValues.length === 0 || !Number.isFinite(value)) {
+    return { value, corrected: false };
+  }
+  const nearest = rule.possibleValues.reduce(
+    (best, next) => (Math.abs(next - value) < Math.abs(best - value) ? next : best),
+    rule.possibleValues[0],
+  );
+  const tolerance = rule.kind === 'percent' ? 0.45 : 1.5;
+  const status = validateStatValue(id, value, row.isPercent).status;
+  if (status === 'VALID') return { value, corrected: false };
+
+  if (Math.abs(nearest - value) <= tolerance) {
+    return { value: nearest, corrected: true };
+  }
+
+  // '치명타 피해 +1' → 1롤 강화된 실제 값(9.6%)을 복원한다.
+  const plus = row.raw.match(/\+\s*([0-5])(?!\d)/);
+  if (plus) {
+    const inferred = rule.baseValue * (Number(plus[1]) + 1);
+    const inferredNear = rule.possibleValues.reduce(
+      (best, next) => (Math.abs(next - inferred) < Math.abs(best - inferred) ? next : best),
+      rule.possibleValues[0],
+    );
+    if (Math.abs(inferredNear - inferred) < 0.01) {
+      return { value: inferredNear, corrected: true };
+    }
+  }
+
+  // 9.6을 96으로 읽은 경우 소수점을 복원한다.
+  if (value > 0) {
+    const scaled = value / 10;
+    const scaledNear = rule.possibleValues.reduce(
+      (best, next) => (Math.abs(next - scaled) < Math.abs(best - scaled) ? next : best),
+      rule.possibleValues[0],
+    );
+    if (Math.abs(scaledNear - scaled) <= tolerance) {
+      return { value: scaledNear, corrected: true };
+    }
+  }
+  return { value, corrected: false };
+}
+
 function normalizeSubstats(rows: ParsedRow[], mainStat: MainStatId | null): { entries: SubstatEntry[]; recognized: RecognizedSubstat[]; dropped: string[] } {
   const entries: SubstatEntry[] = [];
   const recognized: RecognizedSubstat[] = [];
@@ -280,9 +369,15 @@ function normalizeSubstats(rows: ParsedRow[], mainStat: MainStatId | null): { en
       continue;
     }
     seen.add(id);
-    const value = Math.max(0, Number(row.value ?? 0));
+    const rawValue = Math.max(0, Number(row.value ?? 0));
+    const snapped = snapSubstatValue(id, rawValue, row);
+    const value = snapped.value;
     const rolls = estimateRolls(id, value);
     const validation = validateStatValue(id, value, row.isPercent).status;
+    if (snapped.corrected) {
+      const unit = STAT_RULES[id]?.kind === 'percent' ? '%' : '';
+      dropped.push(`${substatLabel(id)}: ${value}${unit}로 보정`);
+    }
     entries.push({ id, rolls });
     recognized.push({
       id,
@@ -396,6 +491,7 @@ export function recognizeParsed(
     level,
     grade: meta.grade,
     name: meta.name,
+    setId: meta.setId ?? fallback?.setId ?? null,
     mainStat,
     mainValue: parsed.mainCandidate?.value ?? null,
     substats: recognized,

@@ -209,3 +209,53 @@ export function findSetByName(name: string): SetCatalogEntry | undefined {
   const n = normalizeSearch(name);
   return SET_CATALOG.find((s) => normalizeSearch(s.name) === n || (s.aliases ?? []).some((a) => normalizeSearch(a) === n));
 }
+
+function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/**
+ * OCR 한 줄에서 가장 비슷한 세트 이름을 찾는다.
+ * 정확히 포함되지 않아도 한두 글자 오인식이면 받아들인다.
+ */
+export function findSetByNameFuzzy(
+  query: string,
+  threshold = 0.72,
+): { entry: SetCatalogEntry; score: number } | undefined {
+  const q = normalizeSearch(query);
+  if (q.length < 2) return undefined;
+  let best: { entry: SetCatalogEntry; score: number } | undefined;
+  for (const entry of SET_CATALOG) {
+    for (const value of [entry.name, ...(entry.aliases ?? [])]) {
+      const n = normalizeSearch(value);
+      if (!n) continue;
+      let score = 0;
+      if (q.includes(n)) {
+        score = 1;
+      } else if (q.length >= n.length) {
+        // UI 문구가 섞인 줄에서 이름 길이만큼 잘라 비교한다.
+        for (let i = 0; i <= q.length - n.length; i += 1) {
+          const window = q.slice(i, i + n.length);
+          score = Math.max(score, 1 - editDistance(window, n) / n.length);
+        }
+      } else {
+        score = 1 - editDistance(q, n) / n.length;
+      }
+      if (score >= threshold && (!best || score > best.score)) {
+        best = { entry, score };
+      }
+    }
+  }
+  return best;
+}

@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Field, Modal, Toggle } from './ui';
-import { mainStatLabel, substatLabel } from '../lib/defs';
+import DiskPreviewEditor from './DiskPreviewEditor';
+import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
+import { substatMeta } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
-import { recognizeText } from '../lib/recognition';
+import { buildOcrVariants } from '../lib/imagePrep';
+import { mergeParseResults, parseOcrText } from '../lib/ocr';
+import { recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
 import type { RecognizedDisk } from '../lib/recognition';
 import type { DiskState, SubstatId } from '../lib/types';
 
@@ -12,6 +16,16 @@ type OcrWorker = {
   terminate: () => Promise<void>;
 };
 type CreateWorker = (lang: string, oem?: number, options?: Record<string, unknown>) => Promise<OcrWorker>;
+export type OcrMethod = 'choice' | 'camera' | 'file' | 'screen' | 'text';
+type RecognitionSource = 'camera' | 'screen';
+const LEVEL_OPTIONS = [0, 3, 6, 9, 12, 15];
+
+function nearestLevel(value: number): number {
+  return LEVEL_OPTIONS.reduce(
+    (best, next) => (Math.abs(next - value) < Math.abs(best - value) ? next : best),
+    LEVEL_OPTIONS[0],
+  );
+}
 
 let sharedWorker: OcrWorker | null = null;
 
@@ -46,7 +60,11 @@ async function getWorker(): Promise<OcrWorker> {
     sharedWorker = await fn('kor+eng');
   }
   try {
-    await sharedWorker.setParameters?.({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+    await sharedWorker.setParameters?.({
+      tessedit_pageseg_mode: '6',
+      preserve_interword_spaces: '1',
+      user_defined_dpi: '300',
+    });
   } catch {
     // 버전에 따라 지원하지 않을 수 있다.
   }
@@ -74,21 +92,132 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function loadImage(dataUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('이미지를 열지 못했습니다.'));
+    image.src = dataUrl;
+  });
+}
+
 function diskFromRecognition(rec: RecognizedDisk, slot: number): DiskState {
   const substats = rec.substats.map((s) => ({ id: s.id, rolls: s.rolls }));
   const targetSlot = rec.slot ?? slot;
+  const level = nearestLevel(Math.max(0, Math.min(15, rec.level ?? 0)));
   const disk = normalizeDisk(
     {
       slot: targetSlot,
       mainStat: rec.mainStat ?? undefined,
-      level: 15,
+      level,
       initialLines: substats.length >= 4 ? 4 : 3,
-      setId: rec.disk?.setId ?? null,
+      setId: rec.setId ?? rec.disk?.setId ?? null,
       substats,
     },
     targetSlot,
   );
-  return { ...disk, level: 15 };
+  return { ...disk, level };
+}
+
+function valuesForDisk(disk: DiskState): Partial<Record<SubstatId, number>> {
+  return Object.fromEntries(
+    disk.substats.map((s) => [
+      s.id,
+      Math.round(substatMeta(s.id).roll * (s.rolls + 1) * 10) / 10,
+    ]),
+  ) as Partial<Record<SubstatId, number>>;
+}
+
+function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8.5h3l1.5-2h7L17 8.5h3v10H4z" />
+      <circle cx="12" cy="13.5" r="3.2" />
+    </svg>
+  );
+}
+
+function ImageIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <circle cx="9" cy="9.5" r="1.5" />
+      <path d="m5 17 4.5-4 3 2.5 2.5-2L19 17" />
+    </svg>
+  );
+}
+
+function ScreenIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4.5" width="18" height="12" rx="2" />
+      <path d="M9 20h6M12 16.5V20" />
+    </svg>
+  );
+}
+
+function TextIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="3.5" width="16" height="17" rx="2" />
+      <path d="M8 8h8M8 12h8M8 16h5" />
+    </svg>
+  );
+}
+
+export const OCR_METHODS: {
+  id: Exclude<OcrMethod, 'choice'>;
+  title: string;
+  desc: string;
+  Icon: React.ComponentType;
+}[] = [
+  {
+    id: 'camera',
+    title: '카메라로 읽기',
+    desc: '후면 카메라를 고정해 디스크 상세 화면을 읽습니다.',
+    Icon: CameraIcon,
+  },
+  {
+    id: 'file',
+    title: '이미지 파일',
+    desc: '갤러리 사진이나 저장한 스크린샷을 불러옵니다.',
+    Icon: ImageIcon,
+  },
+  {
+    id: 'screen',
+    title: '화면 공유',
+    desc: 'PC 화면이나 게임 창을 실시간으로 읽습니다.',
+    Icon: ScreenIcon,
+  },
+  {
+    id: 'text',
+    title: '글자 붙여넣기',
+    desc: '이미 읽은 글자를 직접 붙여넣습니다.',
+    Icon: TextIcon,
+  },
+];
+
+/** 읽기 방식 선택 카드. 강화도우미에서도 같은 카드를 쓴다. */
+export function ReadMethodGrid({
+  onPick,
+}: {
+  onPick: (id: Exclude<OcrMethod, 'choice'>) => void;
+}) {
+  return (
+    <div className="ocr-method-grid">
+      {OCR_METHODS.map(({ id, title, desc, Icon }) => (
+        <button key={id} type="button" className="ocr-method" onClick={() => onPick(id)}>
+          <span className="ocr-method-icon">
+            <Icon />
+          </span>
+          <span className="ocr-method-copy">
+            <b>{title}</b>
+            <span>{desc}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export default function DiskOcrDialog({
@@ -100,63 +229,122 @@ export default function DiskOcrDialog({
   continuous = false,
   onContinuousChange,
   onAdvance,
+  autoScan: autoScanProp,
+  onAutoScanChange,
+  applyLabel,
+  hideApply,
+  renderAnalysis,
+  initialMethod,
+  showAutoScan = false,
+  myDiskActions = false,
+  onGoCompare,
+  onNextDisk,
+  forceLevel,
+  onRecognition,
 }: {
   open: boolean;
   slot: number;
   onClose: () => void;
   onApply: (disk: DiskState, extra: { name: string | null; values?: Partial<Record<SubstatId, number>> }) => void;
-  onSaveMyDisk?: (disk: DiskState, extra: { name: string | null; values?: Partial<Record<SubstatId, number>> }) => void;
+  onSaveMyDisk?: (disk: DiskState, extra: { name: string | null; values?: Partial<Record<SubstatId, number>> }) => string | null | void;
   /** 확인 후 다음 디스크 번호로 이어서 읽는다. */
   continuous?: boolean;
   onContinuousChange?: (value: boolean) => void;
   onAdvance?: () => void;
+  autoScan?: boolean;
+  onAutoScanChange?: (value: boolean) => void;
+  applyLabel?: string;
+  /** 마이 디스크처럼 적용할 곳이 없을 때 적용 토글을 숨긴다. */
+  hideApply?: boolean;
+  renderAnalysis?: (disk: DiskState) => React.ReactNode;
+  /** 강화도우미에서 고른 방식으로 바로 시작한다. */
+  initialMethod?: Exclude<OcrMethod, 'choice'>;
+  /** 라이브 카메라·화면 공유에서 1초 자동 인식 옵션을 보여 준다. */
+  showAutoScan?: boolean;
+  /** 마이 디스크: +15 검증과 세 가지 저장 동작을 보여 준다. */
+  myDiskActions?: boolean;
+  onGoCompare?: (diskId?: string) => void;
+  onNextDisk?: () => void;
+  /** 프리셋은 +15로 고정한다. */
+  forceLevel?: number;
+  onRecognition?: (disk: DiskState) => void;
 }) {
+  const [method, setMethod] = useState<OcrMethod>('choice');
   const [text, setText] = useState('');
   const [rec, setRec] = useState<RecognizedDisk | null>(null);
+  const [preview, setPreview] = useState<DiskState | null>(null);
+  const [previewConfidence, setPreviewConfidence] = useState(0);
+  const [previewEdited, setPreviewEdited] = useState(false);
+  const [levelWasRead, setLevelWasRead] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [failedScans, setFailedScans] = useState(0);
   const [apply, setApply] = useState(true);
   const [save, setSave] = useState(true);
-  const [name, setName] = useState('');
   const [camOn, setCamOn] = useState(false);
+  const [captured, setCaptured] = useState<string | null>(null);
+  const [localAuto, setLocalAuto] = useState(false);
+  const [lastSource, setLastSource] = useState<RecognitionSource>('camera');
   const fileRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const busyRef = useRef(false);
+  const captureRef = useRef<(auto?: boolean) => void>(() => undefined);
+  const autoScan = autoScanProp ?? localAuto;
+  const setAutoScan = onAutoScanChange ?? setLocalAuto;
 
-  useEffect(() => {
-    if (!open) return;
-    setText('');
-    setRec(null);
-    setBusy(false);
-    setMessage(null);
-    setApply(true);
-    setSave(true);
-    setName('');
-    stopCamera();
-  }, [open, slot]);
-
-  const analyze = (raw: string, source: 'camera' | 'screen') => {
-    const recognized = recognizeText(raw, {
-      source,
-      fallbackDisk: normalizeDisk(undefined, slot),
-    });
-    setRec(recognized);
-    setName(recognized.name ?? '');
-    setMessage(
-      recognized.detected
-        ? `인식 완료. 신뢰도 ${Math.round(recognized.confidence.overall * 100)}%.`
-        : '디스크로 확정하기 어렵습니다. 미리보기를 확인하고 필요한 값을 고쳐 주세요.',
-    );
-  };
-
-  const stopCamera = () => {
+  const stopLive = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCamOn(false);
   };
+
+  useEffect(() => {
+    if (!open) {
+      stopLive();
+      return;
+    }
+    setMethod(initialMethod ?? 'choice');
+    setText('');
+    setRec(null);
+    setPreview(null);
+    setPreviewConfidence(0);
+    setPreviewEdited(false);
+    setLevelWasRead(false);
+    setBusy(false);
+    setMessage(null);
+    setFailedScans(0);
+    setApply(true);
+    setSave(true);
+    setCaptured(null);
+    stopLive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, slot, initialMethod]);
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open || !showAutoScan || (method !== 'camera' && method !== 'screen') || !camOn || !autoScan) return;
+    const id = window.setInterval(() => {
+      if (!busyRef.current) captureRef.current(true);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [open, showAutoScan, method, camOn, autoScan]);
+
   const startCamera = async () => {
+    stopLive();
+    setMethod('camera');
+    // 카메라 화면(video)이 먼저 렌더링된 뒤 스트림을 붙인다.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('이 브라우저에서는 카메라를 쓸 수 없습니다. 이미지 파일을 사용하세요.');
+      }
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
@@ -167,143 +355,467 @@ export default function DiskOcrDialog({
         await videoRef.current.play();
       }
       setCamOn(true);
+      setMessage('후면 카메라를 고정하고 디스크 상세 정보를 안내선 안에 맞추세요.');
     } catch (e) {
       setMessage(`카메라를 켜지 못했습니다: ${(e as Error).message}`);
     }
   };
-  const captureFrame = async () => {
-    const video = videoRef.current;
-    if (!video || video.videoWidth === 0) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0);
-    const dataUrl = canvas.toDataURL('image/png');
-    await runImage(dataUrl, 'camera');
+
+  const applyRecognition = (recognized: RecognizedDisk, force = false) => {
+    const levelRead = !recognized.warnings.some((w) => w.includes('레벨 미확인'));
+    const newConfidence = recognized.confidence.overall;
+    if (!force && preview) {
+      if (previewEdited) {
+        setMessage('직접 수정한 인식 결과를 유지합니다. 새로 읽으려면 정밀하게 다시 읽기를 누르세요.');
+        return;
+      }
+      if (newConfidence <= previewConfidence + 0.005) {
+        setMessage(
+          `정확도 ${Math.round(newConfidence * 100)}% — 현재 ${Math.round(previewConfidence * 100)}%보다 높지 않아 인식된 디스크를 유지합니다.`,
+        );
+        return;
+      }
+    }
+    const base = diskFromRecognition(recognized, slot);
+    let next: DiskState = forceLevel != null ? { ...base, level: forceLevel } : base;
+    const totalRolls = next.substats.reduce((sum, s) => sum + s.rolls, 0);
+    if (myDiskActions && !levelRead && totalRolls >= 4 && next.level !== 15) {
+      next = { ...next, level: 15 };
+    }
+    const countIssue = substatCountIssue(next.level, next.substats.length);
+    const nextFailures = countIssue || !recognized.detected ? failedScans + 1 : 0;
+    setFailedScans(nextFailures);
+    setRec(recognized);
+    setPreview(next);
+    setPreviewConfidence(newConfidence);
+    setPreviewEdited(false);
+    setLevelWasRead(levelRead);
+    const levelHint =
+      myDiskActions && !levelRead && totalRolls >= 4
+        ? ' 레벨을 읽지 못해 강화 횟수로 +15를 추정했습니다. 다르면 고치세요.'
+        : '';
+    const retryHint =
+      nextFailures >= 2 && (method === 'camera' || method === 'file')
+        ? ' 카메라 인식이 계속 실패하면 화면 공유를 사용해 보세요. 화면 공유는 글자가 크고 흔들리지 않아 더 정확합니다.'
+        : '';
+    setMessage(
+      countIssue
+        ? `${countIssue}${retryHint}`
+        : recognized.detected
+          ? `인식 완료. 신뢰도 ${Math.round(newConfidence * 100)}%.${levelHint}`
+          : `값을 확실히 읽지 못했습니다. 아래 인식된 디스크와 사진을 비교해 주세요.${levelHint}${retryHint}`,
+    );
+    if (!countIssue) onRecognition?.(next);
   };
-  const runImage = async (dataUrl: string, source: 'camera' | 'screen') => {
+
+  const analyzeText = (raw: string) => {
+    setLastSource('camera');
+    const recognized = recognizeText(raw, {
+      source: 'camera',
+      fallbackDisk: normalizeDisk(undefined, slot),
+    });
+    setText(raw);
+    applyRecognition(recognized, true);
+  };
+
+  const runImage = async (dataUrl: string, source: RecognitionSource, force = false, precise = false) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
-    setMessage('인식 엔진을 준비하는 중입니다. 처음 한 번만 시간이 걸립니다.');
+    setCaptured(dataUrl);
+    setLastSource(source);
+    setMessage(precise ? '정밀 인식 중입니다. 잠시 기다려 주세요.' : '인식 엔진을 준비하는 중입니다.');
     try {
       const worker = await getWorker();
-      setMessage('글자를 읽는 중입니다.');
-      const result = await worker.recognize(dataUrl);
-      const raw = result.data?.text ?? '';
-      setText(raw);
-      analyze(raw, source);
+      const image = await loadImage(dataUrl);
+      const variants = buildOcrVariants(
+        image,
+        image.naturalWidth,
+        image.naturalHeight,
+        source,
+        precise,
+        true,
+      );
+      if (variants.length === 0) throw new Error('인식할 이미지를 만들지 못했습니다.');
+      setMessage(precise ? '글자를 정밀하게 읽는 중입니다.' : '글자를 읽는 중입니다.');
+      const parses = [];
+      let rawAll = '';
+      for (const variant of variants) {
+        const result = await worker.recognize(variant);
+        const raw = result.data?.text ?? '';
+        rawAll += `\n${raw}`;
+        parses.push(parseOcrText(raw, { mainStat: null }));
+      }
+      const merged = mergeParseResults(parses);
+      const recognized = recognizeParsed(merged, {
+        text: rawAll,
+        source,
+        fallbackDisk: normalizeDisk(undefined, slot),
+        layoutScore: 0.7,
+        layoutDetected: true,
+      });
+      setText(rawAll);
+      applyRecognition(recognized, force);
     } catch (e) {
-      setMessage(`인식하지 못했습니다: ${(e as Error).message} 아래에 글자를 직접 붙여넣을 수 있습니다.`);
+      setFailedScans((n) => n + 1);
+      setMessage(`인식하지 못했습니다: ${(e as Error).message}`);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
+  };
+
+  const captureFrame = async (auto = false) => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) return;
+    const dataUrl = frameFromVideo(video);
+    await runImage(dataUrl, method === 'screen' ? 'screen' : 'camera', !auto);
+  };
+  captureRef.current = (auto = false) => {
+    void captureFrame(auto);
   };
 
   const onPickFile = async (file: File | undefined) => {
     if (!file) return;
     try {
       const dataUrl = await readFileAsDataUrl(file);
-      await runImage(dataUrl, 'camera');
+      const image = await loadImage(dataUrl);
+      const source: RecognitionSource = image.naturalWidth / Math.max(1, image.naturalHeight) >= 1.4 ? 'screen' : 'camera';
+      setMethod('file');
+      await runImage(dataUrl, source, true);
     } catch (e) {
       setMessage((e as Error).message);
     }
   };
 
   const startScreenShare = async () => {
+    stopLive();
+    setMethod('screen');
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        throw new Error('이 브라우저에서는 화면 공유를 쓸 수 없습니다. 이미지 파일을 사용하세요.');
+      }
       const media = await navigator.mediaDevices.getDisplayMedia({ video: true });
-      const video = document.createElement('video');
-      video.srcObject = media;
-      video.muted = true;
-      await video.play();
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const frame = frameFromVideo(video);
-      media.getTracks().forEach((track) => track.stop());
-      await runImage(frame, 'screen');
+      streamRef.current = media;
+      if (videoRef.current) {
+        videoRef.current.srcObject = media;
+        await videoRef.current.play();
+      }
+      setCamOn(true);
+      media.getVideoTracks()[0]?.addEventListener('ended', () => {
+        stopLive();
+        setMessage('화면 공유가 끝났습니다.');
+      });
+      setMessage(
+        showAutoScan
+          ? '화면 공유 중입니다. 1초마다 자동으로 읽습니다. 디스크 상세 화면을 보여 주세요.'
+          : '화면 공유 중입니다. 디스크 상세 화면을 보여 주고 지금 읽기를 누르세요.',
+      );
     } catch (e) {
       setMessage(`화면 공유를 시작하지 못했습니다: ${(e as Error).message}`);
     }
   };
 
-  const disk = rec ? diskFromRecognition(rec, slot) : null;
-  const values = rec
-    ? Object.fromEntries(rec.substats.map((s) => [s.id, s.value])) as Partial<Record<SubstatId, number>>
+  const backToChoice = () => {
+    stopLive();
+    setMethod('choice');
+    setMessage(null);
+  };
+
+  const retryPreview = () => {
+    setPreview(null);
+    setRec(null);
+    setMessage('다시 읽을 준비가 되었습니다. 디스크 상세 화면을 맞춘 뒤 읽어 주세요.');
+    if (method === 'file') fileRef.current?.click();
+  };
+
+  const handleClose = () => {
+    stopLive();
+    onClose();
+  };
+
+  const effectiveDisk = preview
+    ? forceLevel != null
+      ? { ...preview, level: forceLevel }
+      : preview
+    : null;
+  const totalRolls = effectiveDisk ? effectiveDisk.substats.reduce((sum, s) => sum + s.rolls, 0) : 0;
+  const countIssue = effectiveDisk
+    ? substatCountIssue(effectiveDisk.level, effectiveDisk.substats.length)
+    : null;
+  const canConfirm = !!effectiveDisk && !countIssue;
+  const canRegister =
+    !!effectiveDisk && !countIssue && effectiveDisk.level === 15 && (levelWasRead || totalRolls >= 4);
+  const blockReason = !effectiveDisk
+    ? null
+    : countIssue
+      ? countIssue
+      : effectiveDisk.level !== 15
+        ? '15레벨이 아닌 것 같습니다.'
+        : !levelWasRead && totalRolls < 4
+          ? '레벨을 읽지 못했고 강화 횟수가 4회 미만입니다. 15레벨이 아닌 것 같습니다.'
+          : null;
+  const retryHint =
+    failedScans >= 2 && (method === 'camera' || method === 'file')
+      ? '카메라 인식이 계속 실패하면 화면 공유를 사용해 보세요. 화면 공유는 글자가 크고 흔들리지 않아 더 정확합니다.'
+      : null;
+  const setEffect = effectiveDisk?.setId
+    ? DISC_SET_EFFECTS.find((s) => s.id === effectiveDisk.setId)
     : undefined;
+  const displayName = setEffect?.name ?? rec?.name ?? null;
+  const methodLabel = OCR_METHODS.find((m) => m.id === method)?.title ?? '';
+
+  const saveForMyDisks = (after?: (diskId?: string) => void) => {
+    if (!effectiveDisk || !canRegister || !onSaveMyDisk) return;
+    const savedId = onSaveMyDisk(effectiveDisk, { name: displayName, values: valuesForDisk(effectiveDisk) });
+    handleClose();
+    after?.(typeof savedId === 'string' ? savedId : undefined);
+  };
 
   const confirm = () => {
-    if (!disk) return;
-    const extra = { name: name.trim() || rec?.name || null, values };
-    if (save && onSaveMyDisk) onSaveMyDisk(disk, extra);
-    if (apply) onApply(disk, extra);
+    if (!effectiveDisk || countIssue) return;
+    const extra = { name: displayName, values: valuesForDisk(effectiveDisk) };
+    if (myDiskActions) {
+      saveForMyDisks();
+      return;
+    }
+    if (save && onSaveMyDisk) onSaveMyDisk(effectiveDisk, extra);
+    if (!hideApply && apply) onApply(effectiveDisk, extra);
     if (continuous && onAdvance) {
       onAdvance();
       return;
     }
-    onClose();
+    handleClose();
   };
 
   return (
     <Modal
       open={open}
-      title={`${slot}번 디스크 읽기`}
-      onClose={onClose}
+      title={`${effectiveDisk?.slot ?? slot}번 디스크 읽기`}
+      onClose={handleClose}
       wide
       footer={
-        <div className="row" style={{ marginLeft: 'auto' }}>
-          <Button variant="ghost" onClick={onClose}>
-            취소
-          </Button>
-          <Button onClick={confirm} disabled={!disk || busy}>
-            확인
-          </Button>
-        </div>
+        myDiskActions ? (
+          effectiveDisk && rec ? (
+            <div className="stack" style={{ width: '100%', gap: 6 }}>
+              {blockReason ? (
+                <div className="warn-box" role="alert">
+                  <b>{blockReason}</b>
+                </div>
+              ) : null}
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <Button variant="primary" disabled={!canRegister} onClick={() => saveForMyDisks()}>
+                  마이 디스크에 넣기
+                </Button>
+                <Button variant="good" disabled={!canRegister} onClick={() => saveForMyDisks(onGoCompare)}>
+                  마이 디스크에 넣고 비교하러 가기
+                </Button>
+                <Button variant="ghost" disabled={!canRegister} onClick={() => saveForMyDisks(onNextDisk)}>
+                  마이 디스크에 넣고 다른 디스크도 인식하기
+                </Button>
+                {countIssue ? (
+                  <Button variant="good" onClick={retryPreview}>
+                    다시 인식하기
+                  </Button>
+                ) : null}
+                <Button variant="ghost" onClick={handleClose}>
+                  닫기
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="row" style={{ marginLeft: 'auto' }}>
+              <Button variant="ghost" onClick={handleClose}>
+                닫기
+              </Button>
+            </div>
+          )
+        ) : (
+          <div className="row" style={{ marginLeft: 'auto' }}>
+            <Button variant="ghost" onClick={handleClose}>
+              닫기
+            </Button>
+            {countIssue ? (
+              <Button variant="good" onClick={retryPreview}>
+                다시 인식하기
+              </Button>
+            ) : null}
+            <Button onClick={confirm} disabled={!canConfirm || busy}>
+              확인
+            </Button>
+          </div>
+        )
       }
     >
       <div className="stack">
-        <p className="field-hint" style={{ margin: 0 }}>
-          디스크 상세 화면을 촬영하거나 화면을 공유하세요. 글자는 이 기기 안에서만 읽습니다. 읽지 못한 값은 직접
-          고칠 수 있습니다.
-        </p>
-        {onContinuousChange ? (
-          <Toggle
-            checked={continuous}
-            onChange={onContinuousChange}
-            label="연속으로 읽기 (확인하면 다음 번호로 넘어갑니다)"
-          />
-        ) : null}
+        {method === 'choice' ? (
+          <>
+            <p className="field-hint" style={{ margin: 0 }}>
+              디스크를 가져올 방법을 고르세요. 글자는 이 기기 안에서만 읽고, 서버로 보내지 않습니다.
+            </p>
+            <ReadMethodGrid
+              onPick={(id) => {
+                if (id === 'camera') {
+                  void startCamera();
+                  return;
+                }
+                if (id === 'file') {
+                  setMethod('file');
+                  fileRef.current?.click();
+                  return;
+                }
+                if (id === 'screen') {
+                  void startScreenShare();
+                  return;
+                }
+                setMethod('text');
+              }}
+            />
+            <p className="field-hint" style={{ margin: 0 }}>
+              카메라를 쓸 때는 <b>후면 카메라를 고정</b>하면 인식 정확도가 높아집니다.
+            </p>
+            {onContinuousChange ? (
+              <Toggle
+                checked={continuous}
+                onChange={onContinuousChange}
+                label="연속으로 읽기 (확인하면 다음 번호로 넘어갑니다)"
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <div className="row-between">
+              <Button size="sm" variant="ghost" onClick={backToChoice}>
+                ← 다른 방법
+              </Button>
+              <Chip>{methodLabel}</Chip>
+            </div>
 
-        <div className="chip-row">
-          <Button size="sm" onClick={() => fileRef.current?.click()} disabled={busy}>
-            카메라로 가져오기
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => fileRef.current?.click()} disabled={busy}>
-            이미지 파일
-          </Button>
-          <Button size="sm" variant="ghost" onClick={startScreenShare} disabled={busy}>
-            화면공유로 가져오기
-          </Button>
-          <Button size="sm" variant="ghost" onClick={camOn ? stopCamera : startCamera} disabled={busy}>
-            {camOn ? '카메라 끄기' : '라이브 카메라'}
-          </Button>
-          {camOn ? (
-            <Button size="sm" onClick={captureFrame} disabled={busy}>
-              촬영
-            </Button>
-          ) : null}
-          {busy ? <Chip tone="warn">처리 중</Chip> : null}
-        </div>
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          style={{ width: '100%', maxHeight: 320, borderRadius: 8, background: '#000', display: camOn ? 'block' : 'none' }}
-        />
+            {method === 'camera' ? (
+              <div className="stack" style={{ gap: 8 }}>
+                <div className="camera-wrap">
+                  <video
+                    ref={videoRef}
+                    playsInline
+                    muted
+                    autoPlay
+                    style={{ display: camOn ? 'block' : 'none' }}
+                  />
+                  {camOn ? (
+                    <div className="camera-guide">
+                      <span>디스크 상세 정보</span>
+                    </div>
+                  ) : null}
+                </div>
+                {!camOn ? (
+                  <Button onClick={() => void startCamera()} disabled={busy}>
+                    후면 카메라 켜기
+                  </Button>
+                ) : (
+                  <div className="row">
+                    <Button onClick={() => void captureFrame(false)} disabled={busy}>
+                      지금 촬영
+                    </Button>
+                    <Button variant="ghost" onClick={stopLive} disabled={busy}>
+                      카메라 끄기
+                    </Button>
+                    {busy ? <Chip tone="warn">읽는 중</Chip> : null}
+                  </div>
+                )}
+                <p className="field-hint" style={{ margin: 0 }}>
+                  후면 카메라는 고정해야 정확도가 높아집니다. 손으로 들고 찍으면 흔들림 때문에 글자가 깨질 수 있습니다.
+                </p>
+                {showAutoScan ? (
+                  <Toggle
+                    checked={autoScan}
+                    onChange={setAutoScan}
+                    label="1초마다 자동 인식"
+                    hint="카메라가 켜져 있는 동안 1초마다 다시 읽고, 더 높은 정확도의 결과일 때만 인식된 디스크를 갱신합니다."
+                  />
+                ) : null}
+              </div>
+            ) : null}
+
+            {method === 'file' ? (
+              <div className="stack" style={{ gap: 8 }}>
+                <p className="field-hint" style={{ margin: 0 }}>
+                  디스크 상세 화면이 보이는 사진이나 스크린샷을 고르세요.
+                </p>
+                <Button onClick={() => fileRef.current?.click()} disabled={busy}>
+                  이미지 파일 선택
+                </Button>
+              </div>
+            ) : null}
+
+            {method === 'screen' ? (
+              <div className="stack" style={{ gap: 8 }}>
+                <div className="camera-wrap">
+                  <video
+                    ref={videoRef}
+                    playsInline
+                    muted
+                    autoPlay
+                    style={{ display: camOn ? 'block' : 'none' }}
+                  />
+                  {camOn ? (
+                    <div className="camera-guide">
+                      <span>디스크 상세 정보</span>
+                    </div>
+                  ) : null}
+                </div>
+                <p className="field-hint" style={{ margin: 0 }}>
+                  PC에서 게임 화면을 공유합니다. 브라우저의 화면 공유 권한이 필요합니다.
+                </p>
+                {!camOn ? (
+                  <Button onClick={() => void startScreenShare()} disabled={busy}>
+                    화면 공유 시작
+                  </Button>
+                ) : (
+                  <div className="row">
+                    <Button onClick={() => void captureFrame(false)} disabled={busy}>
+                      지금 읽기
+                    </Button>
+                    <Button variant="ghost" onClick={stopLive} disabled={busy}>
+                      공유 중지
+                    </Button>
+                    {busy ? <Chip tone="warn">읽는 중</Chip> : null}
+                  </div>
+                )}
+                {showAutoScan ? (
+                  <Toggle
+                    checked={autoScan}
+                    onChange={setAutoScan}
+                    label="1초마다 자동 인식"
+                    hint="공유 중인 화면을 1초마다 다시 읽고, 더 높은 정확도의 결과일 때만 인식된 디스크를 갱신합니다."
+                  />
+                ) : null}
+              </div>
+            ) : null}
+
+            {method === 'text' ? (
+              <div className="stack" style={{ gap: 8 }}>
+                <Field label="읽은 글자 붙여넣기" hint="디스크 상세 화면의 옵션 이름과 수치를 한 줄에 붙여넣으세요.">
+                  <textarea
+                    className="input"
+                    rows={5}
+                    value={text}
+                    placeholder={'예) 치명타 피해 9.6%\n공격력 3%\n관통 수치 9'}
+                    onChange={(e) => setText(e.target.value)}
+                  />
+                </Field>
+                <Button onClick={() => analyzeText(text)} disabled={!text.trim() || busy}>
+                  글자로 분석
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+
         <input
           ref={fileRef}
           type="file"
           accept="image/*"
-          capture="environment"
           style={{ display: 'none' }}
           onChange={(e) => {
             void onPickFile(e.target.files?.[0]);
@@ -312,54 +824,95 @@ export default function DiskOcrDialog({
         />
 
         {message ? <div className="hint-box">{message}</div> : null}
+        {retryHint ? <div className="warn-box" role="alert">{retryHint}</div> : null}
 
-        <Field label="읽은 글자" hint="필요하면 글자를 고치고 다시 분석을 누르세요.">
-          <textarea
-            className="input"
-            rows={4}
-            value={text}
-            placeholder="예) 4번 / +15 / 치명타 확률 24% / 공격력 9% / 치명타 피해 9.6% ..."
-            onChange={(e) => setText(e.target.value)}
-          />
-        </Field>
-        <div className="row">
-          <Button size="sm" variant="ghost" onClick={() => analyze(text, 'camera')} disabled={!text.trim() || busy}>
-            글자로 분석
-          </Button>
-        </div>
+        {captured ? (
+          <div className="ocr-shot-wrap">
+            <img className="ocr-shot" src={captured} alt="읽은 디스크 화면" />
+          </div>
+        ) : null}
 
-        {rec && disk ? (
+        {effectiveDisk && rec ? (
           <div className="stack" style={{ gap: 8 }}>
             <div className="row-between">
-              <b>미리보기</b>
-              <span className="chip tiny">{rec.slot ?? slot}번</span>
-            </div>
-            <div className="hint-box">
-              <div className="small">주옵션: {mainStatLabel(disk.mainStat)}</div>
-              <div className="small" style={{ marginTop: 4 }}>
-                부옵션:{' '}
-                {disk.substats.length === 0
-                  ? '없음'
-                  : disk.substats
-                      .map((s) => `${substatLabel(s.id)} ${s.rolls}회${values?.[s.id] != null ? ` (${values[s.id]})` : ''}`)
-                      .join(' · ')}
+              <div>
+                <b>인식된 디스크 미리보기</b>
+                {displayName ? <div className="small muted">{displayName}</div> : null}
               </div>
+              <Chip tone={countIssue || rec.needsReview ? 'warn' : 'ok'}>
+                {countIssue || rec.needsReview ? '확인 필요' : `신뢰도 ${Math.round(rec.confidence.overall * 100)}%`}
+              </Chip>
             </div>
-            <Field label="디스크 이름" hint="세트 이름이 읽히면 자동으로 들어갑니다.">
-              <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Toggle checked={apply} onChange={setApply} label={`${slot}번 디스크 칸에 적용`} />
-            {onSaveMyDisk ? (
+            {countIssue ? (
+              <div className="warn-box" role="alert">
+                <b>{countIssue}</b>
+                <div className="small" style={{ marginTop: 4 }}>
+                  부옵션 줄을 직접 고치거나, 디스크 상세 화면을 다시 맞춰 읽어 주세요.
+                </div>
+                <div style={{ marginTop: 6 }}>
+                  <Button size="sm" variant="good" onClick={retryPreview}>
+                    다시 인식하기
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+            <p className="field-hint" style={{ margin: 0 }}>
+              OCR이 채운 디스크 입력입니다. 사진과 다르면 세트·번호·주옵션·부옵션·강화 횟수·레벨을 직접 고치세요.
+              직접 고친 뒤에는 정확도가 더 높은 자동 인식이 와도 이 미리보기를 바꾸지 않습니다.
+            </p>
+            {myDiskActions && !levelWasRead ? (
+              <div className={`hint-box ${effectiveDisk.level === 15 && totalRolls >= 4 ? '' : 'warn-box'}`}>
+                레벨을 읽지 못했습니다. 강화 횟수를 확인하세요.
+                {totalRolls >= 4 ? ' 강화 횟수가 4회 이상이라 +15로 추정했습니다.' : ' 강화 횟수가 4회 미만이면 15레벨로 등록할 수 없습니다.'}
+              </div>
+            ) : null}
+            {renderAnalysis ? <div className="ocr-analysis">{renderAnalysis(effectiveDisk)}</div> : null}
+            <DiskPreviewEditor
+              disk={effectiveDisk}
+              lockLevel={forceLevel}
+              onChange={(next) => {
+                const nextPreview = forceLevel != null ? { ...next, level: forceLevel } : next;
+                setPreview(nextPreview);
+                setPreviewEdited(true);
+                setMessage('직접 수정했습니다. 자동 인식은 이 미리보기를 바꾸지 않습니다.');
+                if (!substatCountIssue(nextPreview.level, nextPreview.substats.length)) setFailedScans(0);
+              }}
+            />
+            {captured ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void runImage(captured, lastSource, true, true)}
+                disabled={busy}
+              >
+                정밀하게 다시 읽기
+              </Button>
+            ) : null}
+            {rec.needsReview ? (
+              <p className="small muted" style={{ margin: 0 }}>
+                일부 값을 확실히 읽지 못했습니다. 사진과 비교하고, 다르면 미리보기를 고치거나 다시 읽어 주세요.
+              </p>
+            ) : null}
+            {!myDiskActions && !hideApply ? (
+              <Toggle
+                checked={apply}
+                onChange={setApply}
+                label={applyLabel ?? `${effectiveDisk.slot}번 디스크 칸에 적용`}
+              />
+            ) : null}
+            {!myDiskActions && onSaveMyDisk ? (
               <Toggle checked={save} onChange={setSave} label="마이 디스크에 담기" />
             ) : null}
-            {rec.warnings.length > 0 ? (
-              <ul className="small" style={{ paddingLeft: 18, margin: 0 }}>
-                {rec.warnings.slice(0, 6).map((w, i) => (
-                  <li key={`${w}-${i}`}>{w}</li>
-                ))}
-              </ul>
-            ) : null}
+
           </div>
+        ) : null}
+
+        {onContinuousChange && method !== 'choice' ? (
+          <Toggle
+            checked={continuous}
+            onChange={onContinuousChange}
+            label="연속으로 읽기 (확인하면 다음 번호로 넘어갑니다)"
+          />
         ) : null}
       </div>
     </Modal>

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag name to release (e.g. v0.7.6)'
+        description: 'Tag name to release (e.g. v0.8.5)'
         required: true
-        default: 'v0.8.1'
+        default: 'v0.8.5'
 
 permissions:
   contents: write
@@ -24,13 +24,20 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm run build
-      - run: npx electron-builder --win --dir --publish never
-      - name: Zip Windows build
-        run: Compress-Archive -Path release/win-unpacked/* -DestinationPath release/Diski-0.8.1-win.zip
+      - name: Build Windows installer
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Rename installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release -Filter '*.exe' |
+            Where-Object { $_.Name -notlike '*uninstall*' } |
+            Select-Object -First 1
+          if (-not $installer) { throw 'Windows installer not found in release/' }
+          Copy-Item $installer.FullName release/Diski-0.8.5-setup.exe -Force
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: release/Diski-0.8.1-win.zip
+          path: release/Diski-0.8.5-setup.exe
 
   build-android:
     runs-on: ubuntu-latest
@@ -54,10 +61,12 @@ jobs:
             cd $GITHUB_WORKSPACE
           done
           exit 1
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Diski-0.8.5.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/debug/Diski-0.8.5.apk
 
   release:
     needs: [build-windows, build-android]

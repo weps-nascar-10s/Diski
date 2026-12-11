@@ -4,37 +4,184 @@ import PresetTab from './screens/PresetTab';
 import CalculatorTab from './screens/CalculatorTab';
 import MyDisksTab from './screens/MyDisksTab';
 import DiskEnhanceTab from './screens/DiskEnhanceTab';
-import PerformanceCompareTab from './screens/PerformanceCompareTab';
+import PerformanceCompareTab, { type CompareViewState } from './screens/PerformanceCompareTab';
+import { Button } from './components/ui';
 import { loadAccount, saveAccount, type Account } from './lib/account';
+import { loadMenuPosition, saveMenuPosition, type MenuPosition } from './lib/uiPrefs';
+import {
+  HomeIcon,
+  PresetIcon,
+  CalculatorIcon,
+  MyDiskIcon,
+  EnhanceIcon,
+  CompareIcon,
+} from './components/TabIcons';
 
 type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'compare';
 
-const TABS: { id: TabId; label: string; ico: string }[] = [
-  { id: 'home', label: '홈', ico: '⌂' },
-  { id: 'preset', label: '프리셋', ico: '◈' },
-  { id: 'calc', label: '계산기', ico: '▤' },
-  { id: 'disks', label: '마이 디스크', ico: '▦' },
-  { id: 'enhance', label: '강화도우미', ico: '◎' },
-  { id: 'compare', label: '성능 비교', ico: '⇄' },
+const TABS: { id: TabId; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'home', label: '홈', Icon: HomeIcon },
+  { id: 'preset', label: '프리셋', Icon: PresetIcon },
+  { id: 'calc', label: '목표 명중 설정', Icon: CalculatorIcon },
+  { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
+  { id: 'enhance', label: '강화도우미', Icon: EnhanceIcon },
+  { id: 'compare', label: '디스크 비교', Icon: CompareIcon },
 ];
+
+const AUTOSAVE_KEY = 'diski.autosave';
+const LAST_VIEW_KEY = 'diski.lastView.v1';
+const SESSION_KEY = 'diski.session.active';
+
+interface LastView {
+  tab: TabId;
+  compare?: CompareViewState;
+}
+
+function loadAutoSave(): boolean {
+  try {
+    return localStorage.getItem(AUTOSAVE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function isTabId(value: unknown): value is TabId {
+  return typeof value === 'string' && TABS.some((tab) => tab.id === value);
+}
+
+function loadLastView(): LastView | null {
+  try {
+    const raw = localStorage.getItem(LAST_VIEW_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LastView>;
+    if (!isTabId(parsed.tab)) return null;
+    const compare = parsed.compare;
+    const safeCompare =
+      compare &&
+      typeof compare.presetId === 'string' &&
+      typeof compare.replacementId === 'string' &&
+      Number.isFinite(compare.slot) &&
+      compare.slot >= 1 &&
+      compare.slot <= 6 &&
+      Number.isFinite(compare.enemyDef)
+        ? {
+            presetId: compare.presetId,
+            slot: compare.slot,
+            replacementId: compare.replacementId,
+            enemyDef: compare.enemyDef,
+          }
+        : undefined;
+    return { tab: parsed.tab, compare: safeCompare };
+  } catch {
+    return null;
+  }
+}
 
 export default function App() {
   const [account, setAccount] = useState<Account>(loadAccount);
   const [tab, setTab] = useState<TabId>('home');
   const [navOpen, setNavOpen] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [autoSave, setAutoSave] = useState<boolean>(loadAutoSave);
+  const [menuPosition, setMenuPosition] = useState<MenuPosition>(loadMenuPosition);
+  const [compareDiskId, setCompareDiskId] = useState<string | null>(null);
+  const [compareState, setCompareState] = useState<CompareViewState | null>(null);
+  const [restorePrompt, setRestorePrompt] = useState<LastView | null>(null);
+  const [restoreChecked, setRestoreChecked] = useState(false);
 
   useEffect(() => {
-    saveAccount(account);
-    setSavedAt(Date.now());
-  }, [account]);
+    if (autoSave) saveAccount(account);
+  }, [account, autoSave]);
+
+  // 새로고침은 sessionStorage 표시로 구분한다. 새로고침에서는 이전 화면을 복원하지 않는다.
+  useEffect(() => {
+    let isRefresh = false;
+    try {
+      isRefresh = sessionStorage.getItem(SESSION_KEY) === '1';
+      sessionStorage.setItem(SESSION_KEY, '1');
+    } catch {
+      // 저장이 막힌 브라우저에서는 새 세션으로 취급한다.
+    }
+    const saved = loadLastView();
+    if (!isRefresh && saved && saved.tab !== 'home') setRestorePrompt(saved);
+    setRestoreChecked(true);
+  }, []);
+
+  // 복원 질문이 떠 있는 동안에는 현재 홈 화면으로 저장값을 덮어쓰지 않는다.
+  useEffect(() => {
+    if (!restoreChecked || restorePrompt) return;
+    const view: LastView = { tab, ...(compareState ? { compare: compareState } : {}) };
+    try {
+      localStorage.setItem(LAST_VIEW_KEY, JSON.stringify(view));
+    } catch {
+      // 저장이 막힌 브라우저에서는 이번 화면에서만 동작한다.
+    }
+  }, [tab, compareState, restoreChecked, restorePrompt]);
+
+  useEffect(() => {
+    if (tab !== 'compare') setCompareDiskId(null);
+  }, [tab]);
+
+  const toggleAutoSave = () => {
+    setAutoSave((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, next ? 'on' : 'off');
+      } catch {
+        // 저장이 막힌 브라우저에서는 이번 화면에서만 바뀝니다.
+      }
+      return next;
+    });
+  };
+
+  const changeMenuPosition = (next: MenuPosition) => {
+    setMenuPosition(next);
+    saveMenuPosition(next);
+    setNavOpen(false);
+  };
+
+  const restoreLastView = () => {
+    if (!restorePrompt) return;
+    setTab(restorePrompt.tab);
+    if (restorePrompt.compare) setCompareState(restorePrompt.compare);
+    setRestorePrompt(null);
+  };
+
+  const startFromHome = () => {
+    setTab('home');
+    setRestorePrompt(null);
+  };
+
+  const openCompareForDraft = () => {
+    setCompareState((current) => ({
+      presetId: '__draft__',
+      slot: current?.slot ?? 4,
+      replacementId: '',
+      enemyDef: current?.enemyDef ?? 952.8,
+    }));
+    setTab('compare');
+  };
 
   const patch = (next: Partial<Account>) => setAccount((cur) => ({ ...cur, ...next }));
+  const restoreLabel = restorePrompt
+    ? TABS.find((item) => item.id === restorePrompt.tab)?.label ?? '이전 화면'
+    : '';
 
   return (
-    <div className="app">
-      {navOpen && <button type="button" className="nav-backdrop" aria-label="메뉴 닫기" onClick={() => setNavOpen(false)} />}
-      <nav className={`sidebar ${navOpen ? 'open' : ''}`} aria-label="주 메뉴">
+    <div className={`app ${menuPosition === 'bottom' ? 'menu-bottom' : ''}`}>
+      {navOpen && (
+        <button
+          type="button"
+          className={`nav-backdrop ${menuPosition === 'bottom' ? 'bottom' : ''}`}
+          aria-label="메뉴 닫기"
+          onClick={() => setNavOpen(false)}
+        />
+      )}
+      <nav
+        className={`sidebar ${menuPosition === 'right' ? 'right' : ''} ${
+          menuPosition === 'bottom' ? 'bottom-sheet' : ''
+        } ${navOpen ? 'open' : ''}`}
+        aria-label="주 메뉴"
+      >
         <div className="nav-head">
           <b>Diski</b>
         </div>
@@ -42,17 +189,24 @@ export default function App() {
           <button
             key={item.id}
             className={`nav-item ${tab === item.id ? 'active' : ''}`}
-            onClick={() => { setTab(item.id); setNavOpen(false); }}
+            onClick={() => {
+              setTab(item.id);
+              setNavOpen(false);
+            }}
           >
-            <span className="nav-ico" aria-hidden="true">{item.ico}</span>
+            <span className="nav-ico" aria-hidden="true">
+              <item.Icon />
+            </span>
             <span>{item.label}</span>
           </button>
         ))}
       </nav>
       <header className="topbar">
-        <button className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="메뉴 열기" title="메뉴">
-          ☰
-        </button>
+        {menuPosition === 'left' ? (
+          <button className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="메뉴 열기" title="메뉴">
+            ☰
+          </button>
+        ) : null}
         <a className="brand" href="#/" aria-label="Diski">
           <span className="brand-mark" aria-hidden="true">
             <img src="./icon-64.png" alt="" width={28} height={28} style={{ borderRadius: 6, display: 'block' }} />
@@ -62,24 +216,103 @@ export default function App() {
           </span>
         </a>
         <div className="topbar-right">
-          <span className="chip chip-ok">
-            이 기기에 자동 저장
-            {savedAt ? ` · ${new Date(savedAt).toLocaleTimeString('ko-KR')}` : ''}
-          </span>
+          <button
+            type="button"
+            className={`autosave-toggle ${autoSave ? 'on' : ''}`}
+            role="switch"
+            aria-checked={autoSave}
+            aria-label="자동 저장 켜기/끄기"
+            title={autoSave ? '자동 저장 켜짐 — 누르면 끕니다' : '자동 저장 꺼짐 — 누르면 켭니다'}
+            onClick={toggleAutoSave}
+          >
+            <span className="autosave-label">자동 저장</span>
+            <span className="autosave-state">{autoSave ? '켜짐' : '꺼짐'}</span>
+            <span className={`switch ${autoSave ? 'on' : ''}`} aria-hidden="true">
+              <span className="knob" />
+            </span>
+          </button>
+          {menuPosition === 'right' ? (
+            <button
+              className="icon-btn menu-btn menu-btn-right"
+              onClick={() => setNavOpen(true)}
+              aria-label="메뉴 열기"
+              title="메뉴"
+            >
+              ☰
+            </button>
+          ) : null}
         </div>
       </header>
 
       <main className="main solo-main">
-        {tab === 'home' ? <HomeTab /> : null}
-        {tab === 'preset' ? <PresetTab account={account} onChange={patch} /> : null}
+        {tab === 'home' ? (
+          <HomeTab menuPosition={menuPosition} onMenuPositionChange={changeMenuPosition} />
+        ) : null}
+        {tab === 'preset' ? (
+          <PresetTab
+            account={account}
+            onChange={patch}
+            onNavigate={(next, options) => {
+              if (next === 'compare' && options?.draft) openCompareForDraft();
+              else setTab(next);
+            }}
+          />
+        ) : null}
         {tab === 'calc' ? <CalculatorTab account={account} onChange={patch} /> : null}
-        {tab === 'disks' ? <MyDisksTab account={account} onChange={patch} /> : null}
+        {tab === 'disks' ? (
+          <MyDisksTab
+            account={account}
+            onChange={patch}
+            onNavigate={(nextTab, diskId) => {
+              setCompareDiskId(diskId ?? null);
+              setTab(nextTab);
+            }}
+          />
+        ) : null}
         {tab === 'enhance' ? <DiskEnhanceTab account={account} onChange={patch} /> : null}
-        {tab === 'compare' ? <PerformanceCompareTab account={account} onChange={patch} /> : null}
+        {tab === 'compare' ? (
+          <PerformanceCompareTab
+            account={account}
+            initialDiskId={compareDiskId}
+            initialState={compareState}
+            onStateChange={setCompareState}
+          />
+        ) : null}
         <p className="footer-note">
-          나노카 공개 수치를 기준으로 계산하는 팬메이드 도구입니다. 실제 게임 표시와 다르면 입력값을 확인하세요.
+          젠레스 존 제로 3.4 버전 데이터를 기준으로 계산합니다. 실제 게임 표시와 다르면 입력값을 확인하세요.
         </p>
       </main>
+
+      {menuPosition === 'bottom' ? (
+        <button
+          type="button"
+          className={`menu-fab ${navOpen ? 'open' : ''}`}
+          onClick={() => setNavOpen((open) => !open)}
+          aria-label="메뉴 열기"
+          title="메뉴"
+        >
+          ☰
+        </button>
+      ) : null}
+
+      {restorePrompt ? (
+        <div className="restore-backdrop" role="presentation">
+          <div className="restore-card" role="dialog" aria-modal="true" aria-label="지난 화면 복원">
+            <h2>지난 화면을 이어서 볼까요?</h2>
+            <p>
+              마지막으로 보던 화면은 <b>{restoreLabel}</b>입니다. 새로고침에서는 기억하지 않습니다.
+            </p>
+            <div className="restore-actions">
+              <Button variant="ghost" onClick={startFromHome}>
+                홈에서 시작
+              </Button>
+              <Button variant="primary" onClick={restoreLastView}>
+                이어서 보기
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

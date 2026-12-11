@@ -2,7 +2,7 @@ from PIL import Image, ImageDraw
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = '/tmp/logo-modern.jpg'
+SRC = os.path.join(ROOT, 'design/logo/d-rabbit-final.png')
 BG = (10, 14, 20, 255)
 
 img = Image.open(SRC).convert('RGBA')
@@ -35,6 +35,8 @@ public = os.path.join(ROOT, 'public')
 for size in (1024, 512, 192, 180, 64, 32):
     rounded1024.resize((size, size), Image.LANCZOS).save(os.path.join(public, f'icon-{size}.png'))
 
+rounded1024.resize((512, 512), Image.LANCZOS).save(os.path.join(public, 'logo.png'))
+
 # Maskable: art must stay inside the middle 80% safe zone.
 on_bg(rounded1024, 512, 0.78).save(os.path.join(public, 'icon-maskable-512.png'))
 
@@ -62,11 +64,12 @@ for dpi, size in fe.items():
     canvas.save(os.path.join(p, 'ic_launcher_foreground.png'))
 
 with open(os.path.join(and_res, 'values/ic_launcher_background.xml'), 'w') as f:
-    f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0A0E14</color>\n</resources>\n')
+    f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#080B09</color>\n</resources>\n')
 
-# iOS single-size app icon (1024, no alpha).
+# iOS single-size app icon (1024, no alpha), only when the iOS project exists.
 ios_icon = os.path.join(ROOT, 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png')
-on_bg(rounded1024, 1024, 0.92).convert('RGB').save(ios_icon)
+if os.path.isdir(os.path.dirname(ios_icon)):
+    on_bg(rounded1024, 1024, 0.92).convert('RGB').save(ios_icon)
 
 # Electron / Windows icon.
 build = os.path.join(ROOT, 'build')

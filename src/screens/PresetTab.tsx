@@ -6,6 +6,7 @@ import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, SUBSTATS, substatLabel, substatMeta, SLOT_MAIN_STATS } from '../lib/defs';
 import { SIGNATURE_ENGINE_BY_CHARACTER, engineFor, normalizeDisk } from '../lib/build';
 import { validateDisk } from '../lib/hits';
+import { isDealerRole } from '../lib/diskCompare';
 import { getCharacterImage, getDiscSetImage } from '../lib/images';
 import { engineIconUrl } from '../lib/data/engineImages';
 import {
@@ -21,6 +22,7 @@ import {
   statsForBuild,
   type Account,
   type AccountPreset,
+  type MyDisk,
 } from '../lib/account';
 import type { DiskState, MainStatId, PresetBuild, SubstatId } from '../lib/types';
 
@@ -49,9 +51,11 @@ const FIXED_MAIN: Record<number, { id: MainStatId; label: string; value: number 
 export default function PresetTab({
   account,
   onChange,
+  onNavigate,
 }: {
   account: Account;
   onChange: (patch: Partial<Account>) => void;
+  onNavigate?: (tab: 'compare', options?: { draft?: boolean }) => void;
 }) {
   const [charOpen, setCharOpen] = useState(false);
   const [engineOpen, setEngineOpen] = useState(false);
@@ -59,6 +63,7 @@ export default function PresetTab({
   const [ocrSlot, setOcrSlot] = useState<number | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
+  const [saveToMyDisks, setSaveToMyDisks] = useState(true);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [presetQuery, setPresetQuery] = useState('');
   const [presetView, setPresetView] = useState<'list' | 'make'>('make');
@@ -134,10 +139,50 @@ export default function PresetTab({
     });
   };
 
+  const diskKey = (disk: {
+    slot: number;
+    setId: string | null;
+    mainStat: string;
+    level: number;
+    substats: { id: string; rolls: number }[];
+  }) =>
+    [
+      disk.slot,
+      disk.setId ?? '',
+      disk.mainStat,
+      disk.level,
+      disk.substats
+        .map((s) => `${s.id}:${s.rolls}`)
+        .sort()
+        .join(','),
+    ].join('|');
+
+  const disksForMyDisks = (): MyDisk[] => {
+    if (!saveToMyDisks) return account.myDisks;
+    const now = Date.now();
+    const existing = new Set(account.myDisks.map(diskKey));
+    const added: MyDisk[] = disks
+      .filter((disk) => !existing.has(diskKey(disk)))
+      .map((disk, index) => ({
+        id: newId('disk'),
+        name: DISC_SET_EFFECTS.find((s) => s.id === disk.setId)?.name ?? `${disk.slot}번 디스크`,
+        slot: disk.slot,
+        setId: disk.setId,
+        mainStat: disk.mainStat,
+        level: disk.level,
+        initialLines: disk.initialLines,
+        substats: disk.substats,
+        source: 'manual' as const,
+        createdAt: now + index,
+      }));
+    return [...account.myDisks, ...added];
+  };
+
   const writePreset = (mode: 'overwrite' | 'new') => {
     const now = Date.now();
     const effective = buildWithSets(build);
     const typedName = saveName.trim();
+    const nextMyDisks = disksForMyDisks();
     if (mode === 'overwrite') {
       const target =
         account.presets.find((p) => p.id === account.activePresetId && p.characterId === build.characterId) ??
@@ -151,6 +196,7 @@ export default function PresetTab({
           ),
           activePresetId: target.id,
           draft: effective,
+          myDisks: nextMyDisks,
         });
         setSavedAt(now);
         setSaveOpen(false);
@@ -168,17 +214,18 @@ export default function PresetTab({
       createdAt: now,
       updatedAt: now,
     };
-    onChange({ presets: [...account.presets, preset], activePresetId: preset.id, draft: effective });
+    onChange({
+      presets: [...account.presets, preset],
+      activePresetId: preset.id,
+      draft: effective,
+      myDisks: nextMyDisks,
+    });
     setSavedAt(now);
     setSaveOpen(false);
   };
 
   const requestSave = () => {
     setSaveName(character?.name ?? '');
-    if (sameCharacterPresets.length === 0) {
-      writePreset('new');
-      return;
-    }
     setSaveOpen(true);
   };
 
@@ -288,7 +335,15 @@ export default function PresetTab({
       </div>
 
       {presetView === 'list' ? (
-        <Card title="저장된 프리셋" subtitle={`${account.presets.length}개 · 같은 캐릭터는 여러 개를 저장할 수 있습니다.`}>
+        <Card
+          title="저장된 프리셋"
+          subtitle={`${account.presets.length}개 · 같은 캐릭터는 여러 개를 저장할 수 있습니다.`}
+          right={
+            <Button size="sm" variant="primary" onClick={() => setPresetView('make')}>
+              프리셋 만들기
+            </Button>
+          }
+        >
         {account.presets.length > 0 ? (
           <div className="grid grid-2" style={{ marginBottom: 10 }}>
             <Field label="프리셋 검색">
@@ -318,7 +373,7 @@ export default function PresetTab({
           </div>
         ) : null}
         {account.presets.length === 0 ? (
-          <p className="field-hint">아직 저장한 프리셋이 없습니다. '프리셋 제작' 탭에서 저장하세요.</p>
+          <p className="field-hint">아직 저장한 프리셋이 없습니다. '프리셋 만들기' 버튼을 눌러 새 프리셋을 만드세요.</p>
         ) : visiblePresets.length === 0 ? (
           <p className="field-hint">조건에 맞는 프리셋이 없습니다.</p>
         ) : (
@@ -658,11 +713,12 @@ export default function PresetTab({
             </tbody>
           </table>
         </div>
-        <p className="field-hint" style={{ marginTop: 8 }}>
-          기초는 캐릭터 기본 스탯입니다. 마을은 조건 없는 장비·세트·엔진 효과를 더한 값입니다.
-          실제는 조건부 버프(스택·발동 조건)까지 최대로 적용한 값입니다. 퍼센트 증가는 캐릭터 기본 스탯 기준으로
-          계산하며, 중간 계산은 자르지 않고 마지막 표시에서만 정리합니다.
-        </p>
+        <div className="stat-note">
+          <div><b>기초</b> — 캐릭터가 가진 기본 스탯입니다.</div>
+          <div><b>마을</b> — 기초에 조건 없이 항상 적용되는 효과를 더한 값입니다. 엔진·디스크·세트와 코어 스킬 F단계가 여기에 들어갑니다.</div>
+          <div><b>실제</b> — 마을 값에 조건부 효과(스택·발동 조건)를 최대로 적용한 전투 값입니다.</div>
+          <div>퍼센트 증가는 기초값을 기준으로 계산합니다. 게임 표시 방식과 달라 조금의 오차가 있을 수 있습니다.</div>
+        </div>
       </Card>
       </>
       )}
@@ -696,7 +752,9 @@ export default function PresetTab({
         onContinuousChange={setOcrContinuous}
         onAdvance={() => setOcrSlot((cur) => (cur != null && cur < 6 ? cur + 1 : null))}
         onClose={() => setOcrSlot(null)}
-        onApply={(disk) => updateDisk(disk.slot, disk)}
+        showAutoScan={false}
+        forceLevel={15}
+        onApply={(disk) => updateDisk(disk.slot, { ...disk, level: 15 })}
         onSaveMyDisk={(disk, extra) =>
           onChange({
             myDisks: [
@@ -748,17 +806,50 @@ export default function PresetTab({
             </div>
           </Field>
           <p style={{ margin: 0 }}>
-            {character?.name ?? '이 캐릭터'} 프리셋이 이미 {sameCharacterPresets.length}개 있습니다. 어떻게 저장할까요?
+            {sameCharacterPresets.length === 0
+              ? `${character?.name ?? '이 캐릭터'} 프리셋을 저장합니다.`
+              : `${character?.name ?? '이 캐릭터'} 프리셋이 이미 ${sameCharacterPresets.length}개 있습니다. 어떻게 저장할까요?`}
           </p>
-          <p className="field-hint" style={{ margin: 0 }}>
-            덮어쓰기는 가장 최근에 수정한 같은 캐릭터 프리셋(또는 지금 편집 중인 프리셋)을 바꿉니다. 새로 만들기는
-            이름 뒤에 번호를 붙입니다.
-          </p>
+          {sameCharacterPresets.length > 0 ? (
+            <p className="field-hint" style={{ margin: 0 }}>
+              덮어쓰기는 가장 최근에 수정한 같은 캐릭터 프리셋(또는 지금 편집 중인 프리셋)을 바꿉니다. 새로 만들기는
+              이름 뒤에 번호를 붙입니다.
+            </p>
+          ) : null}
+          <label className="save-my-disks">
+            <input
+              type="checkbox"
+              checked={saveToMyDisks}
+              onChange={(e) => setSaveToMyDisks(e.target.checked)}
+            />
+            <span>
+              <b>마이디스크에도 저장하기</b>
+              <small>프리셋의 6개 디스크를 마이디스크에 담습니다. 기본값은 켜짐입니다.</small>
+            </span>
+          </label>
           <div className="row">
-            <Button onClick={() => writePreset('overwrite')}>덮어쓰기</Button>
-            <Button variant="ghost" onClick={() => writePreset('new')}>
-              새로 만들기
-            </Button>
+            {sameCharacterPresets.length === 0 ? (
+              <Button onClick={() => writePreset('new')}>저장</Button>
+            ) : (
+              <>
+                <Button onClick={() => writePreset('overwrite')}>덮어쓰기</Button>
+                <Button variant="ghost" onClick={() => writePreset('new')}>
+                  새로 만들기
+                </Button>
+              </>
+            )}
+            {isDealerRole(character?.role) ? (
+              <Button
+                variant="ghost"
+                title="저장하지 않고 현재 입력으로 비교합니다."
+                onClick={() => {
+                  setSaveOpen(false);
+                  onNavigate?.('compare', { draft: true });
+                }}
+              >
+                디스크 비교 해보기
+              </Button>
+            ) : null}
           </div>
         </div>
       </Modal>

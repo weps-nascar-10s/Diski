@@ -8,6 +8,7 @@ import {
   isNewRecognition,
   parseDiskMeta,
   recognitionFingerprint,
+  substatCountIssue,
   recognizeText,
   shouldAnalyzeFrame,
 } from './recognition';
@@ -97,6 +98,38 @@ describe('공통 디스크 인식 엔진', () => {
     const hash = frameHash(checkerboard(32, 32));
     expect(shouldAnalyzeFrame({ hash, at: 1000 }, hash, 1200, 1000).allowed).toBe(false);
     expect(shouldAnalyzeFrame({ hash, at: 1000 }, hash + 1, 2400, 1000).allowed).toBe(true);
+  });
+
+  it('세트 이름이 한 글자 틀려도 가장 비슷한 세트를 찾는다', () => {
+    const meta = parseDiskMeta('4번\nLv.15\n나뭇가지 검으 노래');
+    expect(meta.setId).toBe('branch-blade-song');
+    expect(meta.name).toBe('나뭇가지 검의 노래');
+  });
+
+  it('디스크 번호가 이름이나 디스크 글자와 함께 있어도 읽는다', () => {
+    expect(parseDiskMeta('4번 디스크\n+15').slot).toBe(4);
+    expect(parseDiskMeta('깃털에 얽힌 맹세[1] 1번디스크').slot).toBe(1);
+  });
+
+  it('부옵션 줄 수가 레벨 규칙에 맞지 않으면 다시 읽게 한다', () => {
+    expect(substatCountIssue(15, 3)).toContain('4개');
+    expect(substatCountIssue(15, 2)).toContain('2개 이하');
+    expect(substatCountIssue(0, 3)).toBeNull();
+    expect(substatCountIssue(0, 4)).toContain('3개');
+    expect(substatCountIssue(15, 4)).toBeNull();
+  });
+
+  it('+1처럼 강화 횟수만 읽힌 부옵션을 실제 값으로 복원한다', () => {
+    const fallback = makeDisk(null);
+    fallback.slot = 4;
+    fallback.mainStat = 'critRate';
+    const rec = recognizeText(
+      '4번\nLv.15\n나뭇가지 검의 노래\n치명타 피해 +1\n공격력 19\n관통 9\n방어력 15',
+      { source: 'screen', fallbackDisk: fallback, layoutScore: 0.7, layoutDetected: true },
+    );
+    expect(rec.substats.find((s) => s.id === 'critDmg')?.value).toBe(9.6);
+    expect(rec.substats.find((s) => s.id === 'critDmg')?.rolls).toBe(1);
+    expect(rec.level).toBe(15);
   });
 
   it('수치에서 강화 롤을 추정한다', () => {
