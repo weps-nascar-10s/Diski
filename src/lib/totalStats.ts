@@ -410,7 +410,10 @@ export function computeTotalStats(preset: Preset): TotalStats {
   addEngineSecondary(partial, build);
   addSet(partial, build.set4Id, 'two', element, role, true);
   if (build.conditional !== false) addSet(partial, build.set4Id, 'four', element, role, true);
-  if (build.set2Id && build.set2Id !== build.set4Id) addSet(partial, build.set2Id, 'two', element, role, true);
+  const partialTwoIds = build.set2Ids && build.set2Ids.length ? build.set2Ids : build.set2Id ? [build.set2Id] : [];
+  for (const sid of partialTwoIds) {
+    if (sid && sid !== build.set4Id) addSet(partial, sid, 'two', element, role, true);
+  }
   addDiscs(partial, disks, element);
   if (build.elementDmgBonus) partial.elementDmg += build.elementDmgBonus;
   for (const buff of build.buffs ?? []) add(partial, { [buff.stat]: buff.value });

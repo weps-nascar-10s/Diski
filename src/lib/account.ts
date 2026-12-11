@@ -262,9 +262,26 @@ export function normalizeAccount(raw: unknown): Account {
   const parsed = raw as Partial<Account>;
   const build = normalizeBuild(parsed.draft) ?? fallback.draft;
   const character = characterById(build.characterId);
+  const discardedPresets: unknown[] = [];
   const presets = Array.isArray(parsed.presets)
-    ? parsed.presets.map(normalizePreset).filter((p): p is AccountPreset => !!p)
+    ? parsed.presets
+        .map((raw) => {
+          const p = normalizePreset(raw);
+          if (!p && raw && typeof raw === 'object') discardedPresets.push(raw);
+          return p;
+        })
+        .filter((p): p is AccountPreset => !!p)
     : [];
+  if (discardedPresets.length) {
+    try {
+      const key = 'diski.presets.discarded';
+      const prev = JSON.parse(localStorage.getItem(key) ?? '[]');
+      const list = Array.isArray(prev) ? prev : [];
+      localStorage.setItem(key, JSON.stringify([...list, ...discardedPresets]));
+    } catch {
+      // 보관 실패 시에도 정규화는 계속한다.
+    }
+  }
   const myDisks = Array.isArray(parsed.myDisks)
     ? parsed.myDisks.map(normalizeMyDisk).filter((d): d is MyDisk => !!d)
     : [];
@@ -322,11 +339,12 @@ export function saveAccount(account: Account): void {
   }
 }
 
-/** 설정만 저장한다(자동 저장이 꺼져도 설정 변경은 보관). */
+/** 설정만 저장한다(자동 저장이 꺼져도 설정 변경은 보관). 계정 키가 없으면 쓰지 않는다. */
 export function saveSettings(settings: Settings): void {
   try {
     const raw = localStorage.getItem(ACCOUNT_KEY);
-    const base = raw ? (JSON.parse(raw) as Partial<Account>) : {};
+    if (!raw) return;
+    const base = JSON.parse(raw) as Partial<Account>;
     const next = { ...base, settings };
     localStorage.setItem(ACCOUNT_KEY, JSON.stringify(next));
   } catch {
