@@ -85,6 +85,25 @@ function frameFromVideo(video: HTMLVideoElement): string {
   return canvas.toDataURL('image/png');
 }
 
+/** 자동 인식용 초소형 프레임 샘플. 화면이 바뀐 징후만 싸게 확인한다. */
+function frameSample(video: HTMLVideoElement): number[] {
+  const canvas = document.createElement('canvas');
+  const w = 32;
+  const h = 18;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return [];
+  ctx.drawImage(video, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const out: number[] = [];
+  for (let i = 0; i < data.length; i += 4) {
+    const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    out.push(Math.round(gray / 16));
+  }
+  return out;
+}
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -261,7 +280,7 @@ export default function DiskOcrDialog({
   renderAnalysis?: (disk: DiskState) => React.ReactNode;
   /** 강화도우미에서 고른 방식으로 바로 시작한다. */
   initialMethod?: Exclude<OcrMethod, 'choice'>;
-  /** 라이브 카메라·화면 공유에서 1초 자동 인식 옵션을 보여 준다. */
+  /** 라이브 카메라·화면 공유에서 레벨 변화 자동 인식 옵션을 보여 준다. */
   showAutoScan?: boolean;
   /** 마이 디스크: +15 검증과 세 가지 저장 동작을 보여 준다. */
   myDiskActions?: boolean;
@@ -302,6 +321,9 @@ export default function DiskOcrDialog({
   // 자동 인식 중 레벨 변화를 추적한다.
   const autoBaselineLevelRef = useRef<number | null>(null);
   const isAutoScanRef = useRef(false);
+  // 자동 인식은 화면이 바뀔 때만 돌린다. 같은 화면을 1초마다 다시 읽지 않는다.
+  const lastAutoSampleRef = useRef<number[] | null>(null);
+  const lastAutoAtRef = useRef(0);
 
   const stopLive = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -328,6 +350,8 @@ export default function DiskOcrDialog({
     setApply(true);
     setSave(true);
     setCaptured(null);
+    lastAutoSampleRef.current = null;
+    lastAutoAtRef.current = 0;
     stopLive();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, slot, initialMethod]);
@@ -379,7 +403,7 @@ export default function DiskOcrDialog({
         setMessage('직접 수정한 인식 결과를 유지합니다. 새로 읽으려면 정밀하게 다시 읽기를 누르세요.');
         return;
       }
-      if (newConfidence <= previewConfidence + 0.005) {
+      if (!auto && newConfidence <= previewConfidence + 0.005) {
         setMessage(
           `정확도 ${Math.round(newConfidence * 100)}% — 현재 ${Math.round(previewConfidence * 100)}%보다 높지 않아 인식된 디스크를 유지합니다.`,
         );
@@ -501,7 +525,13 @@ export default function DiskOcrDialog({
         return { text: rawAll, parsed: mergeParseResults(parses) };
       })();
 
-      const [paddleResult, tessResult] = await Promise.allSettled([paddleTask, tessTask]);
+      const TIMEOUT = '__ocr_timeout__' as const;
+      const settledResult = await Promise.race([
+        Promise.allSettled([paddleTask, tessTask]),
+        new Promise<typeof TIMEOUT>((resolve) => setTimeout(() => resolve(TIMEOUT), 30000)),
+      ]);
+      if (settledResult === TIMEOUT) throw new Error('엔진 응답이 너무 느립니다. 화면을 맞추고 다시 읽어 주세요.');
+      const [paddleResult, tessResult] = settledResult;
       const parts: { text: string; parsed: ReturnType<typeof parseOcrText> }[] = [];
       for (const result of [paddleResult, tessResult]) {
         if (result.status === 'fulfilled' && result.value) parts.push(result.value);
@@ -532,8 +562,28 @@ export default function DiskOcrDialog({
   const captureFrame = async (auto = false) => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
+    if (auto) {
+      const now = Date.now();
+      if (now - lastAutoAtRef.current < 1500) return;
+      const sample = frameSample(video);
+      const prev = lastAutoSampleRef.current;
+      if (prev && prev.length === sample.length) {
+        let sum = 0;
+        let changed = 0;
+        for (let i = 0; i < sample.length; i += 1) {
+          const diff = Math.abs(sample[i] - prev[i]);
+          sum += diff;
+          if (diff >= 2) changed += 1;
+        }
+        // 화면이 그대로면 OCR을 돌리지 않는다. 레벨이 오르며 화면이 바뀔 때만 읽는다.
+        if (sum / sample.length < 0.8 && changed < 30) return;
+      }
+      lastAutoSampleRef.current = sample;
+      lastAutoAtRef.current = now;
+    }
     const dataUrl = frameFromVideo(video);
-    await runImage(dataUrl, method === 'screen' ? 'screen' : 'camera', !auto, true, auto);
+    // 자동 인식은 두 엔진을 켜되 정밀 다중 패스는 수동 읽기에서만 한다.
+    await runImage(dataUrl, method === 'screen' ? 'screen' : 'camera', !auto, !auto, auto);
   };
   captureRef.current = (auto = false) => {
     void captureFrame(auto);
@@ -584,7 +634,7 @@ export default function DiskOcrDialog({
       });
       setMessage(
         showAutoScan
-          ? '화면 공유 중입니다. 1초마다 자동으로 읽습니다. 디스크 상세 화면을 보여 주세요.'
+          ? '화면 공유 중입니다. 화면이 바뀌면 자동으로 읽습니다. 디스크 상세 화면을 보여 주세요.'
           : '화면 공유 중입니다. 디스크 상세 화면을 보여 주고 지금 읽기를 누르세요.',
       );
     } catch (e) {
@@ -886,8 +936,8 @@ export default function DiskOcrDialog({
                   <Toggle
                     checked={autoScan}
                     onChange={setAutoScan}
-                    label="1초마다 자동 인식"
-                    hint="카메라가 켜져 있는 동안 1초마다 다시 읽고, 더 높은 정확도의 결과일 때만 인식된 디스크를 갱신합니다."
+                    label="레벨이 오르면 자동 인식"
+                    hint="화면이 바뀔 때만 다시 읽습니다. 디스크 레벨이 오르면 새 부옵션을 확인해 갱신합니다."
                   />
                 ) : null}
               </div>
@@ -1000,8 +1050,8 @@ export default function DiskOcrDialog({
                   <Toggle
                     checked={autoScan}
                     onChange={setAutoScan}
-                    label="1초마다 자동 인식"
-                    hint="공유 중인 화면을 1초마다 다시 읽고, 더 높은 정확도의 결과일 때만 인식된 디스크를 갱신합니다."
+                    label="레벨이 오르면 자동 인식"
+                    hint="공유 중인 화면이 바뀔 때만 다시 읽습니다. 디스크 레벨이 오르면 새 부옵션을 확인해 갱신합니다."
                   />
                 ) : null}
               </div>
