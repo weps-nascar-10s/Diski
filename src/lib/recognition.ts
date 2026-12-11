@@ -102,6 +102,9 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 export function parseDiskMeta(text: string): DiskMeta {
   const meta: DiskMeta = { slot: null, level: null, grade: null, name: null, setId: null };
   const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  // 디스크 이름 옆에 붙는 [1]을 먼저 읽는다. 예: '깃털에 얽힌 맹세 [1]'.
+  const bracketSlot = text.match(/\[\s*([1-6])\s*\]/);
+  if (bracketSlot) meta.slot = Number(bracketSlot[1]);
   for (const line of lines) {
     if (meta.grade == null) {
       const grade = line.match(/^\s*([SABCD])\s*급/i);
@@ -114,7 +117,8 @@ export function parseDiskMeta(text: string): DiskMeta {
         line.match(/^\s*(?:슬롯\s*)?([1-6])\s*번(?:\s*(?:슬롯|디스크))?\s*$/i) ??
         line.match(/^\s*슬롯\s*([1-6])\s*$/i) ??
         line.match(/(?:^|\s)([1-6])\s*번\s*디스크\s*$/i) ??
-        line.match(/\[([1-6])\]\s*$/i);
+        line.match(/(?:^|\s)디스크\s*([1-6])\s*$/i) ??
+        line.match(/\[\s*([1-6])\s*\]/i);
       if (slot) meta.slot = Number(slot[1]);
     }
     if (meta.level == null) {

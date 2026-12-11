@@ -22,7 +22,8 @@ export default function MyDisksTab({
   onNavigate?: (tab: 'compare', diskId?: string) => void;
 }) {
   const [ocrOpen, setOcrOpen] = useState(false);
-  const [slot, setSlot] = useState(4);
+  // 읽을 번호는 OCR이 디스크 이름 옆 [1]에서 읽는다. 여기 값은 읽지 못했을 때만 쓴다.
+  const slot = 1;
   const [slotFilter, setSlotFilter] = useState('전체');
   const [setFilter, setSetFilter] = useState('전체');
   const [query, setQuery] = useState('');
@@ -91,7 +92,6 @@ export default function MyDisksTab({
   };
 
   const readNextDisk = () => {
-    setSlot((current) => (current % 6) + 1);
     setOcrOpen(true);
   };
 
@@ -114,18 +114,9 @@ export default function MyDisksTab({
         title="마이 디스크"
         subtitle="카메라나 화면 공유로 읽은 디스크를 모아 둡니다."
         right={
-          <div className="row">
-            <select className="select" style={{ width: 120 }} value={slot} onChange={(e) => setSlot(Number(e.target.value))} aria-label="읽을 디스크 번호">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <option key={n} value={n}>
-                  {n}번
-                </option>
-              ))}
-            </select>
-            <Button size="sm" variant="primary" onClick={() => setOcrOpen(true)}>
-              카메라로 읽기
-            </Button>
-          </div>
+          <Button size="sm" variant="primary" onClick={() => setOcrOpen(true)}>
+            카메라로 읽기
+          </Button>
         }
       >
         <div className="stack">

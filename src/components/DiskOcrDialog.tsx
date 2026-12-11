@@ -950,7 +950,7 @@ export default function DiskOcrDialog({
                   )}
                 </div>
                 <p className="field-hint" style={{ margin: 0 }}>
-                  왼쪽은 라이브 화면, 오른쪽은 읽기 버튼을 눌러 촬영한 사진입니다. 후면 카메라는 고정해야 정확도가 높아집니다.
+                  왼쪽은 라이브 화면, 오른쪽은 읽기 버튼을 눌러 촬영한 사진입니다. 디스크 번호는 이름 옆 [1]에서 자동으로 읽습니다.
                 </p>
                 {showAutoScan ? (
                   <Toggle
@@ -1061,7 +1061,7 @@ export default function DiskOcrDialog({
                   )}
                 </div>
                 <p className="field-hint" style={{ margin: 0 }}>
-                  왼쪽은 라이브 화면, 오른쪽은 읽기 버튼을 눌러 촬영한 사진입니다.
+                  왼쪽은 라이브 화면, 오른쪽은 읽기 버튼을 눌러 촬영한 사진입니다. 디스크 번호는 이름 옆 [1]에서 자동으로 읽습니다.
                   {isElectron
                     ? ' 게임 창을 선택한 뒤 화면 공유를 시작하세요. 선택한 창만 캡처합니다.'
                     : ' PC에서 게임 화면을 공유합니다. 브라우저의 화면 공유 권한이 필요합니다.'}

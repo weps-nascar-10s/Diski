@@ -60,22 +60,8 @@ export default function DiskPreviewEditor({
       </div>
 
       <div className="grid grid-2">
-        <Field label="디스크 번호">
-          <select
-            className="select"
-            value={disk.slot}
-            onChange={(e) => {
-              const slot = Number(e.target.value);
-              onChange(normalizeDisk({ ...disk, slot }, slot));
-            }}
-            aria-label="디스크 번호"
-          >
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <option key={n} value={n}>
-                {n}번 디스크
-              </option>
-            ))}
-          </select>
+        <Field label="디스크 번호" hint="이름 옆 [번호]에서 자동으로 읽습니다.">
+          <div className="readonly-value">{disk.slot}번 디스크</div>
         </Field>
         <Field label="레벨" hint={lockLevel != null ? '프리셋 디스크는 +15로 저장됩니다.' : undefined}>
           {lockLevel != null ? (

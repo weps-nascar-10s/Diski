@@ -116,7 +116,8 @@ export default function DiskEnhanceTab({
   onChange: (next: Partial<Account>) => void;
 }) {
   const [ocrOpen, setOcrOpen] = useState(false);
-  const [slot, setSlot] = useState(4);
+  // 읽을 번호는 OCR이 디스크 이름 옆 [1]에서 읽는다. 여기 값은 읽지 못했을 때만 쓴다.
+  const slot = 1;
   const [autoScan, setAutoScan] = useState(true);
   const [startMethod, setStartMethod] = useState<StartMethod>('camera');
   const [lastDisk, setLastDisk] = useState<DiskState | null>(null);
@@ -185,24 +186,8 @@ export default function DiskEnhanceTab({
         subtitle="카메라·화면 공유에서는 디스크 레벨이 오를 때 자동으로 다시 읽습니다."
       >
         <ReadMethodGrid onPick={openRead} />
-        <div className="grid grid-2" style={{ marginTop: 10 }}>
-          <Field label="읽을 디스크 번호">
-            <select
-              className="select"
-              value={slot}
-              onChange={(e) => setSlot(Number(e.target.value))}
-              aria-label="읽을 디스크 번호"
-            >
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <option key={n} value={n}>
-                  {n}번
-                </option>
-              ))}
-            </select>
-          </Field>
-          <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-            <Toggle checked={autoScan} onChange={setAutoScan} label="레벨이 오르면 자동 인식" />
-          </div>
+        <div style={{ marginTop: 10 }}>
+          <Toggle checked={autoScan} onChange={setAutoScan} label="레벨이 오르면 자동 인식" />
         </div>
         <p className="field-hint" style={{ margin: 0 }}>
           자동 인식은 라이브 카메라·화면 공유에서만 동작합니다. 화면이 바뀔 때만 다시 읽고, 디스크 레벨이 오르면 새 부옵션을 확인합니다. 상세 정보가 안내선 안에 오게 해 주세요.
