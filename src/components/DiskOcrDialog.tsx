@@ -689,8 +689,7 @@ export default function DiskOcrDialog({
   const countIssue = effectiveDisk
     ? substatCountIssue(effectiveDisk.level, effectiveDisk.substats.length)
     : null;
-  // 디스크 정보는 읽기 전에도 보여 준다. 확인은 OCR 결과가 있을 때만 한다.
-  const shownDisk = effectiveDisk ?? normalizeDisk(undefined, slot);
+  // 디스크 정보는 읽기 전에도 자리를 잡아 둔다. 확인은 OCR 결과가 있을 때만 한다.
   const canConfirm = !!rec && !!effectiveDisk && !countIssue;
   const canRegister =
     !!effectiveDisk && !countIssue && effectiveDisk.level === 15 && (levelWasRead || (totalRolls >= 4 && effectiveDisk.substats.length >= 4));
@@ -1165,19 +1164,24 @@ export default function DiskOcrDialog({
               </div>
             ) : null}
             {renderAnalysis && effectiveDisk ? <div className="ocr-analysis">{renderAnalysis(effectiveDisk)}</div> : null}
-            <DiskPreviewEditor
-              disk={shownDisk}
-              lockLevel={forceLevel}
-              onChange={(next) => {
-                const nextPreview = forceLevel != null ? { ...next, level: forceLevel } : next;
-                setPreview(nextPreview);
-                if (rec) {
+            {effectiveDisk ? (
+              <DiskPreviewEditor
+                disk={effectiveDisk}
+                lockLevel={forceLevel}
+                onChange={(next) => {
+                  const nextPreview = forceLevel != null ? { ...next, level: forceLevel } : next;
+                  setPreview(nextPreview);
                   setPreviewEdited(true);
                   setMessage('직접 수정했습니다. 자동 인식은 이 미리보기를 바꾸지 않습니다.');
-                }
-                if (!substatCountIssue(nextPreview.level, nextPreview.substats.length)) setFailedScans(0);
-              }}
-            />
+                  if (!substatCountIssue(nextPreview.level, nextPreview.substats.length)) setFailedScans(0);
+                }}
+              />
+            ) : (
+              <div className="ocr-disk-empty">
+                <b>아직 읽은 디스크가 없습니다.</b>
+                <span>읽기 버튼을 누르면 세트·번호·주옵션·부옵션·레벨이 이곳에 채워집니다.</span>
+              </div>
+            )}
             {captured ? (
               <Button
                 size="sm"
@@ -1197,7 +1201,7 @@ export default function DiskOcrDialog({
               <Toggle
                 checked={apply}
                 onChange={setApply}
-                label={applyLabel ?? `${shownDisk.slot}번 디스크 칸에 적용`}
+                label={applyLabel ?? `${effectiveDisk?.slot ?? slot}번 디스크 칸에 적용`}
               />
             ) : null}
             {!myDiskActions && onSaveMyDisk ? (

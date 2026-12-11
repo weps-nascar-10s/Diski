@@ -5740,6 +5740,25 @@ textarea.input {
   flex-wrap: wrap;
 }
 
+/* 읽기 전에도 디스크 정보 자리를 보여 주는 빈 상자 */
+.ocr-disk-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ocr-disk-empty b {
+  color: var(--text);
+  font-size: 13.5px;
+}
+
 @media (max-width: 640px) {
   .ocr-split {
     gap: 6px;
