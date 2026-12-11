@@ -772,7 +772,7 @@ export default function DiskOcrDialog({
   return (
     <Modal
       open={open}
-      title={`${effectiveDisk?.slot ?? slot}번 디스크 읽기`}
+      title={effectiveDisk ? `${effectiveDisk.slot}번 디스크 읽기` : '디스크 읽기'}
       onClose={handleClose}
       wide
       footer={
