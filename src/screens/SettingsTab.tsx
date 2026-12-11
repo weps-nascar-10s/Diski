@@ -3,7 +3,6 @@ import { Button, Card, Chip, Field, Modal, Segment, Stat, Toggle } from '../comp
 import { createAccount, normalizeAccount, type Account } from '../lib/account';
 import { SCHEMA_VERSION } from '../lib/defs';
 import { MENU_POSITION_OPTIONS, type MenuPosition } from '../lib/uiPrefs';
-import { getCloudOcrKey, isCloudOcrEnabled, setCloudOcrEnabled, setCloudOcrKey } from '../lib/cloudOcr';
 import type { Settings } from '../lib/types';
 
 const LAST_BACKUP_KEY = 'diski.lastBackupAt';
@@ -73,8 +72,6 @@ export default function SettingsTab({
   onMenuPositionChange: (value: MenuPosition) => void;
 }) {
   const [restorePreview, setRestorePreview] = useState<{ data: Account; fileName: string } | null>(null);
-  const [cloudOcr, setCloudOcr] = useState<boolean>(() => isCloudOcrEnabled());
-  const [cloudOcrKey, setCloudOcrKeyState] = useState<string>(() => getCloudOcrKey());
   const [resetOpen, setResetOpen] = useState(false);
   const [resetScope, setResetScope] = useState<ResetScope>('presets');
   const [confirmText, setConfirmText] = useState('');
@@ -285,38 +282,18 @@ export default function SettingsTab({
 
       <Card title="OCR 설정" subtitle="카메라·화면 공유 설정은 디스크를 읽는 화면에서 바로 바꿀 수 있습니다.">
         <div className="row-between">
-          <span className="small muted">인식 언어 · 자동 인식 간격 · 흑백 전처리 · 확인 결과 자동 적용</span>
+          <span className="small muted">읽기 방식과 자동 인식은 강화도우미에서 바로 바꿉니다.</span>
           <Button size="sm" onClick={() => onNavigate('enhance')}>
             강화도우미에서 읽기
           </Button>
         </div>
       </Card>
 
-      <Card title="OCR 엔진" subtitle="로컬 엔진은 PaddleOCR(한국어 모델)을 우선 사용하고, 실패 시 Tesseract로 폴백합니다. 클라우드 OCR을 켜면 OCR.space Engine 3로 먼저 읽어 정확도가 크게 높아집니다(인터넷 필요, 이미지가 전송됨).">
-        <div className="stack">
-          <Toggle
-            label="클라우드 OCR 사용"
-            hint="켜면 OCR.space(Engine 3)로 먼저 읽고, 실패 시 PaddleOCR → Tesseract 순으로 넘어갑니다. 끄면 PaddleOCR → Tesseract만 씁니다."
-            checked={cloudOcr}
-            onChange={(value) => {
-              setCloudOcr(value);
-              setCloudOcrEnabled(value);
-            }}
-          />
-          <Field label="OCR.space API 키" hint="무료 키는 ocr.space에서 발급받을 수 있습니다. 비워 두면 데모 키를 씁니다.">
-            <input
-              className="input"
-              type="text"
-              value={cloudOcrKey}
-              onChange={(e) => setCloudOcrKeyState(e.target.value)}
-              onBlur={() => setCloudOcrKey(cloudOcrKey)}
-              placeholder="helloworld"
-            />
-          </Field>
-          <p className="field-hint" style={{ margin: 0 }}>
-            클라우드 OCR을 쓰면 디스크 화면 이미지가 OCR.space 서버로 전송됩니다.
-          </p>
-        </div>
+      <Card title="OCR 엔진" subtitle="이 기기 안에서만 읽습니다.">
+        <p className="field-hint" style={{ margin: 0 }}>
+          주 엔진 PaddleOCR(한국어 모델)과 보조 엔진 Tesseract를 동시에 실행하고 결과를 합칩니다.
+          두 엔진 모두 이 기기 안에서 동작하며, 디스크 이미지는 서버로 보내지 않습니다.
+        </p>
       </Card>
 
       <Card title="저장소" subtitle="브라우저 localStorage 사용량입니다.">

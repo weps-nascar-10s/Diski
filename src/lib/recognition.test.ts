@@ -67,13 +67,25 @@ describe('공통 디스크 인식 엔진', () => {
     const fallback = makeDisk(null);
     fallback.slot = 1;
     fallback.mainStat = 'hpFlat';
-    const rec = recognizeText('1번\n+15\n치명타 피해 48%\n치명타 확률 2.4%\n공격력 19\n관통 9', {
+    const rec = recognizeText('1번\n+15\n공격력 30%\n치명타 확률 2.4%\n공격력 19\n관통 9', {
       source: 'screen',
       fallbackDisk: fallback,
       layoutScore: 0.7,
     });
     expect(rec.mainStat).toBe('hpFlat');
     expect(rec.warnings.join(' ')).toContain('1번 슬롯');
+    expect(rec.needsReview).toBe(true);
+  });
+
+  it('번호와 주옵션이 모순되면 주옵션에 맞는 번호로 정정한다', () => {
+    const rec = recognizeText('1번\n+15\n치명타 피해 48%\n치명타 확률 2.4%\n공격력 19\n관통 9', {
+      source: 'screen',
+      layoutScore: 0.7,
+      layoutDetected: true,
+    });
+    expect(rec.slot).toBe(4);
+    expect(rec.disk?.slot).toBe(4);
+    expect(rec.warnings.join(' ')).toContain('정정');
     expect(rec.needsReview).toBe(true);
   });
 
@@ -111,6 +123,22 @@ describe('공통 디스크 인식 엔진', () => {
     expect(parseDiskMeta('깃털에 얽힌 맹세[1] 1번디스크').slot).toBe(1);
   });
 
+  it('세트 이름과 무관한 수치 [1]은 슬롯으로 쓰지 않는다', () => {
+    expect(parseDiskMeta('치명타 확률 [1]\n공격력 19').slot).toBeNull();
+  });
+
+  it('번호를 못 읽으면 주옵션으로 슬롯을 추정한다', () => {
+    const rec = recognizeText('+15\n치명타 피해 48%\n치명타 확률 2.4%\n공격력 19\n관통 9', {
+      source: 'screen',
+      layoutScore: 0.7,
+      layoutDetected: true,
+    });
+    expect(rec.slot).toBe(4);
+    expect(rec.disk?.slot).toBe(4);
+    expect(rec.fieldConfidence.slot).toBeGreaterThanOrEqual(0.6);
+    expect(rec.warnings.join(' ')).toContain('주옵션');
+  });
+
   it('부옵션 줄 수가 레벨 규칙에 맞지 않으면 다시 읽게 한다', () => {
     expect(substatCountIssue(15, 3)).toContain('4개');
     expect(substatCountIssue(15, 2)).toContain('2개 이하');
@@ -130,6 +158,17 @@ describe('공통 디스크 인식 엔진', () => {
     expect(rec.substats.find((s) => s.id === 'critDmg')?.value).toBe(9.6);
     expect(rec.substats.find((s) => s.id === 'critDmg')?.rolls).toBe(1);
     expect(rec.level).toBe(15);
+  });
+
+  it('천 단위 쉼표가 있는 주옵션 수치를 2200으로 읽는다', () => {
+    const rec = recognizeText('+15\nHP 2,200\n치명타 확률 2.4%\n공격력 19\n관통 9', {
+      source: 'screen',
+      layoutScore: 0.7,
+      layoutDetected: true,
+    });
+    expect(rec.mainStat).toBe('hpFlat');
+    expect(rec.mainValue).toBe(2200);
+    expect(rec.disk?.slot).toBe(1);
   });
 
   it('수치에서 강화 롤을 추정한다', () => {

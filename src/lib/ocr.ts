@@ -213,7 +213,11 @@ interface NumberInfo {
 function parseNumber(line: string): NumberInfo | null {
   const m = line.match(/(-?\d+(?:[.,]\d+)?)\s*(%|％)?/);
   if (!m) return null;
-  let value = Number(m[1].replace(',', '.'));
+  // '2,200'은 소수 2.2가 아니라 2200이다. 천 단위 쉼표를 먼저 처리한다.
+  const raw = m[1];
+  const value = /^\d{1,3}(,\d{3})+$/.test(raw)
+    ? Number(raw.replace(/,/g, ''))
+    : Number(raw.replace(',', '.'));
   if (!Number.isFinite(value)) return null;
   const hasPercent = Boolean(m[2]);
   return { value, hasPercent, corrected: false };
@@ -481,9 +485,37 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
     });
   }
 
-  const mainCandidate = mainCandidates.length
-    ? mainCandidates.reduce((a, b) => (b.confidence >= a.confidence ? b : a), mainCandidates[0])
-    : null;
+  let mainCandidate: ParsedRow | null = null;
+  if (mainCandidates.length) {
+    // 부옵션과 같이 주옵션도 여러 번 읽은 값을 투표한다.
+    const byStat = new Map<string, ParsedRow[]>();
+    for (const row of mainCandidates) {
+      const key = String(row.statId);
+      const list = byStat.get(key) ?? [];
+      list.push(row);
+      byStat.set(key, list);
+    }
+    let bestKey = '';
+    let bestScore = -1;
+    for (const [key, list] of byStat) {
+      const maxConf = list.reduce((a, r) => Math.max(a, r.confidence), 0);
+      const score = list.length + maxConf;
+      if (score > bestScore) {
+        bestScore = score;
+        bestKey = key;
+      }
+    }
+    const picked = byStat.get(bestKey) ?? mainCandidates;
+    mainCandidate = picked.reduce((a, b) => (b.confidence >= a.confidence ? b : a), picked[0]);
+    if (byStat.size > 1) {
+      warnings.push('주옵션 후보가 여러 개로 갈렸습니다 — 확인 필요');
+      mainCandidate = {
+        ...mainCandidate,
+        needsReview: true,
+        reason: `${mainCandidate.reason ? `${mainCandidate.reason} · ` : ''}주옵션 후보가 갈렸습니다(확인 필요)`,
+      };
+    }
+  }
   // 같은 옵션이 한 크롭에서는 주옵션, 다른 크롭에서는 부옵션으로 읽히면
   // 주옵션 판정을 우선하고 부옵션 목록에서는 제거한다(한 디스크에 동시에 존재할 수 없음).
   const mainId = mainCandidate?.statId;
@@ -495,7 +527,7 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
 }
 
 export const OCR_PROVIDER_NOTE =
-  '이미지/카메라 인식은 주 엔진 PaddleOCR(한국어 모델)과 보조 엔진 Tesseract를 동시에 실행하고 결과를 합칩니다. 엔진이 없거나 실패하면 상태를 표시하고, 텍스트 붙여넣기 분석은 항상 동작합니다.';
+  '이미지/카메라 인식은 주 엔진 PaddleOCR(한국어 모델)과 보조 엔진 Tesseract를 동시에 실행하고 결과를 합칩니다. 디스크 이미지는 기기 밖으로 보내지 않습니다. 텍스트 붙여넣기 분석은 항상 동작합니다.';
 
 
 /** 캐릭터 스펙 화면 OCR 텍스트에서 기본 수치를 읽는다. */

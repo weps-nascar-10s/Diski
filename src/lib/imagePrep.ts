@@ -68,7 +68,9 @@ export function buildOcrVariants(
 
   for (const spec of selected) {
     const { sx, sy, sw, sh } = cropPixels(width, height, spec);
-    const scale = Math.min(6, Math.max(4, 3000 / Math.max(1, sw)));
+    // 긴 쪽을 3000px로 맞춘다. 4K 화면을 4배로 키우면 1만 px가 넘어
+    // 메모리와 시간이 폭발한다.
+    const scale = Math.min(6, Math.max(1, 3000 / Math.max(1, sw, sh)));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(sw * scale));
     canvas.height = Math.max(1, Math.round(sh * scale));

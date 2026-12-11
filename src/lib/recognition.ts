@@ -102,8 +102,12 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 export function parseDiskMeta(text: string): DiskMeta {
   const meta: DiskMeta = { slot: null, level: null, grade: null, name: null, setId: null };
   const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-  // 디스크 이름 옆에 붙는 [1]을 먼저 읽는다. 예: '깃털에 얽힌 맹세 [1]'.
-  const bracketSlot = text.match(/\[\s*([1-6])\s*\]/);
+  // 디스크 이름 옆에 붙는 [1]만 읽는다. 예: '깃털에 얽힌 맹세 [1]'.
+  // 세트 이름도 '디스크' 표시도 없는 줄의 [1]은 수치일 수 있어 쓰지 않는다.
+  const bracketLine =
+    lines.find((l) => /\[\s*[1-6]\s*\]/.test(l) && (findSetByName(l) || /디스크|세트/.test(l))) ??
+    lines.find((l) => /^\s*\[\s*[1-6]\s*\]\s*$/.test(l));
+  const bracketSlot = bracketLine?.match(/\[\s*([1-6])\s*\]/);
   if (bracketSlot) meta.slot = Number(bracketSlot[1]);
   for (const line of lines) {
     if (meta.grade == null) {
@@ -117,8 +121,7 @@ export function parseDiskMeta(text: string): DiskMeta {
         line.match(/^\s*(?:슬롯\s*)?([1-6])\s*번(?:\s*(?:슬롯|디스크))?\s*$/i) ??
         line.match(/^\s*슬롯\s*([1-6])\s*$/i) ??
         line.match(/(?:^|\s)([1-6])\s*번\s*디스크\s*$/i) ??
-        line.match(/(?:^|\s)디스크\s*([1-6])\s*$/i) ??
-        line.match(/\[\s*([1-6])\s*\]/i);
+        line.match(/(?:^|\s)디스크\s*([1-6])\s*$/i);
       if (slot) meta.slot = Number(slot[1]);
     }
     if (meta.level == null) {
@@ -433,11 +436,26 @@ export function recognizeParsed(
   const textConf = parsed.rows.length
     ? parsed.rows.reduce((a, r) => a + r.confidence, 0) / parsed.rows.length
     : 0;
-  const metadata = clamp01((meta.slot != null ? 0.35 : 0) + (meta.level != null ? 0.35 : 0) + (meta.grade ? 0.15 : 0) + (meta.name ? 0.15 : 0));
   const fallback = opts.fallbackDisk ?? null;
-  const slot = meta.slot ?? fallback?.slot ?? null;
-  const allowed = slot ? SLOT_MAIN_STATS[slot] ?? [] : [];
   const rawMain = parsed.mainCandidate?.statId as MainStatId | undefined;
+  // 번호를 못 읽었으면 주옵션으로 슬롯을 추정한다. 주옵션은 슬롯마다 정해져 있다.
+  let slot = meta.slot ?? fallback?.slot ?? null;
+  let slotInferred = false;
+  let slotCorrected = false;
+  if (rawMain) {
+    const candidates = [1, 2, 3, 4, 5, 6].filter((n) => (SLOT_MAIN_STATS[n] ?? []).includes(rawMain));
+    if (meta.slot == null && candidates.length === 1) {
+      slot = candidates[0];
+      slotInferred = true;
+    }
+    // 읽은 번호와 주옵션이 모순되면 주옵션 쪽을 믿는다. 작은 [1] 숫자보다 옵션 이름이 크다.
+    if (meta.slot != null && !(SLOT_MAIN_STATS[meta.slot] ?? []).includes(rawMain) && candidates.length === 1) {
+      slot = candidates[0];
+      slotCorrected = true;
+    }
+  }
+  const slotKnown = meta.slot != null || slotInferred;
+  const allowed = slot ? SLOT_MAIN_STATS[slot] ?? [] : [];
   let mainStat: MainStatId | null = rawMain && (allowed.length === 0 || allowed.includes(rawMain)) ? rawMain : null;
   if (!mainStat && fallback && (allowed.length === 0 || allowed.includes(fallback.mainStat))) mainStat = fallback.mainStat;
   if (!mainStat && rawMain && allowed.length > 0) {
@@ -446,13 +464,23 @@ export function recognizeParsed(
   const level = meta.level ?? fallback?.level ?? 0;
   const { entries, recognized, dropped } = normalizeSubstats(parsed.rows, mainStat);
   const warnings = [...parsed.warnings, ...dropped];
-  if (meta.slot == null && slot != null) warnings.push(`슬롯 번호 미확인 — 현재 계산기 슬롯 ${slot}을(를) 임시 사용`);
+  if (slotCorrected && rawMain && meta.slot != null) {
+    warnings.push(`번호 [${meta.slot}]와 주옵션(${mainStatLabel(rawMain)})이 맞지 않아 ${slot}번으로 정정`);
+  } else if (meta.slot == null && slot != null && slotInferred && rawMain) {
+    warnings.push(`슬롯 번호를 주옵션(${mainStatLabel(rawMain)})에서 추정 — ${slot}번`);
+  } else if (meta.slot == null && slot != null) {
+    warnings.push(`슬롯 번호 미확인 — 현재 계산기 슬롯 ${slot}을(를) 임시 사용`);
+  }
   if (meta.level == null) warnings.push(`레벨 미확인 — +${level}은(는) 임시값`);
   const mainConf = parsed.mainCandidate?.confidence ?? 0;
+  const metadata = clamp01(
+    (slotKnown ? 0.35 : 0) + (meta.level != null ? 0.35 : 0) + (meta.grade ? 0.15 : 0) + (meta.name ? 0.15 : 0),
+  );
   const fieldConfidence: Record<string, number> = {
-    slot: meta.slot != null ? 0.95 : fallback ? 0.45 : 0.2,
+    slot: meta.slot != null ? (slotCorrected ? 0.85 : 0.95) : slotInferred ? 0.72 : fallback ? 0.45 : 0.2,
     level: meta.level != null ? 0.95 : fallback ? 0.35 : 0.2,
-    mainStat: mainStat ? (rawMain ? mainConf : 0.55) : 0.2,
+    // 주옵션을 읽었어도 슬롯과 맞지 않아 fallback을 쓴 경우에는 낮게 본다.
+    mainStat: mainStat ? (rawMain ? (mainStat === rawMain ? mainConf : 0.45) : 0.55) : 0.2,
     substats: textConf,
   };
   for (const sub of recognized) fieldConfidence[`sub.${sub.id}`] = sub.confidence;
@@ -513,7 +541,9 @@ export function recognizeParsed(
       overall < 0.72 ||
       conflicts.length > 0 ||
       recognized.some((s) => s.needsReview) ||
-      meta.slot == null ||
+      parsed.mainCandidate?.needsReview ||
+      slotCorrected ||
+      !slotKnown ||
       meta.level == null,
     validation: !disk
       ? 'NEEDS_REVIEW'
@@ -521,7 +551,7 @@ export function recognizeParsed(
         ? 'INVALID'
         : recognized.some((s) => s.validation === 'UNKNOWN')
           ? 'UNKNOWN'
-          : recognized.some((s) => s.validation !== 'VALID') || overall < 0.72 || conflicts.length > 0 || meta.slot == null || meta.level == null
+          : recognized.some((s) => s.validation !== 'VALID') || overall < 0.72 || conflicts.length > 0 || !slotKnown || meta.level == null
             ? 'NEEDS_REVIEW'
             : 'VALID',
     rawText: opts.text,

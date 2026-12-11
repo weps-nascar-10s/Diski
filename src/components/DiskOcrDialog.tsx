@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Field, Modal, Toggle } from './ui';
 import DiskPreviewEditor from './DiskPreviewEditor';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
-import { substatMeta } from '../lib/defs';
+import { substatLabel, substatMeta } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
 import { buildOcrVariants } from '../lib/imagePrep';
-import { paddleOcrText } from '../lib/paddleOcr';
+import { destroyPaddleOcr, getPaddleOcrService, paddleOcrText } from '../lib/paddleOcr';
 import { mergeParseResults, parseOcrText } from '../lib/ocr';
 import { recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
 import type { RecognizedDisk } from '../lib/recognition';
@@ -29,10 +29,11 @@ function nearestLevel(value: number): number {
 }
 
 let sharedWorker: OcrWorker | null = null;
+let workerPromise: Promise<OcrWorker> | null = null;
+let workerGeneration = 0;
 
 /** 앱에 들어 있는 OCR 파일을 먼저 쓰고, 실패하면 CDN을 쓴다. */
-async function getWorker(): Promise<OcrWorker> {
-  if (sharedWorker) return sharedWorker;
+async function createWorkerInstance(): Promise<OcrWorker> {
   const localBase = new URL('./ocr/', document.baseURI);
   const langPath = localBase.href.replace(/\/$/, '');
   const workerPath = new URL('worker.min.js', localBase).href;
@@ -42,6 +43,7 @@ async function getWorker(): Promise<OcrWorker> {
     corePath: langPath,
     workerBlobURL: false,
   };
+  let worker: OcrWorker;
   try {
     const mod = (await import(/* @vite-ignore */ new URL('tesseract.esm.min.js', localBase).href)) as {
       createWorker?: CreateWorker;
@@ -49,7 +51,7 @@ async function getWorker(): Promise<OcrWorker> {
     };
     const fn = mod.createWorker ?? mod.default?.createWorker;
     if (!fn) throw new Error('앱 내부 OCR 모듈을 읽지 못했습니다.');
-    sharedWorker = await fn('kor+eng', 1, options);
+    worker = await fn('kor+eng', 1, options);
   } catch {
     const cdn = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
     const mod = (await import(/* @vite-ignore */ cdn)) as {
@@ -58,10 +60,10 @@ async function getWorker(): Promise<OcrWorker> {
     };
     const fn = mod.createWorker ?? mod.default?.createWorker;
     if (!fn) throw new Error('OCR 엔진을 불러오지 못했습니다.');
-    sharedWorker = await fn('kor+eng');
+    worker = await fn('kor+eng');
   }
   try {
-    await sharedWorker.setParameters?.({
+    await worker.setParameters?.({
       tessedit_pageseg_mode: '4',
       tessedit_ocr_engine_mode: '1',
       preserve_interword_spaces: '1',
@@ -70,7 +72,41 @@ async function getWorker(): Promise<OcrWorker> {
   } catch {
     // 버전에 따라 지원하지 않을 수 있다.
   }
-  return sharedWorker;
+  return worker;
+}
+
+async function getWorker(): Promise<OcrWorker> {
+  if (sharedWorker) return sharedWorker;
+  if (!workerPromise) {
+    const generation = workerGeneration;
+    const pending = createWorkerInstance()
+      .then(async (worker) => {
+        if (workerGeneration !== generation) {
+          await worker.terminate().catch(() => undefined);
+          throw new Error('OCR 엔진 준비가 취소되었습니다.');
+        }
+        sharedWorker = worker;
+        return worker;
+      })
+      .finally(() => {
+        if (workerPromise === pending) workerPromise = null;
+      });
+    workerPromise = pending;
+  }
+  return (await workerPromise)!;
+}
+
+/** 멈춘 Tesseract 작업을 끊고 다음 읽기가 새 작업으로 시작하게 한다. */
+async function resetWorker(): Promise<void> {
+  workerGeneration += 1;
+  const worker = sharedWorker;
+  sharedWorker = null;
+  workerPromise = null;
+  try {
+    await worker?.terminate();
+  } catch {
+    // ignore
+  }
 }
 
 function frameFromVideo(video: HTMLVideoElement): string {
@@ -82,7 +118,8 @@ function frameFromVideo(video: HTMLVideoElement): string {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('화면을 이미지로 바꾸지 못했습니다.');
   ctx.drawImage(video, 0, 0, w, h);
-  return canvas.toDataURL('image/png');
+  // PNG는 1080p 사진에서 수 MB가 된다. OCR에는 0.95 JPEG로 충분하다.
+  return canvas.toDataURL('image/jpeg', 0.95);
 }
 
 /** 자동 인식용 초소형 프레임 샘플. 화면이 바뀐 징후만 싸게 확인한다. */
@@ -247,9 +284,6 @@ export default function DiskOcrDialog({
   onClose,
   onApply,
   onSaveMyDisk,
-  continuous = false,
-  onContinuousChange,
-  onAdvance,
   autoScan: autoScanProp,
   onAutoScanChange,
   applyLabel,
@@ -269,10 +303,6 @@ export default function DiskOcrDialog({
   onClose: () => void;
   onApply: (disk: DiskState, extra: { name: string | null; values?: Partial<Record<SubstatId, number>> }) => void;
   onSaveMyDisk?: (disk: DiskState, extra: { name: string | null; values?: Partial<Record<SubstatId, number>> }) => string | null | void;
-  /** 확인 후 다음 디스크 번호로 이어서 읽는다. */
-  continuous?: boolean;
-  onContinuousChange?: (value: boolean) => void;
-  onAdvance?: () => void;
   autoScan?: boolean;
   onAutoScanChange?: (value: boolean) => void;
   applyLabel?: string;
@@ -317,18 +347,20 @@ export default function DiskOcrDialog({
   const fileRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  // 카메라 권한 응답이 늦게 와도 닫힌 창이나 이전 요청의 스트림을 켜지 않는다.
+  const camSeqRef = useRef(0);
   const busyRef = useRef(false);
   const captureRef = useRef<(auto?: boolean) => void>(() => undefined);
   const autoScan = autoScanProp ?? localAuto;
   const setAutoScan = onAutoScanChange ?? setLocalAuto;
-  // 자동 인식 중 레벨 변화를 추적한다.
-  const autoBaselineLevelRef = useRef<number | null>(null);
-  const isAutoScanRef = useRef(false);
+  // 늦게 끝난 읽기 결과가 새 읽기나 닫힌 창을 덮어쓰지 않게 한다.
+  const runSeqRef = useRef(0);
   // 자동 인식은 화면이 바뀔 때만 돌린다. 같은 화면을 1초마다 다시 읽지 않는다.
   const lastAutoSampleRef = useRef<number[] | null>(null);
   const lastAutoAtRef = useRef(0);
 
   const stopLive = () => {
+    camSeqRef.current += 1;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -336,6 +368,8 @@ export default function DiskOcrDialog({
   };
 
   useEffect(() => {
+    runSeqRef.current += 1;
+    busyRef.current = false;
     if (!open) {
       stopLive();
       return;
@@ -371,11 +405,14 @@ export default function DiskOcrDialog({
       if (!busyRef.current) captureRef.current(true);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [open, showAutoScan, method, camOn, autoScan]);
+  }, [open, showAutoScan, levelChangeOnly, method, camOn, autoScan]);
 
   const startCamera = async () => {
     stopLive();
+    const seq = camSeqRef.current;
     setMethod('camera');
+    // 카메라를 맞추는 동안 주 엔진 모델을 미리 읽는다.
+    void getPaddleOcrService().catch(() => null);
     // 카메라 화면(video)이 먼저 렌더링된 뒤 스트림을 붙인다.
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
@@ -386,14 +423,23 @@ export default function DiskOcrDialog({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
       });
+      if (camSeqRef.current !== seq) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
+      if (camSeqRef.current !== seq) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       setCamOn(true);
       setMessage('후면 카메라를 고정하고 디스크 상세 정보를 안내선 안에 맞추세요.');
     } catch (e) {
+      stopLive();
       setMessage(`카메라를 켜지 못했습니다: ${(e as Error).message}`);
     }
   };
@@ -418,7 +464,12 @@ export default function DiskOcrDialog({
     const totalRolls = next.substats.reduce((sum, s) => sum + s.rolls, 0);
     // 자동 인식 모드: 디스크를 처음 파악한 뒤 레벨이 오를 때만 갱신한다.
     if (auto && preview && !force) {
-      if (next.level <= preview.level) {
+      // 디스크가 바뀌었으면 레벨이 낮아도 새 디스크로 받아들인다.
+      const sameDisk =
+        next.slot === preview.slot &&
+        next.mainStat === preview.mainStat &&
+        (!next.setId || !preview.setId || next.setId === preview.setId);
+      if (sameDisk && next.level <= preview.level) {
         setMessage(`강화 대기 중. 현재 +${preview.level}. 디스크를 강화하면 자동으로 감지합니다.`);
         return;
       }
@@ -426,8 +477,8 @@ export default function DiskOcrDialog({
       const changes: string[] = [];
       for (const sub of next.substats) {
         const prev = preview.substats.find((s) => s.id === sub.id);
-        if (!prev) changes.push(`${sub.id} 추가`);
-        else if (sub.rolls > prev.rolls) changes.push(`${sub.id} +${sub.rolls - prev.rolls}롤`);
+        if (!prev) changes.push(`${substatLabel(sub.id)} 추가`);
+        else if (sub.rolls > prev.rolls) changes.push(`${substatLabel(sub.id)} +${sub.rolls - prev.rolls}롤`);
       }
       const changeText = changes.length ? changes.join(', ') : '변화 없음';
       if (next.level === 15) {
@@ -475,9 +526,19 @@ export default function DiskOcrDialog({
     applyRecognition(recognized, true);
   };
 
-  const runImage = async (dataUrl: string, source: RecognitionSource, force = false, precise = false, auto = false) => {
-    if (busyRef.current) return;
+  const runImage = async (
+    dataUrl: string,
+    source: RecognitionSource,
+    force = false,
+    precise = false,
+    auto = false,
+  ): Promise<boolean> => {
+    if (busyRef.current) return false;
     busyRef.current = true;
+    const runId = runSeqRef.current + 1;
+    runSeqRef.current = runId;
+    // 첫 읽기는 모델을 내려받는다. 그 시간을 OCR 시간 초과로 오해하지 않는다.
+    const enginesWereReady = engineReady;
     setBusy(true);
     setCaptured(dataUrl);
     setLastSource(source);
@@ -497,12 +558,16 @@ export default function DiskOcrDialog({
         true,
       );
       if (variants.length === 0) throw new Error('인식할 이미지를 만들지 못했습니다.');
-      const psmList = precise ? [4, 6, 11] : [4];
+      // Tesseract는 보조 엔진이다. 시간이 오래 걸리는 전수 반복은 줄이고
+      // 상세 패널의 보정 이미지 3장만 두 모드로 읽는다.
+      const psmList = precise ? [4, 6] : [4];
+      const tessVariants = precise ? variants.slice(0, 3) : variants;
 
       // 주 엔진: PaddleOCR(한국어 모델). 보조 엔진: Tesseract.
       // 둘을 동시에 돌리고 결과를 합쳐 한쪽이 놓친 줄을 다른 쪽이 채운다.
       // 정밀 읽기는 원본 + 확대·대비 보정 이미지를 모두 Paddle로 읽어 값을 투표한다.
-      const paddleInputs = precise ? [dataUrl, ...variants.slice(0, 5)] : [dataUrl];
+      // 자동 읽기는 화면 전체 대신 상세 패널 크롭을 쓴다.
+      const paddleInputs = precise ? [dataUrl, ...variants.slice(0, 5)] : [variants[0] ?? dataUrl];
       const paddleTask = (async () => {
         const parses = [];
         let text = '';
@@ -526,7 +591,7 @@ export default function DiskOcrDialog({
           } catch {
             // 지원하지 않는 버전은 무시한다.
           }
-          for (const variant of variants) {
+          for (const variant of tessVariants) {
             const result = await worker.recognize(variant);
             const raw = result.data?.text ?? '';
             rawAll += `\n${raw}`;
@@ -540,9 +605,18 @@ export default function DiskOcrDialog({
       const TIMEOUT = '__ocr_timeout__' as const;
       const settledResult = await Promise.race([
         Promise.allSettled([paddleTask, tessTask]),
-        new Promise<typeof TIMEOUT>((resolve) => setTimeout(() => resolve(TIMEOUT), precise ? 60000 : 20000)),
+        new Promise<typeof TIMEOUT>((resolve) =>
+          setTimeout(() => resolve(TIMEOUT), enginesWereReady ? (precise ? 60000 : 20000) : 90000),
+        ),
       ]);
-      if (settledResult === TIMEOUT) throw new Error('엔진 응답이 너무 느립니다. 화면을 맞추고 다시 읽어 주세요.');
+      // 닫혔거나 새 읽기가 시작되었으면 이 결과는 버린다.
+      if (runSeqRef.current !== runId) return false;
+      if (settledResult === TIMEOUT) {
+        // 멈춘 엔진을 끊어 다음 읽기가 깨끗한 상태에서 시작하게 한다.
+        setEngineReady(false);
+        await Promise.allSettled([destroyPaddleOcr(), resetWorker()]);
+        throw new Error('엔진 응답이 너무 느립니다. 엔진을 다시 시작했습니다. 한 번 더 읽어 주세요.');
+      }
       const [paddleResult, tessResult] = settledResult;
       const parts: { text: string; parsed: ReturnType<typeof parseOcrText> }[] = [];
       for (const result of [paddleResult, tessResult]) {
@@ -562,48 +636,64 @@ export default function DiskOcrDialog({
       setText(combinedText);
       setEngineReady(true);
       applyRecognition(recognized, force, auto);
+      return true;
     } catch (e) {
-      setFailedScans((n) => n + 1);
-      setMessage(`인식하지 못했습니다: ${(e as Error).message}`);
+      if (runSeqRef.current === runId) {
+        setFailedScans((n) => n + 1);
+        setMessage(`인식하지 못했습니다: ${(e as Error).message}`);
+      }
+      return false;
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      if (runSeqRef.current === runId) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   };
 
   const captureFrame = async (auto = false) => {
-    const video = videoRef.current;
-    if (!video || video.videoWidth === 0) return;
-    const isLevelAuto = auto && levelChangeOnly;
-    if (isLevelAuto) {
-      const now = Date.now();
-      if (now - lastAutoAtRef.current < 1500) return;
-      const sample = frameSample(video);
-      const prev = lastAutoSampleRef.current;
-      if (prev && prev.length === sample.length) {
-        let sum = 0;
-        let changed = 0;
-        for (let i = 0; i < sample.length; i += 1) {
-          const diff = Math.abs(sample[i] - prev[i]);
-          sum += diff;
-          if (diff >= 2) changed += 1;
+    try {
+      const video = videoRef.current;
+      if (!video || video.videoWidth === 0) return;
+      const isLevelAuto = auto && levelChangeOnly;
+      let sample: number[] | null = null;
+      if (isLevelAuto) {
+        const now = Date.now();
+        if (now - lastAutoAtRef.current < 1500) return;
+        sample = frameSample(video);
+        const prev = lastAutoSampleRef.current;
+        if (prev && prev.length === sample.length) {
+          let sum = 0;
+          let changed = 0;
+          for (let i = 0; i < sample.length; i += 1) {
+            const diff = Math.abs(sample[i] - prev[i]);
+            sum += diff;
+            if (diff >= 2) changed += 1;
+          }
+          // 화면이 그대로면 OCR을 돌리지 않는다. 레벨이 오르며 화면이 바뀔 때만 읽는다.
+          if (sum / sample.length < 0.8 && changed < 30) return;
         }
-        // 화면이 그대로면 OCR을 돌리지 않는다. 레벨이 오르며 화면이 바뀔 때만 읽는다.
-        if (sum / sample.length < 0.8 && changed < 30) return;
+        lastAutoAtRef.current = now;
       }
-      lastAutoSampleRef.current = sample;
-      lastAutoAtRef.current = now;
+      const dataUrl = frameFromVideo(video);
+      // 레벨 변화 자동 읽기는 디스크강화에서만 빠른 모드로 돈다.
+      // 등록·프리셋의 수동 읽기는 항상 정밀하게 다시 읽는다.
+      const ok = await runImage(
+        dataUrl,
+        method === 'screen' ? 'screen' : 'camera',
+        !isLevelAuto,
+        !isLevelAuto,
+        isLevelAuto,
+      );
+      if (ok && sample) {
+        lastAutoSampleRef.current = sample;
+      } else if (isLevelAuto) {
+        // 실패한 화면을 성공으로 치지 않는다. 잠시 쉬었다가 같은 화면을 다시 읽는다.
+        lastAutoAtRef.current = Date.now() + 6000;
+      }
+    } catch (e) {
+      setMessage(`화면을 읽지 못했습니다: ${(e as Error).message}`);
     }
-    const dataUrl = frameFromVideo(video);
-    // 레벨 변화 자동 읽기는 디스크강화에서만 빠른 모드로 돈다.
-    // 등록·프리셋의 수동 읽기는 항상 정밀하게 다시 읽는다.
-    await runImage(
-      dataUrl,
-      method === 'screen' ? 'screen' : 'camera',
-      !isLevelAuto,
-      !isLevelAuto,
-      isLevelAuto,
-    );
   };
   captureRef.current = (auto = false) => {
     void captureFrame(auto);
@@ -624,7 +714,9 @@ export default function DiskOcrDialog({
 
   const startScreenShare = async () => {
     stopLive();
+    const seq = camSeqRef.current;
     setMethod('screen');
+    void getPaddleOcrService().catch(() => null);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
       if (isElectron) {
@@ -642,10 +734,18 @@ export default function DiskOcrDialog({
         throw new Error('이 브라우저에서는 화면 공유를 쓸 수 없습니다. 이미지 파일을 사용하세요.');
       }
       const media = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      if (camSeqRef.current !== seq) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = media;
       if (videoRef.current) {
         videoRef.current.srcObject = media;
         await videoRef.current.play();
+      }
+      if (camSeqRef.current !== seq) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
       }
       setCamOn(true);
       media.getVideoTracks()[0]?.addEventListener('ended', () => {
@@ -653,11 +753,12 @@ export default function DiskOcrDialog({
         setMessage('화면 공유가 끝났습니다.');
       });
       setMessage(
-        showAutoScan
+        showAutoScan && autoScan
           ? '화면 공유 중입니다. 화면이 바뀌면 자동으로 읽습니다. 디스크 상세 화면을 보여 주세요.'
           : '화면 공유 중입니다. 디스크 상세 화면을 보여 주고 지금 읽기를 누르세요.',
       );
     } catch (e) {
+      stopLive();
       setMessage(`화면 공유를 시작하지 못했습니다: ${(e as Error).message}`);
     }
   };
@@ -671,11 +772,19 @@ export default function DiskOcrDialog({
   const retryPreview = () => {
     setPreview(null);
     setRec(null);
+    setPreviewConfidence(0);
+    setPreviewEdited(false);
+    setLevelWasRead(false);
+    setFailedScans(0);
     setMessage('다시 읽을 준비가 되었습니다. 디스크 상세 화면을 맞춘 뒤 읽어 주세요.');
     if (method === 'file') fileRef.current?.click();
   };
 
   const handleClose = () => {
+    // 닫은 뒤에 끝난 읽기 결과가 다시 창을 채우지 않게 한다.
+    runSeqRef.current += 1;
+    busyRef.current = false;
+    setBusy(false);
     stopLive();
     onClose();
   };
@@ -690,18 +799,31 @@ export default function DiskOcrDialog({
     ? substatCountIssue(effectiveDisk.level, effectiveDisk.substats.length)
     : null;
   // 디스크 정보는 읽기 전에도 자리를 잡아 둔다. 확인은 OCR 결과가 있을 때만 한다.
-  const canConfirm = !!rec && !!effectiveDisk && !countIssue;
+  // 번호를 못 읽었으면 1번으로 저장하지 않는다.
+  const slotKnown = rec ? (rec.fieldConfidence.slot ?? 0) >= 0.6 : false;
+  // 주옵션을 못 읽었으면 저장하지 않는다. 직접 고친 경우에는 사용자가 확인한 것으로 본다.
+  const mainKnown = rec ? previewEdited || (rec.fieldConfidence.mainStat ?? 0) >= 0.6 : false;
+  const canConfirm = !!rec && !!effectiveDisk && !countIssue && slotKnown && mainKnown;
   const canRegister =
-    !!effectiveDisk && !countIssue && effectiveDisk.level === 15 && (levelWasRead || (totalRolls >= 4 && effectiveDisk.substats.length >= 4));
+    !!effectiveDisk &&
+    slotKnown &&
+    mainKnown &&
+    !countIssue &&
+    effectiveDisk.level === 15 &&
+    (levelWasRead || (totalRolls >= 4 && effectiveDisk.substats.length >= 4));
   const blockReason = !effectiveDisk
     ? null
     : countIssue
       ? countIssue
-      : effectiveDisk.level !== 15
-        ? '15레벨이 아닌 것 같습니다.'
-        : !levelWasRead && totalRolls < 4
-          ? '레벨을 읽지 못했고 강화 횟수가 4회 미만입니다. 15레벨이 아닌 것 같습니다.'
-          : null;
+      : !slotKnown
+        ? '디스크 번호를 읽지 못했습니다. 이름 옆 [1]이 보이게 다시 읽어 주세요.'
+        : !mainKnown
+          ? '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'
+          : effectiveDisk.level !== 15
+            ? '15레벨이 아닌 것 같습니다.'
+            : !levelWasRead && totalRolls < 4
+              ? '레벨을 읽지 못했고 강화 횟수가 4회 미만입니다. 15레벨이 아닌 것 같습니다.'
+              : null;
   const retryHint =
     failedScans >= 2 && (method === 'camera' || method === 'file')
       ? '카메라 인식이 계속 실패하면 화면 공유를 사용해 보세요. 화면 공유는 글자가 크고 흔들리지 않아 더 정확합니다.'
@@ -712,9 +834,34 @@ export default function DiskOcrDialog({
   const displayName = setEffect?.name ?? rec?.name ?? null;
   const methodLabel = OCR_METHODS.find((m) => m.id === method)?.title ?? '';
 
+  /** 다음 디스크를 읽을 수 있게 결과만 지운다. 카메라·화면 공유는 그대로 둔다. */
+  const resetForNextDisk = () => {
+    runSeqRef.current += 1;
+    setRec(null);
+    setPreview(null);
+    setPreviewConfidence(0);
+    setPreviewEdited(false);
+    setLevelWasRead(false);
+    setFailedScans(0);
+    setCaptured(null);
+    setText('');
+    // 같은 화면을 바로 다시 읽어 방금 저장한 디스크를 또 넣지 않게 한다.
+    lastAutoAtRef.current = Date.now();
+    const video = videoRef.current;
+    lastAutoSampleRef.current = video && video.videoWidth ? frameSample(video) : null;
+    setMessage('다음 디스크를 보여 주고 읽기를 누르세요.');
+  };
+
   const saveForMyDisks = (after?: (diskId?: string) => void) => {
     if (!effectiveDisk || !canRegister || !onSaveMyDisk) return;
     const savedId = onSaveMyDisk(effectiveDisk, { name: displayName, values: valuesForDisk(effectiveDisk) });
+    // '다른 디스크도 인식하기'는 창을 닫았다가 같은 순간에 다시 열면 초기화가 안 된다.
+    // 그래서 닫지 않고 결과만 지운다.
+    if (after && after === onNextDisk) {
+      resetForNextDisk();
+      after(typeof savedId === 'string' ? savedId : undefined);
+      return;
+    }
     handleClose();
     after?.(typeof savedId === 'string' ? savedId : undefined);
   };
@@ -728,10 +875,6 @@ export default function DiskOcrDialog({
     }
     if (save && onSaveMyDisk) onSaveMyDisk(effectiveDisk, extra);
     if (!hideApply && apply) onApply(effectiveDisk, extra);
-    if (continuous && onAdvance) {
-      onAdvance();
-      return;
-    }
     handleClose();
   };
 
@@ -841,9 +984,14 @@ export default function DiskOcrDialog({
               onClick={async () => {
                 setEngineLoading(true);
                 try {
-                  await getWorker();
+                  const [tess, paddle] = await Promise.allSettled([getWorker(), getPaddleOcrService()]);
+                  if (tess.status === 'rejected') throw tess.reason;
                   setEngineReady(true);
-                  setMessage('OCR 엔진 준비 완료 (앱 내부).');
+                  setMessage(
+                    paddle.status === 'fulfilled' && paddle.value
+                      ? 'OCR 엔진 준비 완료 — PaddleOCR + Tesseract'
+                      : '보조 엔진만 준비되었습니다. 주 엔진은 읽을 때 다시 시도합니다.',
+                  );
                 } catch (e) {
                   setMessage(`OCR 엔진을 불러오지 못했습니다: ${(e as Error).message}`);
                 } finally {
@@ -885,13 +1033,6 @@ export default function DiskOcrDialog({
             <p className="field-hint" style={{ margin: 0 }}>
               카메라를 쓸 때는 <b>후면 카메라를 고정</b>하면 인식 정확도가 높아집니다.
             </p>
-            {onContinuousChange ? (
-              <Toggle
-                checked={continuous}
-                onChange={onContinuousChange}
-                label="연속으로 읽기 (확인하면 다음 번호로 넘어갑니다)"
-              />
-            ) : null}
           </>
         ) : (
           <>
@@ -1143,6 +1284,13 @@ export default function DiskOcrDialog({
                 {levelWasRead ? ` · 레벨 +${effectiveDisk.level} 읽음` : ' · 레벨 미확인'}
               </div>
             ) : null}
+            {rec && (!slotKnown || !mainKnown) && !myDiskActions ? (
+              <div className="warn-box" role="alert">
+                {!slotKnown
+                  ? '디스크 번호를 읽지 못했습니다. 이름 옆 [1]이 보이게 다시 읽어 주세요.'
+                  : '주옵션을 읽지 못했습니다. 아래에서 주옵션을 직접 고르거나 다시 읽어 주세요.'}
+              </div>
+            ) : null}
             {countIssue ? (
               <div className="warn-box" role="alert">
                 <b>{countIssue}</b>
@@ -1211,13 +1359,6 @@ export default function DiskOcrDialog({
           </div>
         ) : null}
 
-        {onContinuousChange && method !== 'choice' ? (
-          <Toggle
-            checked={continuous}
-            onChange={onContinuousChange}
-            label="연속으로 읽기 (확인하면 다음 번호로 넘어갑니다)"
-          />
-        ) : null}
       </div>
     </Modal>
   );

@@ -68,7 +68,6 @@ export default function PresetTab({
   const [presetQuery, setPresetQuery] = useState('');
   const [presetView, setPresetView] = useState<'list' | 'make'>('make');
   const [presetChar, setPresetChar] = useState('전체');
-  const [ocrContinuous, setOcrContinuous] = useState(false);
   const [copied, setCopied] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -763,9 +762,6 @@ export default function PresetTab({
       <DiskOcrDialog
         open={ocrSlot != null}
         slot={ocrSlot ?? 1}
-        continuous={ocrContinuous}
-        onContinuousChange={setOcrContinuous}
-        onAdvance={() => setOcrSlot((cur) => (cur != null && cur < 6 ? cur + 1 : null))}
         onClose={() => setOcrSlot(null)}
         showAutoScan={false}
         forceLevel={15}
