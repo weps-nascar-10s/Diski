@@ -689,7 +689,9 @@ export default function DiskOcrDialog({
   const countIssue = effectiveDisk
     ? substatCountIssue(effectiveDisk.level, effectiveDisk.substats.length)
     : null;
-  const canConfirm = !!effectiveDisk && !countIssue;
+  // 디스크 정보는 읽기 전에도 보여 준다. 확인은 OCR 결과가 있을 때만 한다.
+  const shownDisk = effectiveDisk ?? normalizeDisk(undefined, slot);
+  const canConfirm = !!rec && !!effectiveDisk && !countIssue;
   const canRegister =
     !!effectiveDisk && !countIssue && effectiveDisk.level === 15 && (levelWasRead || (totalRolls >= 4 && effectiveDisk.substats.length >= 4));
   const blockReason = !effectiveDisk
@@ -1116,17 +1118,26 @@ export default function DiskOcrDialog({
           </div>
         ) : null}
 
-        {effectiveDisk && rec ? (
+        {method !== 'choice' ? (
           <div className="stack" style={{ gap: 8 }}>
             <div className="row-between">
               <div>
-                <b>인식된 디스크 미리보기</b>
+                <b>{effectiveDisk ? '인식된 디스크 미리보기' : '디스크 정보'}</b>
                 {displayName ? <div className="small muted">{displayName}</div> : null}
               </div>
-              <Chip tone={countIssue || rec.needsReview ? 'warn' : 'ok'}>
-                {countIssue || rec.needsReview ? '확인 필요' : `신뢰도 ${Math.round(rec.confidence.overall * 100)}%`}
-              </Chip>
+              {rec ? (
+                <Chip tone={countIssue || rec.needsReview ? 'warn' : 'ok'}>
+                  {countIssue || rec.needsReview ? '확인 필요' : `신뢰도 ${Math.round(rec.confidence.overall * 100)}%`}
+                </Chip>
+              ) : (
+                <Chip>읽기 전</Chip>
+              )}
             </div>
+            {!effectiveDisk ? (
+              <p className="field-hint" style={{ margin: 0 }}>
+                읽기 버튼을 누르면 이곳이 OCR 값으로 채워집니다. 번호는 이름 옆 [1]에서 자동으로 읽습니다.
+              </p>
+            ) : null}
             {effectiveDisk ? (
               <div className={`hint-box ${totalRolls >= 4 ? '' : 'warn-box'}`} style={{ margin: 0 }}>
                 <b>강화 판단</b> · 총 강화 {totalRolls}회 · {totalRolls >= 4 ? '+15로 추정 (부옵션 4개)' : totalRolls >= 1 ? `+${totalRolls * 3} 이하` : '강화 미확인'}
@@ -1141,25 +1152,29 @@ export default function DiskOcrDialog({
                 </div>
               </div>
             ) : null}
-            <p className="field-hint" style={{ margin: 0 }}>
-              OCR이 채운 디스크 입력입니다. 사진과 다르면 세트·번호·주옵션·부옵션·강화 횟수·레벨을 직접 고치세요.
-              직접 고친 뒤에는 정확도가 더 높은 자동 인식이 와도 이 미리보기를 바꾸지 않습니다.
-            </p>
-            {myDiskActions && !levelWasRead ? (
-              <div className={`hint-box ${effectiveDisk.level === 15 && totalRolls >= 4 ? '' : 'warn-box'}`}>
+            {rec ? (
+              <p className="field-hint" style={{ margin: 0 }}>
+                OCR이 채운 디스크 입력입니다. 사진과 다르면 세트·번호·주옵션·부옵션·강화 횟수·레벨을 직접 고치세요.
+                직접 고친 뒤에는 정확도가 더 높은 자동 인식이 와도 이 미리보기를 바꾸지 않습니다.
+              </p>
+            ) : null}
+            {rec && myDiskActions && !levelWasRead ? (
+              <div className={`hint-box ${effectiveDisk?.level === 15 && totalRolls >= 4 ? '' : 'warn-box'}`}>
                 레벨을 읽지 못했습니다. 강화 횟수를 확인하세요.
                 {totalRolls >= 4 ? ' 강화 횟수가 4회 이상이라 +15로 추정했습니다.' : ' 강화 횟수가 4회 미만이면 15레벨로 등록할 수 없습니다.'}
               </div>
             ) : null}
-            {renderAnalysis ? <div className="ocr-analysis">{renderAnalysis(effectiveDisk)}</div> : null}
+            {renderAnalysis && effectiveDisk ? <div className="ocr-analysis">{renderAnalysis(effectiveDisk)}</div> : null}
             <DiskPreviewEditor
-              disk={effectiveDisk}
+              disk={shownDisk}
               lockLevel={forceLevel}
               onChange={(next) => {
                 const nextPreview = forceLevel != null ? { ...next, level: forceLevel } : next;
                 setPreview(nextPreview);
-                setPreviewEdited(true);
-                setMessage('직접 수정했습니다. 자동 인식은 이 미리보기를 바꾸지 않습니다.');
+                if (rec) {
+                  setPreviewEdited(true);
+                  setMessage('직접 수정했습니다. 자동 인식은 이 미리보기를 바꾸지 않습니다.');
+                }
                 if (!substatCountIssue(nextPreview.level, nextPreview.substats.length)) setFailedScans(0);
               }}
             />
@@ -1173,7 +1188,7 @@ export default function DiskOcrDialog({
                 정밀하게 다시 읽기
               </Button>
             ) : null}
-            {rec.needsReview ? (
+            {rec?.needsReview ? (
               <p className="small muted" style={{ margin: 0 }}>
                 일부 값을 확실히 읽지 못했습니다. 사진과 비교하고, 다르면 미리보기를 고치거나 다시 읽어 주세요.
               </p>
@@ -1182,7 +1197,7 @@ export default function DiskOcrDialog({
               <Toggle
                 checked={apply}
                 onChange={setApply}
-                label={applyLabel ?? `${effectiveDisk.slot}번 디스크 칸에 적용`}
+                label={applyLabel ?? `${shownDisk.slot}번 디스크 칸에 적용`}
               />
             ) : null}
             {!myDiskActions && onSaveMyDisk ? (
