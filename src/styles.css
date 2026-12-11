@@ -245,6 +245,16 @@ button {
 }
 
 @media (min-width: 1024px) {
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+  }
+  .layout {
+    padding-top: 57px;
+  }
   .sidebar {
     display: flex;
     flex-direction: column;

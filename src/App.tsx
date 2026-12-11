@@ -206,31 +206,6 @@ export default function App() {
           onClick={() => setNavOpen(false)}
         />
       )}
-      <nav
-        className={`sidebar ${menuPosition === 'right' ? 'right' : ''} ${
-          menuPosition === 'bottom' ? 'bottom-sheet' : ''
-        } ${navOpen ? 'open' : ''}`}
-        aria-label="주 메뉴"
-      >
-        <div className="nav-head">
-          <b>Diski</b>
-        </div>
-        {(account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS).map((item) => (
-          <button
-            key={item.id}
-            className={`nav-item ${tab === item.id ? 'active' : ''}`}
-            onClick={() => {
-              setTab(item.id);
-              setNavOpen(false);
-            }}
-          >
-            <span className="nav-ico" aria-hidden="true">
-              <item.Icon />
-            </span>
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
       <header className="topbar">
         {menuPosition === 'left' ? (
           <button className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="메뉴 열기" title="메뉴">
@@ -274,7 +249,34 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main solo-main">
+      <div className="layout">
+        <nav
+          className={`sidebar ${menuPosition === 'right' ? 'right' : ''} ${
+            menuPosition === 'bottom' ? 'bottom-sheet' : ''
+          } ${navOpen ? 'open' : ''}`}
+          aria-label="주 메뉴"
+        >
+          <div className="nav-head">
+            <b>Diski</b>
+          </div>
+          {(account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS).map((item) => (
+            <button
+              key={item.id}
+              className={`nav-item ${tab === item.id ? 'active' : ''}`}
+              onClick={() => {
+                setTab(item.id);
+                setNavOpen(false);
+              }}
+            >
+              <span className="nav-ico" aria-hidden="true">
+                <item.Icon />
+              </span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <main className="main solo-main">
         {tab === 'home' ? <HomeTab /> : null}
         {tab === 'preset' ? (
           <PresetTab
@@ -323,6 +325,7 @@ export default function App() {
           젠레스 존 제로 3.4 버전 데이터를 기준으로 계산합니다. 실제 게임 표시와 다르면 입력값을 확인하세요.
         </p>
       </main>
+      </div>
 
       {menuPosition === 'bottom' ? (
         <button
