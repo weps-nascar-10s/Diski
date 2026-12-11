@@ -3,15 +3,15 @@
 젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, 
 **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: v1.0.6
+최신 버전: v1.0.7
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-1.0.6-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.6/Diski-1.0.6-setup.exe |
-| Android (APK) | Diski-1.0.6.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.6/Diski-1.0.6.apk |
+| Windows (EXE) | Diski-1.0.7-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.7/Diski-1.0.7-setup.exe |
+| Android (APK) | Diski-1.0.7.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v1.0.7/Diski-1.0.7.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
@@ -121,8 +121,8 @@ npm test        # 단위 테스트
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v1.0.6**입니다. GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 
-[v1.0.6 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v1.0.6)에 올립니다. 
+현재 버전은 **v1.0.7**입니다. GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 
+[v1.0.7 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v1.0.7)에 올립니다. 
 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
 
 ## 제한 사항

@@ -5,6 +5,7 @@ import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { substatMeta } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
 import { buildOcrVariants } from '../lib/imagePrep';
+import { paddleOcrText } from '../lib/paddleOcr';
 import { mergeParseResults, parseOcrText } from '../lib/ocr';
 import { recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
 import type { RecognizedDisk } from '../lib/recognition';
@@ -64,7 +65,7 @@ async function getWorker(): Promise<OcrWorker> {
       tessedit_pageseg_mode: '4',
       tessedit_ocr_engine_mode: '1',
       preserve_interword_spaces: '1',
-      user_defined_dpi: '300',
+      user_defined_dpi: '900',
     });
   } catch {
     // 버전에 따라 지원하지 않을 수 있다.
@@ -298,6 +299,9 @@ export default function DiskOcrDialog({
   const captureRef = useRef<(auto?: boolean) => void>(() => undefined);
   const autoScan = autoScanProp ?? localAuto;
   const setAutoScan = onAutoScanChange ?? setLocalAuto;
+  // 자동 인식 중 레벨 변화를 추적한다.
+  const autoBaselineLevelRef = useRef<number | null>(null);
+  const isAutoScanRef = useRef(false);
 
   const stopLive = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -367,7 +371,7 @@ export default function DiskOcrDialog({
     }
   };
 
-  const applyRecognition = (recognized: RecognizedDisk, force = false) => {
+  const applyRecognition = (recognized: RecognizedDisk, force = false, auto = false) => {
     const levelRead = !recognized.warnings.some((w) => w.includes('레벨 미확인'));
     const newConfidence = recognized.confidence.overall;
     if (!force && preview) {
@@ -385,6 +389,26 @@ export default function DiskOcrDialog({
     const base = diskFromRecognition(recognized, slot);
     let next: DiskState = forceLevel != null ? { ...base, level: forceLevel } : base;
     const totalRolls = next.substats.reduce((sum, s) => sum + s.rolls, 0);
+    // 자동 인식 모드: 디스크를 처음 파악한 뒤 레벨이 오를 때만 갱신한다.
+    if (auto && preview && !force) {
+      if (next.level <= preview.level) {
+        setMessage(`강화 대기 중. 현재 +${preview.level}. 디스크를 강화하면 자동으로 감지합니다.`);
+        return;
+      }
+      // 레벨이 올랐다 — 어떤 부옵션이 변했는지 확인한다.
+      const changes: string[] = [];
+      for (const sub of next.substats) {
+        const prev = preview.substats.find((s) => s.id === sub.id);
+        if (!prev) changes.push(`${sub.id} 추가`);
+        else if (sub.rolls > prev.rolls) changes.push(`${sub.id} +${sub.rolls - prev.rolls}롤`);
+      }
+      const changeText = changes.length ? changes.join(', ') : '변화 없음';
+      if (next.level === 15) {
+        setMessage(`+15 달성! ${changeText}. 목표 달성 여부를 확인하세요.`);
+      } else {
+        setMessage(`레벨 +${next.level} 감지. ${changeText}.`);
+      }
+    }
     if (myDiskActions && !levelRead && totalRolls >= 4 && next.substats.length >= 4 && next.level !== 15) {
       next = { ...next, level: 15 };
     }
@@ -424,7 +448,7 @@ export default function DiskOcrDialog({
     applyRecognition(recognized, true);
   };
 
-  const runImage = async (dataUrl: string, source: RecognitionSource, force = false, precise = false) => {
+  const runImage = async (dataUrl: string, source: RecognitionSource, force = false, precise = false, auto = false) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -432,6 +456,27 @@ export default function DiskOcrDialog({
     setLastSource(source);
     setMessage(precise ? '정밀 인식 중입니다. 잠시 기다려 주세요.' : '인식 엔진을 준비하는 중입니다.');
     try {
+      // 1) PaddleOCR (내장, 한국어 모델) — 키 불필요, 호출 제한 없음.
+      try {
+        setMessage('PaddleOCR로 읽는 중입니다. 잠시 기다려 주세요.');
+        const paddleText = await paddleOcrText(dataUrl);
+        if (paddleText) {
+          const parsed = parseOcrText(paddleText, { mainStat: null });
+          const recognized = recognizeParsed(parsed, {
+            text: paddleText,
+            source,
+            fallbackDisk: normalizeDisk(undefined, slot),
+            layoutScore: 0.85,
+            layoutDetected: true,
+          });
+          setText(paddleText);
+          applyRecognition(recognized, force, auto);
+          setEngineReady(true);
+          return;
+        }
+      } catch {
+        // PaddleOCR 실패 시 다음 엔진으로 넘어간다.
+      }
       const worker = await getWorker();
       setEngineReady(true);
       const image = await loadImage(dataUrl);
@@ -449,7 +494,7 @@ export default function DiskOcrDialog({
       let rawAll = '';
       // 정밀 모드에서는 페이지 분할 모드 4와 6을 모두 시도해
       // 한 번에 놓친 줄을 다른 분할로 보완한다.
-      const psmList = precise ? [4, 6] : [4];
+      const psmList = precise ? [3, 4, 6, 11] : [4];
       for (const psm of psmList) {
         try {
           await worker.setParameters?.({ tessedit_pageseg_mode: String(psm) });
@@ -472,7 +517,7 @@ export default function DiskOcrDialog({
         layoutDetected: true,
       });
       setText(rawAll);
-      applyRecognition(recognized, force);
+      applyRecognition(recognized, force, auto);
     } catch (e) {
       setFailedScans((n) => n + 1);
       setMessage(`인식하지 못했습니다: ${(e as Error).message}`);
@@ -486,7 +531,7 @@ export default function DiskOcrDialog({
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
     const dataUrl = frameFromVideo(video);
-    await runImage(dataUrl, method === 'screen' ? 'screen' : 'camera', !auto, true);
+    await runImage(dataUrl, method === 'screen' ? 'screen' : 'camera', !auto, true, auto);
   };
   captureRef.current = (auto = false) => {
     void captureFrame(auto);
@@ -975,6 +1020,12 @@ export default function DiskOcrDialog({
                 {countIssue || rec.needsReview ? '확인 필요' : `신뢰도 ${Math.round(rec.confidence.overall * 100)}%`}
               </Chip>
             </div>
+            {effectiveDisk ? (
+              <div className={`hint-box ${totalRolls >= 4 ? '' : 'warn-box'}`} style={{ margin: 0 }}>
+                <b>강화 판단</b> · 총 강화 {totalRolls}회 · {totalRolls >= 4 ? '+15로 추정 (부옵션 4개)' : totalRolls >= 1 ? `+${totalRolls * 3} 이하` : '강화 미확인'}
+                {levelWasRead ? ` · 레벨 +${effectiveDisk.level} 읽음` : ' · 레벨 미확인'}
+              </div>
+            ) : null}
             {countIssue ? (
               <div className="warn-box" role="alert">
                 <b>{countIssue}</b>

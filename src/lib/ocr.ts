@@ -461,7 +461,7 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
 }
 
 export const OCR_PROVIDER_NOTE =
-  '이미지/카메라 인식은 앱에 포함된 로컬 OCR 엔진을 우선 사용하고, 로컬 엔진을 읽을 수 없을 때만 CDN으로 폴백합니다. 엔진이 없거나 실패하면 상태를 표시하고, 텍스트 붙여넣기 분석은 항상 동작합니다.';
+  '이미지/카메라 인식은 PaddleOCR(한국어 모델)을 우선 사용하고, 실패 시 Tesseract·OCR.space 순으로 폴백합니다. 엔진이 없거나 실패하면 상태를 표시하고, 텍스트 붙여넣기 분석은 항상 동작합니다.';
 
 
 /** 캐릭터 스펙 화면 OCR 텍스트에서 기본 수치를 읽는다. */

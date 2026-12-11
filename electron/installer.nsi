@@ -7,7 +7,7 @@
 !include "MUI2.nsh"
 
 !define APP_NAME "Diski"
-!define APP_VERSION "1.0.6"
+!define APP_VERSION "1.0.7"
 !define APP_EXE "Diski.exe"
 !define APP_DIR "${__FILEDIR__}\..\release\win-unpacked"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DiskiNet"
