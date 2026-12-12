@@ -36,7 +36,7 @@ export function buildStatRules(): Record<SubstatId, StatRule> {
       scale,
       maxRolls: MAX_ROLLS,
       possibleValues,
-      source: 'Diski 기존 롤 규칙(1~5롤)',
+      source: 'Diski 기존 롤 규칙(기본 1롤 + 강화 5회 = 6롤)',
     };
   }
   return out;

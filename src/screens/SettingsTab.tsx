@@ -193,24 +193,24 @@ export default function SettingsTab({
       <div className="page-head">
         <div>
           <h1>설정 · 데이터</h1>
-          <p>모든 설정과 데이터는 이 기기의 브라우저 저장소에만 보관됩니다.</p>
+          <p>설정과 데이터는 이 기기에만 저장됩니다.</p>
         </div>
         <Chip tone="unconfirmed">저장은 이 기기에</Chip>
       </div>
 
       {notice ? <div className="banner ok">{notice}</div> : null}
 
-      <Card title="사용 편의" subtitle="처음 쓰는 사람은 간단 모드를 켜 두세요. 자주 쓰는 메뉴만 보입니다.">
+      <Card title="사용 편의" subtitle="처음이면 간단 모드를 켜 두세요.">
         <div className="stack">
           <Toggle
             label="간단 모드 (초보자 추천)"
-            hint="홈 · 프리셋 · 목표 명중 설정 · 강화도우미 · 설정만 보입니다. 마이 디스크와 디스크 비교는 숨깁니다."
+            hint="홈 · 프리셋 · 목표 명중 설정 · 강화도우미 · 설정만 보입니다."
             checked={settings.simpleMode}
             onChange={(value) => patchSettings({ simpleMode: value })}
           />
           <Toggle
             label="자동 저장"
-            hint="끄면 프리셋·마이 디스크 변경이 이 기기에 바로 저장되지 않습니다. 설정 변경은 항상 저장됩니다."
+            hint="끄면 프리셋과 마이 디스크 변경이 바로 저장되지 않습니다."
             checked={autoSave}
             onChange={onAutoSaveChange}
           />
@@ -280,19 +280,17 @@ export default function SettingsTab({
         </Field>
       </Card>
 
-      <Card title="OCR 설정" subtitle="카메라·화면 공유 설정은 디스크를 읽는 화면에서 바로 바꿀 수 있습니다.">
-        <div className="row-between">
-          <span className="small muted">읽기 방식과 자동 인식은 강화도우미에서 바로 바꿉니다.</span>
+      <Card title="디스크 읽기" subtitle="읽기 방식과 자동 인식은 강화도우미에서 바꿉니다.">
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button size="sm" onClick={() => onNavigate('enhance')}>
-            강화도우미에서 읽기
+            강화도우미로 가기
           </Button>
         </div>
       </Card>
 
-      <Card title="OCR 엔진" subtitle="이 기기 안에서만 읽습니다.">
+      <Card title="OCR 엔진" subtitle="기기 안에서만 읽습니다.">
         <p className="field-hint" style={{ margin: 0 }}>
-          주 엔진 PaddleOCR(한국어 모델)과 보조 엔진 Tesseract를 동시에 실행하고 결과를 합칩니다.
-          두 엔진 모두 이 기기 안에서 동작하며, 디스크 이미지는 서버로 보내지 않습니다.
+          PaddleOCR + Tesseract · 이미지는 서버로 보내지 않습니다.
         </p>
       </Card>
 

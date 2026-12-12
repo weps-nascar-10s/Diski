@@ -65,7 +65,7 @@ export default function CalculatorTab({
     <div className="stack">
       <Card
         title="목표 명중 설정"
-        subtitle="명중 = 0레벨에 붙은 유효 부옵 줄 수 + 유효 부옵에 붙은 강화 횟수. 디스크 교체 피해는 디스크 비교 탭에서 봅니다."
+        subtitle="유효 부옵션과 강화 횟수로 명중을 정합니다."
       >
         <div className="stack">
           <Field label="유효 부옵션" hint="이 옵션이 붙으면 명중으로 셉니다. 캐릭터에 맞게 고르세요.">

@@ -344,7 +344,7 @@ export default function App() {
           />
         ) : null}
         <p className="footer-note">
-          젠레스 존 제로 3.4 버전 데이터를 기준으로 계산합니다. 실제 게임 표시와 다르면 입력값을 확인하세요.
+          ZZZ 3.4 기준 · 게임 표시와 다르면 값을 고치세요.
         </p>
       </main>
       </div>

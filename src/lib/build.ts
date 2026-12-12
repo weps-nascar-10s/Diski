@@ -129,7 +129,7 @@ export function setEffectId(raw: string | null | undefined): string | null {
   return byName?.id ?? raw;
 }
 
-export function normalizeDisk(raw: unknown, slot: number): DiskState {
+export function normalizeDisk(raw: unknown, slot: number, opts: { clampTotalRolls?: boolean } = {}): DiskState {
   const base = emptyDisk(slot);
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<DiskState>;
@@ -149,17 +149,20 @@ export function normalizeDisk(raw: unknown, slot: number): DiskState {
         })
         .slice(0, 4)
     : [];
-  // 롤 합계가 5를 넘으면 뒤쪽 부옵션부터 깎아 5 이하로 맞춘다.
+  // 계산기 입력은 롤 합계를 5 이하로 맞춘다. OCR 미리보기는 원래 합계를 보여 줘야
+  // 6회처럼 잘못 읽은 값을 저장 전에 잡을 수 있으므로 끌 수 있게 한다.
   const substats = [...rawSubstats];
-  let totalRolls = substats.reduce((s, x) => s + x.rolls, 0);
-  let idx = substats.length - 1;
-  while (totalRolls > 5 && idx >= 0) {
-    const excess = totalRolls - 5;
-    const reduce = Math.min(substats[idx].rolls, excess);
-    substats[idx].rolls -= reduce;
-    totalRolls -= reduce;
-    if (substats[idx].rolls <= 0) idx -= 1;
-    else break;
+  if (opts.clampTotalRolls !== false) {
+    let totalRolls = substats.reduce((s, x) => s + x.rolls, 0);
+    let idx = substats.length - 1;
+    while (totalRolls > 5 && idx >= 0) {
+      const excess = totalRolls - 5;
+      const reduce = Math.min(substats[idx].rolls, excess);
+      substats[idx].rolls -= reduce;
+      totalRolls -= reduce;
+      if (substats[idx].rolls <= 0) idx -= 1;
+      else break;
+    }
   }
   return {
     slot,

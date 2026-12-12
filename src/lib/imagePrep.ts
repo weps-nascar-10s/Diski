@@ -54,6 +54,48 @@ export function readFramePixels(
  * 명암 스트레치 + Otsu 이진화로 Tesseract가 읽기 쉬운 형태를 만든다.
  * 웹·Electron·Capacitor가 같은 함수를 사용한다.
  */
+/** 적응형(지역 평균) 이진화. 조명이 고르지 않은 화면에 강하다. */
+function adaptiveBinary(src: Uint8ClampedArray, w: number, h: number, windowSize: number, c: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(src.length);
+  const half = Math.floor(windowSize / 2);
+  const integral = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y += 1) {
+    let rowSum = 0;
+    for (let x = 0; x < w; x += 1) {
+      rowSum += src[y * w + x];
+      integral[(y + 1) * (w + 1) + (x + 1)] = integral[y * (w + 1) + (x + 1)] + rowSum;
+    }
+  }
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const x0 = Math.max(0, x - half);
+      const y0 = Math.max(0, y - half);
+      const x1 = Math.min(w - 1, x + half);
+      const y1 = Math.min(h - 1, y + half);
+      const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+      const sum =
+        integral[(y1 + 1) * (w + 1) + (x1 + 1)] -
+        integral[y0 * (w + 1) + (x1 + 1)] -
+        integral[(y1 + 1) * (w + 1) + x0] +
+        integral[y0 * (w + 1) + x0];
+      const mean = sum / area;
+      out[y * w + x] = src[y * w + x] > mean - c ? 255 : 0;
+    }
+  }
+  return out;
+}
+
+export interface OcrCropVariantGroup {
+  /** 크롭 종류 (detail/wide/center/camera). */
+  id: string;
+  /** 이 크롭에서 만든 이미지 목록(그레이스케일, 이진화, 샤프닝 순). */
+  variants: string[];
+}
+
+/**
+ * 크롭별로 묶인 OCR 이미지 목록을 반환한다.
+ * 이전의 평평한 배열 + 인덱스 추측 대신, 크롭 id로 안전하게 고를 수 있다.
+ */
 export function buildOcrVariants(
   image: CanvasImageSource,
   width: number,
@@ -61,16 +103,16 @@ export function buildOcrVariants(
   kind: RecognitionSource,
   manual: boolean,
   preprocess: boolean,
-): string[] {
+): OcrCropVariantGroup[] {
   const specs: OcrCrop[] = cropsFor(kind, width / Math.max(1, height));
-  const selected = manual ? specs : specs.slice(0, 1);
-  const out: string[] = [];
+  const groups: OcrCropVariantGroup[] = [];
 
-  for (const spec of selected) {
+  for (const spec of specs) {
+    const group: OcrCropVariantGroup = { id: spec.id, variants: [] };
     const { sx, sy, sw, sh } = cropPixels(width, height, spec);
-    // 긴 쪽을 3000px로 맞춘다. 4K 화면을 4배로 키우면 1만 px가 넘어
-    // 메모리와 시간이 폭발한다.
-    const scale = Math.min(6, Math.max(1, 3000 / Math.max(1, sw, sh)));
+    // 긴 쪽을 2000px로 맞춘다. 큰 휴대폰 사진은 줄이고, 작은 크롭은 최대 4배까지 키운다.
+    // Paddle 인식 크롭도 2400px까지만 쓰므로 더 키워도 시간과 메모리만 늘어난다.
+    const scale = Math.min(4, Math.max(0.1, 2000 / Math.max(1, sw, sh)));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(sw * scale));
     canvas.height = Math.max(1, Math.round(sh * scale));
@@ -81,7 +123,7 @@ export function buildOcrVariants(
     ctx.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     if (!preprocess) {
-      out.push(canvas.toDataURL('image/jpeg', 0.92));
+      group.variants.push(canvas.toDataURL('image/jpeg', 0.92));
       continue;
     }
 
@@ -149,9 +191,9 @@ export function buildOcrVariants(
       return canvas.toDataURL('image/jpeg', 0.92);
     };
 
-    out.push(render(false));
+    group.variants.push(render(false));
     if (manual) {
-      out.push(render(true));
+      group.variants.push(render(true));
       // 얇은 게임 폰트는 이진화에서 획이 끊기기 쉽다. 언샤프 마스크를 건
       // 그레이스케일도 함께 읽어 한 번에 놓친 줄을 보완한다.
       const w = canvas.width;
@@ -168,9 +210,14 @@ export function buildOcrVariants(
           sharp[p] = Math.max(0, Math.min(255, values[p] * 1.7 - blur * 0.7));
         }
       }
-      out.push(render(false, sharp));
+      group.variants.push(render(false, sharp));
+      // 조명이 고르지 않은 화면을 위한 적응형 이진화.
+      const adaptive = adaptiveBinary(values, w, h, 25, 8);
+      group.variants.push(render(false, adaptive));
     }
+    group.variants = Array.from(new Set(group.variants));
+    groups.push(group);
   }
 
-  return Array.from(new Set(out));
+  return groups;
 }

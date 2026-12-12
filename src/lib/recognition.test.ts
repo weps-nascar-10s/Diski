@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { makeDisk } from './defs';
 import type { SubstatId } from './types';
+import { matchName, mergeParseResults, parseOcrText } from './ocr';
+import { normalizeDisk } from './build';
 import {
   analyzeFramePixels,
   estimateRolls,
@@ -35,6 +37,12 @@ describe('공통 디스크 인식 엔진', () => {
     const meta = parseDiskMeta('S급\n4번\n+15\n치명타 확률 2.4%');
     expect(meta).toMatchObject({ slot: 4, level: 15, grade: 'S' });
     expect(parseDiskMeta('치명타 확률 2.4%\n공격력 19')).toMatchObject({ slot: null, level: null });
+  });
+
+  it('레벨 15를 Lv.l5나 Lv.1S로 읽어도 15로 복원한다', () => {
+    expect(parseDiskMeta('4번\nLv.l5\n치명타 피해 48%').level).toBe(15);
+    expect(parseDiskMeta('4번\nLv.1S\n치명타 피해 48%').level).toBe(15);
+    expect(parseDiskMeta('4번\n+l5').level).toBe(15);
   });
 
   it('이미지의 에지·대비가 충분한 상세 패널 후보를 감지한다', () => {
@@ -162,7 +170,7 @@ describe('공통 디스크 인식 엔진', () => {
 
   it('주옵션 수치가 그 옵션 최대를 넘면 주옵션 확인을 요구한다', () => {
     const rec = recognizeText(
-      '깃털에 얽힌 맹세 [4]\nLv.15\n치명타 확률 48%\n치명타 확률 2.4%\n공격력 19\n관통 9\n방어력 15',
+      '깃털에 얽힌 맹세 [4]\nLv.15\n불 속성 피해 보너스 60%\n치명타 확률 2.4%\n공격력 19\n관통 9\n방어력 15',
       { source: 'screen', layoutScore: 0.7, layoutDetected: true },
     );
     expect(rec.warnings.join(' ')).toContain('주옵션 수치');
@@ -190,5 +198,142 @@ describe('공통 디스크 인식 엔진', () => {
       ['penFlat', 18, 1],
     ];
     for (const [id, value, rolls] of cases) expect(estimateRolls(id, value)).toBe(rolls);
+  });
+
+  it('5회 강화된 부옵션 수치를 주옵션으로 착각하지 않는다', () => {
+    const rec = recognizeText(
+      '4번\n+15\n치명타 피해 48%\n치명타 확률 14.4%\n공격력 114\n관통 수치 54\n방어력 90',
+      { source: 'screen', layoutScore: 0.7, layoutDetected: true },
+    );
+    expect(rec.mainStat).toBe('critDmg');
+    expect(rec.disk?.substats.find((s) => s.id === 'critRate')?.rolls).toBe(5);
+    expect(rec.substats.find((s) => s.id === 'critRate')?.value).toBe(14.4);
+    expect(rec.substats.map((s) => s.id)).toContain('critRate');
+  });
+
+  it('공격력 19%처럼 %가 잘못 붙어도 고정 공격력 19로 읽는다', () => {
+    const parsed = parseOcrText('4번\n+15\n치명타 피해 48%\n공격력 19%');
+    const row = parsed.rows.find((r) => r.statId === 'atkFlat');
+    expect(row?.value).toBe(19);
+    expect(row?.isPercent).toBe(false);
+    expect(parsed.rows.some((r) => r.statId === 'atkPct')).toBe(false);
+  });
+
+  it('옵션 이름과 수치가 따로 읽혀도 순서대로 짝을 맞춘다', () => {
+    const rec = recognizeText(
+      '4번\n+15\n치명타 피해 48%\n치명타 확률\n공격력\n관통 수치\n방어력\n2.4%\n19\n9\n15',
+      { source: 'screen', layoutScore: 0.7, layoutDetected: true },
+    );
+    expect(rec.disk?.substats.map((s) => s.id)).toEqual(['critRate', 'atkFlat', 'penFlat', 'defFlat']);
+    expect(rec.substats.find((s) => s.id === 'atkFlat')?.value).toBe(19);
+  });
+
+  it('소수점이 빠진 144%를 14.4% 부옵션으로 되돌린다', () => {
+    const parsed = parseOcrText('4번\n+15\n치명타 피해 48%\n치명타 확률 144%');
+    expect(parsed.rows.find((r) => r.statId === 'critRate')?.value).toBe(14.4);
+  });
+
+  it('한 줄에 붙은 여러 부옵션을 나눠 읽는다', () => {
+    const parsed = parseOcrText(
+      '4번\n+15\n치명타 피해 48%\n치명타 확률 2.4% 공격력 19 관통 수치 9 방어력 15',
+    );
+    expect(parsed.rows.map((r) => String(r.statId))).toEqual(['critRate', 'atkFlat', 'penFlat', 'defFlat']);
+  });
+
+  it('주옵션 최대를 넘는 부옵션 수치는 소수점을 복원한다', () => {
+    const parsed = parseOcrText('4번\n+15\n치명타 피해 48%\n치명타 확률 96%');
+    expect(parsed.mainCandidate?.statId).toBe('critDmg');
+    expect(parsed.rows.find((r) => r.statId === 'critRate')?.value).toBe(9.6);
+  });
+
+  it('주옵션 뒤에 나온 10배 부옵션 값을 되돌린다', () => {
+    const parsed = parseOcrText('4번\n+15\n치명타 피해 48%\n방어력 48%');
+    expect(parsed.rows.find((r) => r.statId === 'defPct')?.value).toBe(4.8);
+  });
+
+  it('주옵션 최대를 넘는 공격력%는 부옵션 3.6%로 읽는다', () => {
+    const parsed = parseOcrText('4번\n+15\n공격력 36%');
+    expect(parsed.mainCandidate).toBeNull();
+    expect(parsed.rows.find((r) => r.statId === 'atkPct')?.value).toBe(3.6);
+  });
+
+  it('최대값 바로 위의 작은 오차는 10으로 나누지 않는다', () => {
+    const rec = recognizeText('4번\n+15\n치명타 피해 48%\n방어력 29.5%', {
+      source: 'screen',
+      layoutScore: 0.7,
+      layoutDetected: true,
+    });
+    expect(rec.substats.find((s) => s.id === 'defPct')?.value).toBe(28.8);
+  });
+
+  it('관통 수치 90처럼 자릿수가 붙은 고정값은 9로 되돌린다', () => {
+    const parsed = parseOcrText('4번\n+15\n치명타 피해 48%\n관통 수치 90');
+    expect(parsed.rows.find((r) => r.statId === 'penFlat')?.value).toBe(9);
+  });
+
+  it('줄임말과 퍼센트 표기도 옵션명으로 읽는다', () => {
+    expect(matchName('치확률 2.4%')?.id).toBe('critRate');
+    expect(matchName('치피해 9.6%')?.id).toBe('critDmg');
+    expect(matchName('방어력 퍼센트')?.id).toBe('defPct');
+  });
+
+  it('수치가 이름보다 먼저 와도 순서대로 짝을 맞춘다', () => {
+    const parsed = parseOcrText(
+      '4번\n+15\n치명타 피해 48%\n2.4%\n치명타 확률\n19\n공격력\n9\n관통 수치\n15\n방어력',
+    );
+    expect(parsed.rows.map((r) => r.statId)).toEqual(['critRate', 'atkFlat', 'penFlat', 'defFlat']);
+    expect(parsed.rows.map((r) => r.value)).toEqual([2.4, 19, 9, 15]);
+  });
+
+  it('세트 이름 속 불/얼음 글자를 옵션명으로 읽지 않는다', () => {
+    expect(matchName('불지옥 메탈')).toBeNull();
+    expect(matchName('얼음 조각의 노래')).toBeNull();
+    const parsed = parseOcrText(
+      '불지옥 메탈\n4번\n+15\n치명타 피해 48%\n치명타 확률\n공격력\n관통 수치\n방어력\n2.4%\n19\n9\n15',
+    );
+    expect(parsed.rows.map((r) => r.statId)).toEqual(['critRate', 'atkFlat', 'penFlat', 'defFlat']);
+  });
+
+  it('두 엔진의 값이 갈리면 실제 가능한 값을 고른다', () => {
+    const a = parseOcrText('4번\n+15\n치명타 피해 48%\n공격력 9');
+    const b = parseOcrText('4번\n+15\n치명타 피해 48%\n공격력 19');
+    const merged = mergeParseResults([a, b]);
+    expect(merged.rows.find((r) => r.statId === 'atkFlat')?.value).toBe(19);
+  });
+
+  it('자동 보정한 부옵션은 확인 필요로 표시한다', () => {
+    const rec = recognizeText('4번\n+15\n치명타 피해 48%\n공격력 20\n관통 9\n방어력 15', {
+      source: 'screen',
+      layoutScore: 0.7,
+      layoutDetected: true,
+    });
+    const atk = rec.substats.find((s) => s.id === 'atkFlat');
+    expect(atk?.value).toBe(19);
+    expect(atk?.needsReview).toBe(true);
+  });
+
+  it('OCR 미리보기는 강화 횟수 합계를 5로 숨기지 않는다', () => {
+    const raw = {
+      slot: 4,
+      mainStat: 'critDmg',
+      level: 15,
+      initialLines: 4,
+      setId: null,
+      substats: [
+        { id: 'critRate', rolls: 5 },
+        { id: 'atkFlat', rolls: 1 },
+      ],
+    };
+    const clamped = normalizeDisk(raw, 4);
+    expect(clamped.substats.reduce((sum, s) => sum + s.rolls, 0)).toBe(5);
+    const exact = normalizeDisk(raw, 4, { clampTotalRolls: false });
+    expect(exact.substats.reduce((sum, s) => sum + s.rolls, 0)).toBe(6);
+  });
+
+  it('1S·9O처럼 끝 글자를 잘못 읽은 수치를 복원한다', () => {
+    const fifteen = parseOcrText('4번\n+15\n치명타 피해 48%\n방어력 1S');
+    expect(fifteen.rows.find((r) => r.statId === 'defFlat')?.value).toBe(15);
+    const ninety = parseOcrText('4번\n+15\n치명타 피해 48%\n방어력 9O');
+    expect(ninety.rows.find((r) => r.statId === 'defFlat')?.value).toBe(90);
   });
 });

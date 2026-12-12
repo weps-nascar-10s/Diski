@@ -72,8 +72,7 @@ function ScanAnalysis({
           <Chip tone="ok">+15</Chip>
         </div>
         <p className="field-hint" style={{ margin: 0 }}>
-          처음부터 15레벨(최대 레벨)로 인식되었습니다. 더 강화할 수 없는 디스크라 확률을 계산하지 않습니다.
-          라이브 카메라로 15레벨 미만에서 15레벨로 오르는 것을 본 경우에만 강화 판단을 보여 줍니다.
+          이미 +15입니다. 더 강화할 수 없어 확률을 계산하지 않습니다. 레벨이 오르는 순간을 보면 다시 계산합니다.
         </p>
       </div>
     );
@@ -102,7 +101,7 @@ function ScanAnalysis({
           : disk.substats.map((s) => `${substatLabel(s.id)} ${s.rolls}회`).join(' · ')}
       </div>
       <p className="field-hint" style={{ margin: 0 }}>
-        확률은 지금 인식한 값과 유효 옵션을 기준으로 한 추정입니다. 목표 방식: {GOAL_MODE_LABEL[account.goals.mode]}.
+        지금 값 기준 추정 · 목표: {GOAL_MODE_LABEL[account.goals.mode]}
       </p>
     </div>
   );
@@ -181,20 +180,19 @@ export default function DiskEnhanceTab({
 
   return (
     <div className="stack">
-      <Card
-        title="디스크 읽기"
-        subtitle="카메라·화면 공유에서는 디스크 레벨이 오를 때 자동으로 다시 읽습니다."
-      >
+      <Card title="디스크 읽기" subtitle="디스크 상세를 비추고 읽기를 누르세요.">
         <ReadMethodGrid onPick={openRead} />
         <div style={{ marginTop: 10 }}>
-          <Toggle checked={autoScan} onChange={setAutoScan} label="레벨이 오르면 자동 인식" />
+          <Toggle
+            checked={autoScan}
+            onChange={setAutoScan}
+            label="레벨이 오르면 자동 인식"
+            hint="디스크를 강화할 때 새 부옵션을 바로 확인합니다."
+          />
         </div>
-        <p className="field-hint" style={{ margin: 0 }}>
-          자동 인식은 라이브 카메라·화면 공유에서만 동작합니다. 화면이 바뀔 때만 다시 읽고, 디스크 레벨이 오르면 새 부옵션을 확인합니다. 상세 정보가 안내선 안에 오게 해 주세요.
-        </p>
       </Card>
 
-      <Card title="강화 판단" subtitle="인식한 디스크의 유효 명중과 목표 도달 확률입니다.">
+      <Card title="강화 판단" subtitle="목표 명중에 도달할 확률입니다.">
         {lastDisk ? (
           <div className="stack" style={{ gap: 8 }}>
             <ScanAnalysis disk={lastDisk} account={account} allowMaxLevel={sawBelow15} />
@@ -207,8 +205,7 @@ export default function DiskEnhanceTab({
           </div>
         ) : (
           <p className="field-hint" style={{ margin: 0 }}>
-            디스크를 읽으면 세트·번호·주옵션·부옵션·레벨을 인식하고, 현재 유효 옵션과 목표 명중을 기준으로 강화
-            판단을 보여 줍니다.
+            디스크를 읽으면 확률이 여기에 나옵니다.
           </p>
         )}
       </Card>

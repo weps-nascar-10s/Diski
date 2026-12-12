@@ -126,10 +126,15 @@ export function parseDiskMeta(text: string): DiskMeta {
       if (slot) meta.slot = Number(slot[1]);
     }
     if (meta.level == null) {
-      const plus = line.match(/^\s*\+\s*(\d{1,2})\s*$/);
-      const lv = line.match(/^\s*Lv\.?\s*(\d{1,2})\s*(?:급)?\s*$/i) ?? line.match(/(?:Lv|레벨)\.?\s*(\d{1,2})\b/i);
-      const n = plus ? Number(plus[1]) : lv ? Number(lv[1]) : null;
-      if (n != null && n >= 0 && n <= 15) meta.level = n;
+      // OCR은 15를 l5, 1S, lS처럼 자주 읽는다. 숫자 자리에 온 글자만 숫자로 되돌린다.
+      const readLevelNumber = (raw: string): number =>
+        Number(raw.replace(/[lI]/g, '1').replace(/[Oo]/g, '0').replace(/[sS]/g, '5'));
+      const plus = line.match(/^\s*\+\s*([0-9lIOS]{1,2})\s*$/);
+      const lv =
+        line.match(/^\s*Lv\.?\s*([0-9lIOS]{1,2})\s*(?:급)?\s*$/i) ??
+        line.match(/(?:Lv|레벨)\.?\s*([0-9lIOS]{1,2})\b/i);
+      const n = plus ? readLevelNumber(plus[1]) : lv ? readLevelNumber(lv[1]) : null;
+      if (n != null && Number.isFinite(n) && n >= 0 && n <= 15) meta.level = n;
     }
     if (meta.name == null) {
       // 디스크 이름은 옵션명·UI 라벨과 구분하기 어렵기 때문에 명시적인 '디스크' 라벨 뒤만 사용한다.
@@ -394,7 +399,7 @@ function normalizeSubstats(rows: ParsedRow[], mainStat: MainStatId | null): { en
       value: round2(value),
       rolls,
       confidence: row.confidence,
-      needsReview: row.needsReview || row.confidence < 0.78 || validation !== 'VALID',
+      needsReview: row.needsReview || snapped.corrected || row.confidence < 0.78 || validation !== 'VALID',
       validation,
     });
   }
@@ -466,10 +471,17 @@ export function recognizeParsed(
   // 주옵션 수치가 그 옵션의 최대값을 넘으면 이름을 잘못 읽은 것이다.
   const mainValue = parsed.mainCandidate?.value ?? null;
   const mainMax = rawMain ? MAIN_STAT_MAX[rawMain] : undefined;
+  // 레벨을 알 때는 그 레벨에서 나올 수 있는 주옵션 범위도 함께 본다.
+  // 낮은 레벨인데 주옵션 값이 너무 높으면 부옵션을 주옵션으로 잘못 읽은 것이다.
+  const levelKnown = meta.level != null;
+  const levelAdjustedMax =
+    levelKnown && mainMax != null ? mainMax * Math.max(0.35, level / 15) * 1.1 : (mainMax ?? 0) * 1.05;
   const mainValueInvalid =
     mainMax != null &&
     mainValue != null &&
-    (mainValue > mainMax * 1.05 || (level === 15 && mainValue < mainMax * 0.55));
+    (mainValue > mainMax * 1.05 ||
+      (levelKnown && mainValue > levelAdjustedMax) ||
+      (level === 15 && mainValue < mainMax * 0.55));
   const { entries, recognized, dropped } = normalizeSubstats(parsed.rows, mainStat);
   const warnings = [...parsed.warnings, ...dropped];
   if (slotCorrected && rawMain && meta.slot != null) {

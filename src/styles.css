@@ -5180,6 +5180,15 @@ body {
   border-color: var(--accent);
 }
 
+/* 꺼진 기본 버튼은 색을 빼서 누를 수 없다는 것을 바로 보이게 한다. */
+.btn-primary:disabled,
+.btn-good:disabled {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text-dim);
+  box-shadow: none;
+}
+
 .btn-sm {
   min-height: 34px;
   font-size: 12.5px;

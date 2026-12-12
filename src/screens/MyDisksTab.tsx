@@ -112,19 +112,14 @@ export default function MyDisksTab({
     <div className="stack">
       <Card
         title="마이 디스크"
-        subtitle="카메라나 화면 공유로 읽은 디스크를 모아 둡니다."
+        subtitle="읽은 디스크를 모아 둡니다. 이 기기에만 저장됩니다."
         right={
           <Button size="sm" variant="primary" onClick={() => setOcrOpen(true)}>
-            카메라로 읽기
+            디스크 읽기
           </Button>
         }
       >
         <div className="stack">
-          <p className="field-hint" style={{ margin: 0 }}>
-            읽은 디스크는 이름·주옵션·부옵션·강화 횟수와 함께 저장됩니다. 저장한 디스크는 프리셋의 같은 번호
-            칸에 바로 넣을 수 있고, 디스크 비교 탭에서 교체 디스크(B)로도 고를 수 있습니다.
-          </p>
-
           {account.myDisks.length > 0 ? (
             <div className="grid grid-2">
               <Field label="디스크 번호">
@@ -170,7 +165,13 @@ export default function MyDisksTab({
           ) : null}
 
           {disks.length === 0 ? (
-            <p className="field-hint">아직 담은 디스크가 없습니다. 카메라로 읽기를 누르세요.</p>
+            <div className="ocr-disk-empty">
+              <b>아직 디스크가 없습니다.</b>
+              <span>카메라나 스크린샷으로 첫 디스크를 읽어 보세요.</span>
+              <Button variant="primary" onClick={() => setOcrOpen(true)}>
+                첫 디스크 읽기
+              </Button>
+            </div>
           ) : filtered.length === 0 ? (
             <p className="field-hint">조건에 맞는 디스크가 없습니다. 필터를 바꾸세요.</p>
           ) : (
@@ -229,12 +230,6 @@ export default function MyDisksTab({
             </div>
           )}
         </div>
-      </Card>
-
-      <Card title="저장 방식" subtitle="읽은 값은 이 기기에 저장됩니다.">
-        <Field label="저장 위치" hint="브라우저 저장소를 씁니다. 사이트 데이터를 지우면 함께 지워집니다.">
-          <div className="readonly-value">이 기기 · 전체 {disks.length}개 · 보이는 {filtered.length}개</div>
-        </Field>
       </Card>
 
       <DiskOcrDialog

@@ -2,6 +2,14 @@
 import * as ort from 'onnxruntime-web';
 import { PaddleOcrService } from 'ppu-paddle-ocr/web';
 
+export interface PaddleReading {
+  /** 줄바꿈으로 구분한 텍스트. */
+  text: string;
+  /** 엔진이 매긴 평균 신뢰도(0~1). */
+  confidence: number;
+  lineCount: number;
+}
+
 let service: PaddleOcrService | null = null;
 let initPromise: Promise<PaddleOcrService> | null = null;
 let initializing: PaddleOcrService | null = null;
@@ -20,7 +28,17 @@ export async function getPaddleOcrService(): Promise<PaddleOcrService | null> {
   if (service) return service;
   if (initPromise) {
     try {
-      return await initPromise;
+      const s = await initPromise;
+      // 다른 읽기가 엔진을 버린 뒤 늦게 끝난 초기화는 쓰지 않는다.
+      if (service !== s) {
+        try {
+          await s.destroy?.();
+        } catch {
+          // ignore
+        }
+        return null;
+      }
+      return s;
     } catch {
       initFailed = true;
       return null;
@@ -48,7 +66,17 @@ export async function getPaddleOcrService(): Promise<PaddleOcrService | null> {
     return s;
   })();
   try {
-    return await initPromise;
+    const s = await initPromise;
+    // 시간 초과로 세대가 바뀐 뒤 늦게 끝난 초기화는 쓰지 않는다.
+    if (service !== s) {
+      try {
+        await s.destroy?.();
+      } catch {
+        // ignore
+      }
+      return null;
+    }
+    return s;
   } catch {
     // 이 초기화가 아직 현재 것이면 실패를 기록한다. 새 초기화를 건드리지 않는다.
     if (generation === gen) {
@@ -62,19 +90,43 @@ export async function getPaddleOcrService(): Promise<PaddleOcrService | null> {
   }
 }
 
-/** data URL 이미지를 PaddleOCR로 읽어 텍스트를 반환한다. 실패 시 null. */
-export async function paddleOcrText(dataUrl: string): Promise<string | null> {
+/**
+ * data URL 이미지를 줄 단위로 읽는다. 실패하면 null.
+ * 결과 텍스트와 함께 엔진 신뢰도를 돌려줘 낮은 신뢰도 결과를 구분할 수 있게 한다.
+ */
+export async function paddleOcrRead(dataUrl: string): Promise<PaddleReading | null> {
   try {
     const s = await getPaddleOcrService();
     if (!s) return null;
     const res = await fetch(dataUrl);
     const buf = await res.arrayBuffer();
-    const result = await s.recognize(buf, { flatten: true });
-    const text = result?.text ?? '';
-    return text.trim() ? text : null;
+    const result = (await s.recognize(buf, {
+      flatten: false,
+      strategy: 'per-line',
+      minimumConfidence: 0.35,
+    })) as {
+      lines?: { text: string; confidence: number }[][];
+      confidence?: number;
+    };
+    const lines = (result.lines ?? [])
+      .map((line) => line.map((item) => item.text).join(' ').trim())
+      .filter(Boolean);
+    const text = lines.join('\n');
+    if (!text) return null;
+    return {
+      text,
+      confidence: typeof result.confidence === 'number' ? result.confidence : 0.6,
+      lineCount: lines.length,
+    };
   } catch {
     return null;
   }
+}
+
+/** 텍스트만 필요한 호출을 위한 짧은 이름. */
+export async function paddleOcrText(dataUrl: string): Promise<string | null> {
+  const reading = await paddleOcrRead(dataUrl);
+  return reading?.text ?? null;
 }
 
 export async function destroyPaddleOcr(): Promise<void> {

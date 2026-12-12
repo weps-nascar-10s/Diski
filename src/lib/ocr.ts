@@ -1,4 +1,6 @@
 import { MAIN_STAT_LABEL, SUBSTATS, substatLabel } from './defs';
+import { MAIN_STAT_MAX } from './damageImport';
+import { STAT_RULES, validationStatusForValue } from './validation/statRules';
 import type { BaseStats, MainStatId, SubstatId } from './types';
 
 export interface ParsedRow {
@@ -37,6 +39,10 @@ const norm = (s: string) =>
 const CONFUSIONS: [RegExp, string][] = [
   [/[0oO](?=[%])/g, '0'],
   [/[ilI](?=\d)/g, '1'],
+  // 값 끝 글자 오인식: 1S→15, 9O→90, 1l→11.
+  [/(\d)\s*[sS](?![A-Za-z])/g, '$15'],
+  [/(\d)\s*[oO](?![A-Za-z])/g, '$10'],
+  [/(\d)\s*[lI](?![A-Za-z])/g, '$11'],
   [/[ㅣ丨]/g, '1'],
   [/[ㅇ]/g, '0'],
 ];
@@ -84,22 +90,19 @@ function normalizeNumberSpacing(line: string): string {
 /* 이름 매칭 (정확 + 편집거리 퍼지)                                     */
 /* ------------------------------------------------------------------ */
 
-const PERCENT_ONLY: SubstatId[] = ['critRate', 'critDmg', 'atkPct', 'hpPct', 'defPct'];
-const FLAT_ONLY: SubstatId[] = ['atkFlat', 'hpFlat', 'defFlat', 'anomalyMastery', 'penFlat'];
+const PERCENT_ONLY: SubstatId[] = SUBSTATS.filter((s) => s.kind === 'percent').map((s) => s.id);
+const FLAT_ONLY: SubstatId[] = SUBSTATS.filter((s) => s.kind === 'flat').map((s) => s.id);
 
-/** 인게임 부옵션 1롤 누적 상한(추정) — 소수점 누락 보정과 주옵션 판별에 사용한다. */
-const SUBSTAT_MAX: Record<SubstatId, number> = {
-  critRate: 12,
-  critDmg: 24,
-  atkPct: 15,
-  atkFlat: 95,
-  hpPct: 15,
-  hpFlat: 560,
-  defPct: 24,
-  defFlat: 115,
-  anomalyMastery: 45,
-  penFlat: 45,
-};
+/**
+ * 부옵션 최대값. 0레벨 1롤 + 강화 5회 = 6롤이다.
+ * STAT_RULES와 같은 규칙에서 계산해 두 값이 어긋나지 않게 한다.
+ */
+const SUBSTAT_MAX: Record<SubstatId, number> = Object.fromEntries(
+  SUBSTATS.map((s) => {
+    const values = STAT_RULES[s.id]?.possibleValues ?? [];
+    return [s.id, values.length ? values[values.length - 1] : s.roll * 6];
+  }),
+) as Record<SubstatId, number>;
 
 interface Alias {
   id: SubstatId | MainStatId;
@@ -109,16 +112,17 @@ interface Alias {
 }
 
 const SUB_ALIASES: Record<SubstatId, string[]> = {
-  critRate: ['치명타확률', '치확', '크리확률', '치명확률', 'critrate', 'crit'],
-  critDmg: ['치명타피해', '치피', '크리피해', '치명피해', 'critdmg', 'critdamage'],
+  // 게임 글꼴을 OCR이 자주 틀리는 표기(확율·방어려·관동 등)도 이름으로 인정한다.
+  critRate: ['치명타확률', '치명타확율', '치명확률', '치명확율', '치확률', '치확율', '치확', '크리확률', 'critrate', 'crit'],
+  critDmg: ['치명타피해', '치피해', '치피', '크리피해', '치명피해', '치명타피헤', 'critdmg', 'critdamage'],
   atkPct: ['공격력%', '공격력퍼센트', '공퍼', '공%', 'atk%'],
-  atkFlat: ['공격력', '공격', 'atk'],
+  atkFlat: ['공격력', '공격려', '공격', 'atk'],
   hpPct: ['hp%', '체력%', '생명력%', 'hp퍼센트'],
-  hpFlat: ['hp', '체력', '생명력'],
-  defPct: ['방어력%', '방퍼', '방%', 'def%'],
-  defFlat: ['방어력', '방어', 'def'],
-  anomalyMastery: ['이상마스터리', '마스터리', '이상마', 'anomalyproficiency', 'proficiency'],
-  penFlat: ['관통', '관통수치', '관통 수치', 'pen', 'penetration'],
+  hpFlat: ['hp', '체력', '생명', '생명력', '제력'],
+  defPct: ['방어력%', '방어력율', '방퍼', '방%', 'def%'],
+  defFlat: ['방어력', '방어려', '방어', 'def'],
+  anomalyMastery: ['이상마스터리', '이상마스터리수치', '마스터리', '이상마', 'anomalyproficiency', 'proficiency'],
+  penFlat: ['관통', '관통수치', '관통숫치', '관동수치', 'pen', 'penetration'],
 };
 
 const MAIN_ALIASES: { id: MainStatId; keys: string[]; percentHint?: boolean }[] = [
@@ -170,7 +174,7 @@ interface NameMatch {
 
 /** 숫자·단위를 제거한 텍스트 부분으로 옵션명을 찾는다. */
 export function matchName(line: string): NameMatch | null {
-  const hasPercent = /[%％]/.test(line);
+  const hasPercent = /[%％]|퍼센트/.test(line);
   const raw = norm(line.replace(/[\d.,%]/g, ''));
   if (!raw) return null;
   let best: NameMatch | null = null;
@@ -180,12 +184,15 @@ export function matchName(line: string): NameMatch | null {
       if (!k) continue;
       let score = 0;
       if (raw === k) score = 1;
-      else if (raw.includes(k)) score = k.length >= 2 ? 0.97 : 0.8;
+      // 2글자 이하 이름은 정확히 일치할 때만 인정한다. 세트 이름 속 '불', '얼음' 같은
+      // 글자가 옵션명으로 잡히면 이름/수치 짝이 밀리기 때문이다.
+      else if (k.length >= 3 && raw.includes(k)) score = 0.97;
       else {
         // 부분 문자열 비교(OCR로 앞뒤가 잘린 경우 포함)
         const ratio = similarity(raw, k);
         if (ratio >= 0.72) score = ratio * 0.9;
-        else if (raw.length >= 2 && k.startsWith(raw.slice(0, 2))) score = 0.6;
+        // OCR이 이름 뒤를 잘라 먹은 경우만 허용한다(예: '치명타' → '치명타 확률').
+        else if (raw.length >= 3 && k.startsWith(raw)) score = 0.6;
       }
       // '공격력%'와 '공격력'처럼 정규화 후 같은 이름은 단위(%) 유무로 구분한다.
       if (score > 0) {
@@ -227,12 +234,44 @@ function parseNumber(line: string): NumberInfo | null {
 function fixDecimal(id: SubstatId | MainStatId, value: number, isPercent: boolean): { value: number; corrected: boolean } {
   const max = SUBSTAT_MAX[id as SubstatId];
   if (max == null) return { value, corrected: false };
+  // 최대값 바로 위의 작은 오차는 자릿수 누락이 아니라 읽기 오차다.
+  // 예: 치명타 피해 29.5% → 28.8% (10으로 나누면 2.95%가 되어 버린다).
+  const rule = STAT_RULES[id as SubstatId];
+  if (rule && rule.possibleValues.length) {
+    const nearest = rule.possibleValues.reduce(
+      (best, next) => (Math.abs(next - value) < Math.abs(best - value) ? next : best),
+      rule.possibleValues[0],
+    );
+    const tolerance = rule.kind === 'percent' ? 0.9 : 3.0;
+    if (Math.abs(nearest - value) <= tolerance + rule.baseValue * 0.3) return { value, corrected: false };
+  }
   if (value > max * 1.02) {
     const scaled = value / 10;
     if (scaled >= 0.1 && scaled <= max * 1.02) return { value: scaled, corrected: true };
   }
   if (!isPercent && value < 1) return { value, corrected: true };
   return { value, corrected: false };
+}
+
+/** 값을 가장 가까운 실제 롤 값으로 맞춘다. 머지/투표용. */
+export function snapToNearestRoll(id: SubstatId, value: number): number {
+  const rule = STAT_RULES[id];
+  if (!rule || !rule.possibleValues.length || !Number.isFinite(value)) return value;
+  const nearest = rule.possibleValues.reduce(
+    (best, next) => (Math.abs(next - value) < Math.abs(best - value) ? next : best),
+    rule.possibleValues[0],
+  );
+  const tol = rule.kind === 'percent' ? 0.9 : 3.0;
+  if (Math.abs(nearest - value) <= tol * 2) return nearest;
+  return value;
+}
+
+/** 값이 그 옵션의 실제 롤 값(1~6롤)인지 확인한다. */
+function isRollValue(id: SubstatId, value: number): boolean {
+  const base = SUBSTATS.find((s) => s.id === id)?.roll ?? 0;
+  if (!base) return false;
+  const steps = value / base;
+  return Number.isFinite(steps) && steps >= 1 && steps <= 6 && Math.abs(steps - Math.round(steps)) < 0.02;
 }
 
 const labelOf = (id: SubstatId | MainStatId): string =>
@@ -262,24 +301,33 @@ function resolveType(
   return { ok: true, needsReview: false, reason: '' };
 }
 
-/**
- * OCR이 '이상' / '마스터리 9'처럼 옵션명을 두 줄로 쪼갠 경우를 합친다.
- * 숫자가 없는 짧은 줄 + 숫자가 있는 다음 줄 조합만 대상으로 한다.
- */
-function mergeSplitLines(lines: string[]): string[] {
+/** 한 줄에 옵션 두 개가 붙어 있으면 옵션명이 시작하는 곳에서 나눈다. */
+const SPLIT_KEYS = Array.from(
+  new Set(
+    ALIASES.flatMap((alias) => alias.keys)
+      .map((key) => key.replace(/[^\p{L}\p{N}%]/gu, ''))
+      .filter((key) => key.length >= 3),
+  ),
+)
+  .map((key) =>
+    [...key]
+      .map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .map((ch) => `${ch}\\s*`)
+      .join('')
+      .replace(/\\s\*$/, ''),
+  )
+  .sort((a, b) => b.length - a.length);
+const STAT_NAME_SPLIT_RE = new RegExp(SPLIT_KEYS.join('|'), 'gi');
+
+function splitStatLine(line: string): string[] {
+  const matches = [...line.matchAll(STAT_NAME_SPLIT_RE)];
+  if (matches.length < 2) return [line];
   const out: string[] = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    const next = lines[i + 1];
-    if (!parseNumber(line) && next && parseNumber(next) && !matchName(next)) {
-      const combined = `${line} ${next}`.trim();
-      if (matchName(combined)) {
-        out.push(combined);
-        i += 1;
-        continue;
-      }
-    }
-    out.push(line);
+  for (let i = 0; i < matches.length; i += 1) {
+    const start = i === 0 ? 0 : matches[i].index ?? 0;
+    const end = i + 1 < matches.length ? matches[i + 1].index ?? line.length : line.length;
+    const segment = line.slice(start, end).trim();
+    if (segment) out.push(segment);
   }
   return out;
 }
@@ -304,41 +352,80 @@ export function parseOcrText(
     .flatMap((line) => line.split(/\s{2,}|\t|\|/))
     .map(cleanLine)
     .map(stripUiNoise)
+    .flatMap(splitStatLine)
     .map(normalizeNumberSpacing)
     .filter((line) => {
       if (!line) return false;
       // 특수문자만 남은 잡음 줄(예: "#*(#₩<,)₩&")은 버린다.
       const meaningful = line.replace(/[^\p{L}\p{N}%]/gu, '');
-      return meaningful.length >= 2;
+      // '9' 같은 한 자리 부옵션 수치도 남긴다.
+      return meaningful.length >= 2 || /\d/.test(line);
     });
-  const lines = mergeSplitLines(rawLines);
-
-  let pendingName: NameMatch | null = null;
-  let pendingRaw = '';
+  const lines = rawLines;
 
   const push = (name: NameMatch, num: NumberInfo, raw: string) => {
     const isSub = name.isSub;
-    const maxSub = SUBSTAT_MAX[name.id as SubstatId];
-    // 부옵션 상한을 넘는 수치는 주옵션 수치로 본다(예: 치명타 피해 48%, HP 2200).
-    const mainLike = isSub && maxSub != null && num.value > maxSub * 1.05;
-    const fixed = isSub && !mainLike ? fixDecimal(name.id, num.value, num.hasPercent) : { value: num.value, corrected: false };
-    const value = fixed.value;
-    const type = resolveType(name.id, value, num.hasPercent, name.percentHint);
+    let statId = name.id;
+    let value = num.value;
+    let decimalFixed = false;
+
+    // '치명타 확률 144'처럼 소수점을 빠뜨린 % 값을 먼저 되돌린다.
+    if (isSub && PERCENT_ONLY.includes(statId as SubstatId) && value > 100) {
+      const scaled = value / 10;
+      if (scaled <= (SUBSTAT_MAX[statId as SubstatId] ?? Infinity) * 1.02) {
+        value = scaled;
+        decimalFixed = true;
+      }
+    }
+    // 잘못 붙은 %를 값 범위로 바로잡는다. 공격력%는 18%가 최대라 19 이상은 공격력 고정값이다.
+    // 단, 30%처럼 % 주옵션으로 나올 수 있는 값은 그대로 둔다.
+    if (isSub) {
+      if (statId === 'atkPct' && value > SUBSTAT_MAX.atkPct * 1.02 && value <= SUBSTAT_MAX.atkFlat && isRollValue('atkFlat', value)) statId = 'atkFlat';
+      else if (statId === 'hpPct' && value > SUBSTAT_MAX.hpPct * 1.02 && value <= SUBSTAT_MAX.hpFlat && isRollValue('hpFlat', value)) statId = 'hpFlat';
+      else if (statId === 'defPct' && value > SUBSTAT_MAX.defPct * 1.02 && value <= SUBSTAT_MAX.defFlat && isRollValue('defFlat', value)) statId = 'defFlat';
+    }
+    const unitFixed = isSub && statId !== name.id;
+    const maxSub = SUBSTAT_MAX[statId as SubstatId];
+    const mainMax = MAIN_STAT_MAX[statId as MainStatId] ?? 0;
+    // 주옵션으로 나올 수 있는지: 주옵션 최대값 안에 있는 값만 가능하다.
+    // 96%처럼 주옵션 최대(24%)를 넘는 값은 소수점이 빠진 부옵션 9.6%다.
+    const canBeMain = isSub && mainMax > 0 && value <= mainMax * 1.05;
+    // 주옵션을 이미 찾은 뒤에 나온 10배 값은 부옵션의 소수점 누락으로 본다.
+    if (isSub && canBeMain && mainCandidate && statId !== mainCandidate.statId) {
+      const scaled = value / 10;
+      if (isRollValue(statId as SubstatId, scaled)) {
+        value = scaled;
+        decimalFixed = true;
+      }
+    }
+    // 부옵션 상한을 넘어야 주옵션 후보다. 1.05는 읽기 오차 허용이다.
+    const mainLike = isSub && maxSub != null && canBeMain && value > maxSub * 1.05;
+    const fixedBase = isSub && !mainLike ? fixDecimal(statId, value, num.hasPercent) : { value, corrected: false };
+    const fixed = { value: fixedBase.value, corrected: fixedBase.corrected || decimalFixed };
+    const finalValue = fixed.value;
+    const type = resolveType(statId, finalValue, num.hasPercent, name.percentHint);
     const numberScore = num.hasPercent ? 1 : name.percentHint === false ? 1 : 0.85;
-    const rangeScore = value > 0 && value <= 1000 ? 1 : 0.5;
+    const rangeScore = finalValue > 0 && finalValue <= 1000 ? 1 : 0.5;
     const confidence = Math.min(1, 0.45 * name.score + 0.35 * numberScore + 0.2 * rangeScore);
-    const isPercent = num.hasPercent ? true : PERCENT_ONLY.includes(name.id as SubstatId) ? true : false;
+    // 단위는 고친 옵션 종류를 따른다. 공격력 19%처럼 %가 붙어도 고정값이면 %가 아니다.
+    const isPercent = PERCENT_ONLY.includes(statId as SubstatId);
 
     const alternatives: ParsedRow['alternatives'] = [];
-    if (name.id === 'atkFlat' && num.hasPercent) alternatives.push({ statId: 'atkPct', value, label: '공격력%', confidence: 0.7 });
-    if (name.id === 'hpFlat' && num.hasPercent) alternatives.push({ statId: 'hpPct', value, label: 'HP%', confidence: 0.7 });
-    if (name.id === 'defFlat' && num.hasPercent) alternatives.push({ statId: 'defPct', value, label: '방어력%', confidence: 0.7 });
-    if (name.id === 'penFlat' && num.hasPercent) alternatives.push({ statId: 'penRate', value, label: '관통률', confidence: 0.6 });
+    if (statId === 'atkFlat' && num.hasPercent) alternatives.push({ statId: 'atkPct', value: finalValue, label: '공격력%', confidence: 0.7 });
+    if (statId === 'hpFlat' && num.hasPercent) alternatives.push({ statId: 'hpPct', value: finalValue, label: 'HP%', confidence: 0.7 });
+    if (statId === 'defFlat' && num.hasPercent) alternatives.push({ statId: 'defPct', value: finalValue, label: '방어력%', confidence: 0.7 });
+    if (statId === 'penFlat' && num.hasPercent) alternatives.push({ statId: 'penRate', value: finalValue, label: '관통률', confidence: 0.6 });
+
+    const reasons: string[] = [];
+    if (type.reason) reasons.push(type.reason);
+    if (decimalFixed) reasons.push('소수점 위치를 보정했습니다');
+    if (unitFixed) reasons.push('단위를 값에 맞게 보정했습니다');
+    if (reasons.length) reasons.push('확인 필요');
 
     const row: ParsedRow = {
       raw,
-      statId: name.id,
-      value,
+      statId,
+      value: finalValue,
       isPercent,
       confidence: Math.round(confidence * 100) / 100,
       needsReview:
@@ -346,8 +433,9 @@ export function parseOcrText(
         type.needsReview ||
         confidence < 0.8 ||
         fixed.corrected ||
-        (name.id === 'penRate' && isSub === false && opts.mainStat != null),
-      reason: fixed.corrected ? `${type.reason ? `${type.reason} · ` : ''}소수점 위치를 보정했습니다(확인 필요)` : type.reason,
+        unitFixed ||
+        (statId === 'penRate' && isSub === false && opts.mainStat != null),
+      reason: reasons.join(' · '),
       alternatives,
     };
 
@@ -360,7 +448,7 @@ export function parseOcrText(
       return;
     }
 
-    const subId = name.id as SubstatId;
+    const subId = statId as SubstatId;
     if (existing.has(subId)) {
       warnings.push(`이미 입력된 옵션과 중복: ${substatLabel(subId)} — 무시됨`);
       return;
@@ -373,20 +461,92 @@ export function parseOcrText(
     existing.add(subId);
   };
 
+  // 이름 줄과 수치 줄이 따로 읽혀도 순서대로 짝을 맞춘다.
+  // 예: 이름 4줄 뒤에 수치 4줄이 오는 표 형태.
+  const pendingNames: { name: NameMatch; raw: string }[] = [];
+  const orphanNumbers: { num: NumberInfo; raw: string }[] = [];
+  const isValueLine = (num: NumberInfo, line: string) =>
+    num.hasPercent || /[.,]/.test(line.replace(/[^\d.,]/g, '')) || num.value >= 9;
+  /** 이름-수치 짝의 품질 점수. 실제 롤 값이면 높다. */
+  const pairQuality = (name: NameMatch, num: NumberInfo): number => {
+    let score = name.score * 0.5;
+    const sub = SUBSTATS.find((s) => s.id === name.id);
+    if (sub) {
+      if (validationStatusForValue(name.id as SubstatId, num.value, num.hasPercent) === 'VALID') score += 1;
+      else {
+        const pv: number[] = STAT_RULES[name.id as SubstatId]?.possibleValues ?? [];
+        if (pv.length) {
+          const nearest = pv.reduce((a, b) => (Math.abs(b - num.value) < Math.abs(a - num.value) ? b : a), pv[0]);
+          const tol = sub.kind === 'percent' ? 0.9 : 3.0;
+          if (Math.abs(nearest - num.value) <= tol * 2) score += 0.4;
+        }
+      }
+    } else {
+      const mm = MAIN_STAT_MAX[name.id as MainStatId] ?? 0;
+      if (mm > 0 && num.value <= mm * 1.05) score += 0.6;
+    }
+    if (num.hasPercent === (name.percentHint === true)) score += 0.2;
+    return score;
+  };
+
+  /** 남은 이름과 수치를 모든 짝 조합 중 가장 품질이 높은 조합으로 맞춘다. */
+  const optimalPair = (names: { name: NameMatch; raw: string }[], nums: { num: NumberInfo; raw: string }[]) => {
+    const n = Math.min(names.length, nums.length);
+    if (n === 0) return;
+    const usedNum = new Set<number>();
+    // 순열 탐색 (최대 4! = 24회)
+    let bestOrder: number[] = nums.map((_, i) => i).slice(0, n);
+    let bestScore = -1;
+    const permute = (start: number, current: number[]) => {
+      if (start === n) {
+        const s = current.reduce((a, numIdx, i) => a + pairQuality(names[i].name, nums[numIdx].num), 0);
+        if (s > bestScore) {
+          bestScore = s;
+          bestOrder = [...current];
+        }
+        return;
+      }
+      for (let i = 0; i < nums.length; i += 1) {
+        if (usedNum.has(i)) continue;
+        usedNum.add(i);
+        current.push(i);
+        permute(start + 1, current);
+        current.pop();
+        usedNum.delete(i);
+      }
+    };
+    permute(0, []);
+    for (let i = 0; i < n; i += 1) {
+      const name = names[i];
+      const number = nums[bestOrder[i]];
+      push(name.name, number.num, `${name.raw} ${number.raw}`.trim());
+    }
+  };
+
+  const pairPending = () => {
+    optimalPair(pendingNames.splice(0), orphanNumbers.splice(0));
+  };
+
   for (const line of lines) {
     const name = matchName(line);
     const num = parseNumber(line);
 
-    // 옵션명과 수치가 다른 줄에 있는 경우(예: 이름 줄 → 수치 줄)
     if (!num && name) {
-      pendingName = name;
-      pendingRaw = line;
+      // 수치 열이 이름 열보다 먼저 읽힌 표는 기다리지 않고 바로 짝을 맞춘다.
+      const before = orphanNumbers.shift();
+      if (before) push(name, before.num, `${before.raw} ${line}`.trim());
+      else pendingNames.push({ name, raw: line });
       continue;
     }
-    if (num && !name && pendingName) {
-      push(pendingName, num, `${pendingRaw} ${line}`.trim());
-      pendingName = null;
-      pendingRaw = '';
+    if (num && !name) {
+      const next = pendingNames.shift();
+      if (next && isValueLine(num, line)) {
+        push(next.name, num, `${next.raw} ${line}`.trim());
+        continue;
+      }
+      if (next) pendingNames.unshift(next);
+      if (isValueLine(num, line)) orphanNumbers.push({ num, raw: line });
+      else warnings.push(`옵션명 미인식: "${line.slice(0, 40)}"`);
       continue;
     }
     if (!num) {
@@ -398,9 +558,10 @@ export function parseOcrText(
       continue;
     }
     push(name, num, line);
-    pendingName = null;
-    pendingRaw = '';
   }
+
+  // 수치가 이름보다 먼저 읽힌 경우에도 순서대로 짝을 맞춘다.
+  pairPending();
 
   // 행 단위 중복 제거: 같은 옵션은 신뢰도 높은 행만 유지
   const best = new Map<string, ParsedRow>();
@@ -424,6 +585,15 @@ export function pickBestParse(results: ParseResult[]): ParseResult {
   for (const r of results) if (score(r) > score(best)) best = r;
   return best;
 }
+
+const isSubstatRow = (row: ParsedRow): boolean =>
+  !!row.statId && SUBSTATS.some((s) => s.id === row.statId);
+
+/** 값이 그 옵션의 실제 롤 값인지 확인한다. 엔진끼리 값이 갈릴 때 유효한 값을 우선한다. */
+const isValidSubstatRow = (row: ParsedRow): boolean =>
+  isSubstatRow(row) &&
+  row.value != null &&
+  validationStatusForValue(row.statId as SubstatId, Number(row.value), row.isPercent) === 'VALID';
 
 /**
  * 상세 패널/중앙 크롭처럼 여러 영역의 결과를 합친다.
@@ -450,16 +620,26 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
   const rows: ParsedRow[] = [];
   for (const list of groups.values()) {
     // 같은 값을 낸 읽기가 몇 번인지 센다. 여러 번/두 엔진이 같은 값을 내면 신뢰한다.
+    // 값이 약간 어긋나도(9.5 vs 9.6) 가장 가까운 롤 값으로 묶어 투표한다.
     const byValue = new Map<string, ParsedRow[]>();
     for (const row of list) {
-      const vk = String(Math.round(Number(row.value) * 10) / 10);
+      const raw = Number(row.value);
+      const snapped =
+        row.statId && SUBSTATS.some((s) => s.id === row.statId)
+          ? snapToNearestRoll(row.statId as SubstatId, raw)
+          : raw;
+      const vk = String(Math.round(snapped * 10) / 10);
       const bucket = byValue.get(vk) ?? [];
       bucket.push(row);
       byValue.set(vk, bucket);
     }
+    // 실제 롤 값이 아닌 후보(예: 공격력 9)는 유효한 후보(공격력 19)가 있으면 버린다.
+    const buckets = [...byValue.entries()];
+    const validBuckets = buckets.filter(([, bucket]) => bucket.every(isValidSubstatRow));
+    const candidates = validBuckets.length ? validBuckets : buckets;
     let bestKey = '';
     let bestScore = -1;
-    for (const [vk, bucket] of byValue) {
+    for (const [vk, bucket] of candidates) {
       const maxConf = bucket.reduce((a, r) => Math.max(a, r.confidence), 0);
       const score = bucket.length + maxConf;
       if (score > bestScore) {
@@ -474,14 +654,18 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
     // 서로 다른 값이 갈렸고 표가 적게 모이면 확인 필요로 남긴다.
     const conflict = byValue.size > 1 && agreeing < total * 0.6;
     const lowSupport = total >= 3 && agreeing === 1;
+    // 읽은 값이 롤 값으로 보정된 경우 확인 필요로 남긴다.
+    const valueSnapped = Math.abs(Number(chosen.value) - Number(bestKey)) > 0.001;
     const boosted = Math.min(1, chosen.confidence + (agreeing > 1 ? 0.09 * Math.min(3, agreeing - 1) : 0));
     rows.push({
       ...chosen,
       confidence: Math.round(boosted * 100) / 100,
-      needsReview: chosen.needsReview || conflict || lowSupport,
+      needsReview: chosen.needsReview || conflict || lowSupport || valueSnapped,
       reason: conflict
         ? `${chosen.reason ? `${chosen.reason} · ` : ''}읽은 값이 갈려 가장 많이 나온 값으로 정했습니다(확인 필요)`
-        : chosen.reason,
+        : valueSnapped
+          ? `${chosen.reason ? `${chosen.reason} · ` : ''}롤 값으로 보정(확인 필요)`
+          : chosen.reason,
     });
   }
 
@@ -527,7 +711,7 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
 }
 
 export const OCR_PROVIDER_NOTE =
-  '이미지/카메라 인식은 주 엔진 PaddleOCR(한국어 모델)과 보조 엔진 Tesseract를 동시에 실행하고 결과를 합칩니다. 디스크 이미지는 기기 밖으로 보내지 않습니다. 텍스트 붙여넣기 분석은 항상 동작합니다.';
+  '이미지/카메라 인식은 주 엔진 PaddleOCR(한국어 모델)로 먼저 읽고, 값이 불확실하거나 빠졌을 때 보조 엔진 Tesseract로 한 번 더 확인합니다. 디스크 이미지는 기기 밖으로 보내지 않습니다. 텍스트 붙여넣기 분석은 항상 동작합니다.';
 
 
 /** 캐릭터 스펙 화면 OCR 텍스트에서 기본 수치를 읽는다. */
