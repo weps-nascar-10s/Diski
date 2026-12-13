@@ -78,26 +78,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/mirrors.gradle <<'EOF'
-allprojects {
-  buildscript {
-    repositories {
-      maven { url 'https://maven.aliyun.com/repository/google/' }
-      maven { url 'https://maven.aliyun.com/repository/public/' }
-      maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }
-      google()
-      mavenCentral()
-    }
-  }
-  repositories {
-    maven { url 'https://maven.aliyun.com/repository/google/' }
-    maven { url 'https://maven.aliyun.com/repository/public/' }
-    maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }
-    google()
-    mavenCentral()
-  }
-}
-EOF
+          cp $GITHUB_WORKSPACE/scripts/gradle-mirrors.gradle ~/.gradle/init.d/mirrors.gradle
           for i in 1 2 3 4 5; do
             if npm run build && npx cap sync android && cd android && ./gradlew assembleDebug; then
               cd $GITHUB_WORKSPACE
