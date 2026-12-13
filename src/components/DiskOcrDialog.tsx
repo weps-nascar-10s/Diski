@@ -5,7 +5,7 @@ import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { SUBSTAT_IDS, substatLabel, substatMeta } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
 import { buildOcrVariants } from '../lib/imagePrep';
-import { SCREEN_OCR_CROPS, type OcrCrop } from '../lib/ocrLayout';
+import { SCREEN_OCR_CROPS, getScreenOcrCrops, type OcrCrop } from '../lib/ocrLayout';
 import { destroyPaddleOcr, getPaddleOcrService, paddleOcrRead } from '../lib/paddleOcr';
 import { mergeParseResults, parseOcrText } from '../lib/ocr';
 import { parseDiskMeta, recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
@@ -410,6 +410,7 @@ export default function DiskOcrDialog({
 
   // 좌표 뽑기 도구: 마우스로 영역을 그려 1280x720 기준 좌표를 추출한다.
   const [pickMode, setPickMode] = useState(false);
+  const [ocrCrops, setOcrCrops] = useState<OcrCrop[]>(() => getScreenOcrCrops());
   const [pickStart, setPickStart] = useState<{ x: number; y: number } | null>(null);
   const [pickRect, setPickRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [pickedCoords, setPickedCoords] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
@@ -489,6 +490,7 @@ export default function DiskOcrDialog({
     setApply(true);
     setSave(true);
     setCaptured(null);
+    setOcrCrops(getScreenOcrCrops());
     scrolledRef.current = false;
     lastAutoSampleRef.current = null;
     lastAutoAtRef.current = 0;
@@ -738,8 +740,6 @@ export default function DiskOcrDialog({
       const sub2Variants = byCrop('sub2');
       const sub3Variants = byCrop('sub3');
       const sub4Variants = byCrop('sub4');
-      const wideVariants = byCrop('wide');
-      const centerVariants = byCrop('center');
       // 각 크롭의 첫 이미지(그레이스케일)를 기본 읽기 대상으로 쓴다.
       const baseVariants = cropGroups.map((g) => g.variants[0]).filter((v): v is string => Boolean(v));
       if (baseVariants.length === 0) throw new Error('인식할 이미지를 만들지 못했습니다.');
@@ -759,20 +759,12 @@ export default function DiskOcrDialog({
         { id: 'sub4', variants: sub4Variants },
       ];
       const paddleInputs = precise
-        ? [
-            ...individualGroups.flatMap((g) =>
-              g.variants.map((dataUrl) => ({ id: g.id, dataUrl })),
-            ),
-            ...wideVariants.slice(0, 1).map((dataUrl) => ({ id: 'wide', dataUrl })),
-            ...centerVariants.slice(0, 1).map((dataUrl) => ({ id: 'center', dataUrl })),
-          ]
-        : [
-            ...individualGroups
-              .map((g) => (g.variants[0] ? { id: g.id, dataUrl: g.variants[0] } : null))
-              .filter((v): v is { id: string; dataUrl: string } => Boolean(v)),
-            ...wideVariants.slice(0, 1).map((dataUrl) => ({ id: 'wide', dataUrl })),
-            ...centerVariants.slice(0, 1).map((dataUrl) => ({ id: 'center', dataUrl })),
-          ];
+        ? individualGroups.flatMap((g) =>
+            g.variants.map((dataUrl) => ({ id: g.id, dataUrl })),
+          )
+        : individualGroups
+            .map((g) => (g.variants[0] ? { id: g.id, dataUrl: g.variants[0] } : null))
+            .filter((v): v is { id: string; dataUrl: string } => Boolean(v));
 
       const transformCropText = (id: string, raw: string): string => {
         const trimmed = raw.trim();
@@ -894,17 +886,7 @@ export default function DiskOcrDialog({
         let complete = isComplete(mergedSoFar);
         // 강화 자동 읽기는 속도 우선: 첫 단계만으로 판단한다.
         if (!auto) {
-          // 2단계: 부족하면 넓은 크롭 + 중앙 크롭을 동시에 읽는다.
-          if (!complete) {
-            await Promise.all([
-              wideVariants[0] ? readQuick({ id: 'wide', dataUrl: wideVariants[0] }) : Promise.resolve(),
-              centerVariants[0] ? readQuick({ id: 'center', dataUrl: centerVariants[0] }) : Promise.resolve(),
-            ]);
-            if (runSeqRef.current !== runId) return false;
-            mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
-            complete = isComplete(mergedSoFar);
-          }
-          // 3단계: 그래도 부족하면 Tesseract로 보조 읽기 (모든 모드에서 사용).
+          // 2단계: 지정한 좌표 영역만 읽고, 부족하면 Tesseract로 보조 읽기.
           if (!complete || parts.length === 0) {
             const tessResult = await raceTimeout(tessTask(), limit);
             if (runSeqRef.current !== runId) return false;
@@ -1377,7 +1359,7 @@ export default function DiskOcrDialog({
                         autoPlay
                         style={{ display: camOn ? 'block' : 'none' }}
                       />
-                      <CropOverlay crops={SCREEN_OCR_CROPS} />
+                      <CropOverlay crops={ocrCrops} />
                       {pickRect ? (
                         <div
                           style={{
@@ -1400,7 +1382,7 @@ export default function DiskOcrDialog({
                       {captured ? (
                         <>
                           <img src={captured} alt="읽을 때 촬영한 화면" />
-                          <CropOverlay crops={SCREEN_OCR_CROPS} />
+                          <CropOverlay crops={ocrCrops} />
                         </>
                       ) : (
                         <span className="ocr-shot-empty">읽으면 사진이 여기에 보입니다</span>
@@ -1507,7 +1489,7 @@ export default function DiskOcrDialog({
                         autoPlay
                         style={{ display: camOn ? 'block' : 'none' }}
                       />
-                      <CropOverlay crops={SCREEN_OCR_CROPS} />
+                      <CropOverlay crops={ocrCrops} />
                       {pickRect ? (
                         <div
                           style={{
@@ -1547,7 +1529,7 @@ export default function DiskOcrDialog({
                       {captured ? (
                         <>
                           <img src={captured} alt="읽을 때 촬영한 화면" />
-                          <CropOverlay crops={SCREEN_OCR_CROPS} />
+                          <CropOverlay crops={ocrCrops} />
                         </>
                       ) : (
                         <span className="ocr-shot-empty">읽으면 사진이 여기에 보입니다</span>
@@ -1600,14 +1582,14 @@ export default function DiskOcrDialog({
           }}
         />
 
-        <div className="stack" style={{ gap: 6 }}>
+        <div className="stack" style={{ gap: 6, alignSelf: 'flex-end', opacity: 0.55 }}>
           <div className="row-between">
             <Button
               size="sm"
               variant={pickMode ? 'primary' : 'ghost'}
               onClick={() => setPickMode((v) => !v)}
             >
-              {pickMode ? '좌표 뽑기 끄기' : '좌표 뽑기 켜기'}
+              {pickMode ? '좌표 뽑기 끄기' : '좌표 뽑기'}
             </Button>
             {pickedCoords.length ? (
               <Button
@@ -1648,7 +1630,7 @@ export default function DiskOcrDialog({
         {captured && method !== 'camera' && method !== 'screen' ? (
           <div className="ocr-shot-wrap" style={{ position: 'relative' }}>
             <img className="ocr-shot" src={captured} alt="읽은 디스크 화면" />
-            <CropOverlay crops={SCREEN_OCR_CROPS} />
+            <CropOverlay crops={ocrCrops} />
           </div>
         ) : null}
 

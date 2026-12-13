@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, Modal, Segment, Stat, Toggle } from '../components/ui';
 import { createAccount, normalizeAccount, type Account } from '../lib/account';
 import { SCHEMA_VERSION } from '../lib/defs';
+import { BASE_OCR_WIDTH, BASE_OCR_HEIGHT, getScreenOcrCrops, setScreenOcrCrops, resetScreenOcrCrops, type OcrCrop } from '../lib/ocrLayout';
 import { MENU_POSITION_OPTIONS, type MenuPosition } from '../lib/uiPrefs';
 import type { Settings } from '../lib/types';
 
@@ -72,6 +73,16 @@ export default function SettingsTab({
   onMenuPositionChange: (value: MenuPosition) => void;
 }) {
   const [restorePreview, setRestorePreview] = useState<{ data: Account; fileName: string } | null>(null);
+  const [ocrCoordsOpen, setOcrCoordsOpen] = useState(false);
+  const toPx = (c: OcrCrop) => ({
+    id: c.id,
+    label: c.label,
+    x: Math.round(c.x * BASE_OCR_WIDTH),
+    y: Math.round(c.y * BASE_OCR_HEIGHT),
+    w: Math.round(c.w * BASE_OCR_WIDTH),
+    h: Math.round(c.h * BASE_OCR_HEIGHT),
+  });
+  const [ocrCropInputs, setOcrCropInputs] = useState(() => getScreenOcrCrops().map(toPx));
   const [resetOpen, setResetOpen] = useState(false);
   const [resetScope, setResetScope] = useState<ResetScope>('presets');
   const [confirmText, setConfirmText] = useState('');
@@ -292,6 +303,83 @@ export default function SettingsTab({
         <p className="field-hint" style={{ margin: 0 }}>
           PaddleOCR + Tesseract · 이미지는 서버로 보내지 않습니다.
         </p>
+      </Card>
+
+      <Card title="OCR 인식 좌표" subtitle="인식 위치를 바꿉니다. 접어서 작게 둘 수 있습니다.">
+        <div className="stack">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setOcrCoordsOpen((v) => {
+                const next = !v;
+                if (next) setOcrCropInputs(getScreenOcrCrops().map(toPx));
+                return next;
+              });
+            }}
+          >
+            {ocrCoordsOpen ? '좌표 입력 접기' : '좌표 입력 펼치기'}
+          </Button>
+          {ocrCoordsOpen ? (
+            <div className="stack" style={{ gap: 8 }}>
+              {ocrCropInputs.map((c, i) => (
+                <div key={c.id} className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span className="small" style={{ minWidth: 90 }}>{c.label}</span>
+                  {(['x', 'y', 'w', 'h'] as const).map((k) => (
+                    <Field key={k} label={k}>
+                      <input
+                        className="input"
+                        type="number"
+                        value={c[k]}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          setOcrCropInputs((prev) =>
+                            prev.map((p, idx) => (idx === i ? { ...p, [k]: Number.isFinite(v) ? v : p[k] } : p)),
+                          );
+                        }}
+                        style={{ width: 70 }}
+                      />
+                    </Field>
+                  ))}
+                </div>
+              ))}
+              <div className="btn-row">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    const next = ocrCropInputs.map((c) => ({
+                      id: c.id as OcrCrop['id'],
+                      label: c.label,
+                      x: Math.max(0, Math.min(1, c.x / BASE_OCR_WIDTH)),
+                      y: Math.max(0, Math.min(1, c.y / BASE_OCR_HEIGHT)),
+                      w: Math.max(0.001, Math.min(1, c.w / BASE_OCR_WIDTH)),
+                      h: Math.max(0.001, Math.min(1, c.h / BASE_OCR_HEIGHT)),
+                    }));
+                    setScreenOcrCrops(next);
+                    setNotice('OCR 인식 좌표를 저장했습니다.');
+                  }}
+                >
+                  저장
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    resetScreenOcrCrops();
+                    setOcrCropInputs(getScreenOcrCrops().map(toPx));
+                    setNotice('OCR 인식 좌표를 기본값으로 되돌렸습니다.');
+                  }}
+                >
+                  기본값
+                </Button>
+              </div>
+              <p className="field-hint" style={{ margin: 0 }}>
+                기준 해상도 1280×720. 좌표 뽑기 도구로 추출한 값을 붙여 넣을 수 있습니다.
+              </p>
+            </div>
+          ) : null}
+        </div>
       </Card>
 
       <Card title="저장소" subtitle="브라우저 localStorage 사용량입니다.">

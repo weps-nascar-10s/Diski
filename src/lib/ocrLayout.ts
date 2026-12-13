@@ -1,20 +1,21 @@
 /**
  * ZZZ 드라이브 디스크 상세 화면의 OCR 영역.
  *
- * 기준 해상도: 1920 × 1080. 아래 좌표는 그 기준 화면의 px 값이다.
+ * 기준 해상도: 1280 × 720. 아래 좌표는 그 기준 화면의 px 값이다.
  * 실제 캡처 해상도가 달라도 cropPixels()가 비율로 변환한다.
  *
  * 이번 지시서의 영역 (x, y, width, height):
- * - 세트 이름: 122, 55, 210, 35
- * - 디스크 번호: 114, 137, 52, 49
- * - 강화 레벨 표시 전체: 638, 313, 594, 49
- * - 주옵션 전체: 610, 150, 326, 38
- * - 부옵션 1 좌측 상단: 610, 220, 324, 34
- * - 부옵션 2 우측 상단: 944, 220, 315, 34
- * - 부옵션 3 좌측 하단: 610, 260, 324, 35
- * - 부옵션 4 우측 하단: 944, 260, 315, 35
+ * - 디스크 이름: 166, 153, 318, 25
+ * - 디스크 번호: 164, 218, 36, 42
+ * - 강화 레벨: 645, 378, 49, 25
+ * - 메인옵션 전체: 590, 234, 261, 28
+ * - 부옵션 1: 593, 297, 253, 19
+ * - 부옵션 2: 593, 326, 258, 22
+ * - 부옵션 3: 870, 294, 260, 23
+ * - 부옵션 4: 865, 326, 266, 22
  *
  * 전체 화면을 OCR에 전달하지 않고, 필요한 요소만 잘라 읽는다.
+ * 지정한 좌표 영역만 분석한다 (높은 속도·정확도).
  */
 
 export const BASE_OCR_WIDTH = 1280;
@@ -58,29 +59,29 @@ function px(x: number, y: number, w: number, h: number): Pick<OcrCrop, 'x' | 'y'
 /** 세트 이름 영역. */
 export const OCR_SET_NAME_CROP: OcrCrop = {
   id: 'setName',
-  label: '세트 이름',
-  ...px(122, 55, 210, 35),
+  label: '디스크 이름',
+  ...px(166, 153, 318, 25),
 };
 
 /** 디스크 번호(육각형 안의 숫자) 영역. */
 export const OCR_SLOT_CROP: OcrCrop = {
   id: 'slot',
   label: '디스크 번호',
-  ...px(114, 137, 52, 49),
+  ...px(164, 218, 36, 42),
 };
 
 /** 강화 레벨 숫자 영역. */
 export const OCR_LEVEL_CROP: OcrCrop = {
   id: 'level',
   label: '강화 레벨',
-  ...px(638, 313, 594, 49),
+  ...px(645, 378, 49, 25),
 };
 
 /** 주옵션 종류 영역. */
 export const OCR_MAIN_NAME_CROP: OcrCrop = {
   id: 'mainName',
-  label: '주옵션 전체',
-  ...px(610, 150, 326, 38),
+  label: '메인옵션',
+  ...px(590, 234, 261, 28),
 };
 
 /** 주옵션 전체 영역 (종류+수치를 한 번에 읽는다). */
@@ -90,28 +91,28 @@ export const OCR_MAIN_VALUE_CROP: OcrCrop = OCR_MAIN_NAME_CROP;
 export const OCR_SUB1_CROP: OcrCrop = {
   id: 'sub1',
   label: '부옵션 1',
-  ...px(610, 220, 324, 34),
+  ...px(593, 297, 253, 19),
 };
 
 /** 부옵션 2 (우측 상단). */
 export const OCR_SUB2_CROP: OcrCrop = {
   id: 'sub2',
   label: '부옵션 2',
-  ...px(944, 220, 315, 34),
+  ...px(593, 326, 258, 22),
 };
 
 /** 부옵션 3 (좌측 하단). */
 export const OCR_SUB3_CROP: OcrCrop = {
   id: 'sub3',
   label: '부옵션 3',
-  ...px(610, 260, 324, 35),
+  ...px(870, 294, 260, 23),
 };
 
 /** 부옵션 4 (우측 하단). */
 export const OCR_SUB4_CROP: OcrCrop = {
   id: 'sub4',
   label: '부옵션 4',
-  ...px(944, 260, 315, 35),
+  ...px(865, 326, 266, 22),
 };
 
 // 기존 이름으로도 접근할 수 있게 둔다(호환).
@@ -149,7 +150,33 @@ export const CAMERA_CROP: OcrCrop = {
   h: 0.84,
 };
 
-export const SCREEN_OCR_CROPS: OcrCrop[] = [
+const OCR_CROPS_STORAGE_KEY = 'diski.ocrCrops.v1';
+
+function readStoredOcrCrops(): OcrCrop[] | null {
+  try {
+    const raw = localStorage.getItem(OCR_CROPS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    const out: OcrCrop[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') return null;
+      const id = String(item.id ?? '');
+      const label = String(item.label ?? id);
+      const x = Number(item.x);
+      const y = Number(item.y);
+      const w = Number(item.w);
+      const h = Number(item.h);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) return null;
+      out.push({ id: id as OcrCrop['id'], label, x, y, w, h });
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+const DEFAULT_SCREEN_OCR_CROPS: OcrCrop[] = [
   OCR_SET_NAME_CROP,
   OCR_SLOT_CROP,
   OCR_LEVEL_CROP,
@@ -159,6 +186,30 @@ export const SCREEN_OCR_CROPS: OcrCrop[] = [
   OCR_SUB3_CROP,
   OCR_SUB4_CROP,
 ];
+
+export let SCREEN_OCR_CROPS: OcrCrop[] = readStoredOcrCrops() ?? DEFAULT_SCREEN_OCR_CROPS.map((c) => ({ ...c }));
+
+export function getScreenOcrCrops(): OcrCrop[] {
+  return SCREEN_OCR_CROPS.map((c) => ({ ...c }));
+}
+
+export function setScreenOcrCrops(crops: OcrCrop[]): void {
+  SCREEN_OCR_CROPS = crops.map((c) => ({ ...c }));
+  try {
+    localStorage.setItem(OCR_CROPS_STORAGE_KEY, JSON.stringify(SCREEN_OCR_CROPS));
+  } catch {
+    // 저장이 막힌 환경에서는 메모리만 갱신한다.
+  }
+}
+
+export function resetScreenOcrCrops(): void {
+  SCREEN_OCR_CROPS = DEFAULT_SCREEN_OCR_CROPS.map((c) => ({ ...c }));
+  try {
+    localStorage.removeItem(OCR_CROPS_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 // 호환 별칭.
 export const SCREEN_SET_NAME_CROP = OCR_SET_NAME_CROP;
