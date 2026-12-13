@@ -2,8 +2,7 @@ name: Build and Release
 
 on:
   push:
-    branches:
-      - 'build-0.9.2'
+    tags:
       - 'v*'
   workflow_dispatch:
     inputs:
@@ -96,7 +95,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "name=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
           else
-            echo "name=v0.9.2" >> $GITHUB_OUTPUT
+            echo "name=${GITHUB_REF_NAME}" >> $GITHUB_OUTPUT
           fi
       - uses: softprops/action-gh-release@v2
         with:
