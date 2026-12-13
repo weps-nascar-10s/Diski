@@ -181,7 +181,12 @@ export default function DiskEnhanceTab({
   return (
     <div className="stack">
       <Card title="디스크 읽기" subtitle="디스크 상세를 비추고 읽기를 누르세요.">
-        <ReadMethodGrid onPick={openRead} />
+        <Button variant="primary" onClick={() => openRead('screen')}>
+          화면 공유로 읽기
+        </Button>
+        <p className="field-hint" style={{ margin: 0 }}>
+          강화 확률은 화면 공유로 빠르게 읽습니다. (카메라·파일·글자 붙여넣기는 사용하지 않습니다.)
+        </p>
         <div style={{ marginTop: 10 }}>
           <Toggle
             checked={autoScan}
@@ -216,6 +221,7 @@ export default function DiskEnhanceTab({
         initialMethod={startMethod}
         showAutoScan
         levelChangeOnly
+        methods={['screen']}
         autoScan={autoScan}
         onAutoScanChange={setAutoScan}
         onClose={() => setOcrOpen(false)}
