@@ -1,13 +1,17 @@
 /**
  * ZZZ 드라이브 디스크 상세 화면의 OCR 영역.
  *
- * 실제 게임은 16:9에서 오른쪽에 상세 패널이 있고, 그 안에
- * 주옵션 1줄 + 부옵션 4줄이 세로로 놓인다. 전체 화면을 한 번에
- * 읽는 대신 상세 패널을 우선 크롭하고, 위치가 다른 창 공유에
- * 대비해 중앙 크롭도 함께 사용한다.
+ * 측정한 1920x1080 화면 기준:
+ * - 세트 이름: x246 y204 w254 h42
+ * - 디스크 번호: x240 y310 w64 h64
+ * - 강화 레벨: x908 y534 w164 h56
+ * - 주옵션: x874 y324 w406 h46
+ * - 부옵션 4줄: x874 y416 w826 h92
+ *
+ * 전체 화면 대신 위 요소만 최소 영역으로 잘라 읽는다.
  */
 export interface OcrCrop {
-  id: 'detail' | 'meta' | 'wide' | 'center' | 'camera';
+  id: 'detail' | 'meta' | 'header' | 'wide' | 'center' | 'camera';
   label: string;
   /** 0~1 비율. x/y는 좌상단. */
   x: number;
@@ -16,34 +20,44 @@ export interface OcrCrop {
   h: number;
 }
 
-/** 오른쪽 상세 패널의 주옵션·부옵션 영역. 1920x1080 기준 x=1400~1850, y=258~775. */
-export const SCREEN_DETAIL_CROP: OcrCrop = {
-  id: 'detail',
-  label: '디스크 상세 패널',
-  x: 0.7,
-  y: 0.22,
-  w: 0.28,
-  h: 0.53,
-};
-
-/** 디스크 이름·번호·레벨이 있는 왼쪽 영역. 상세 패널 크롭에는 들어오지 않는다. */
+/** 왼쪽 목록의 세트 이름 + 디스크 번호 (240,204 기준, 패딩 24px). */
 export const SCREEN_META_CROP: OcrCrop = {
   id: 'meta',
-  label: '디스크 이름·번호·레벨',
-  x: 0.02,
-  y: 0.08,
-  w: 0.54,
-  h: 0.74,
+  label: '세트 이름·디스크 번호(목록)',
+  x: 0.1125,
+  y: 0.1667,
+  w: 0.1604,
+  h: 0.2019,
 };
 
-/** UI 배율이 조금 다른 경우를 위한 여유 크롭. */
+/** 오른쪽 상세 패널의 주옵션 + 부옵션 4줄 (874,324 기준, 패딩 24px). */
+export const SCREEN_DETAIL_CROP: OcrCrop = {
+  id: 'detail',
+  label: '주옵션·부옵션',
+  x: 0.4427,
+  y: 0.2778,
+  w: 0.4552,
+  h: 0.2148,
+};
+
+/** 강화 레벨만 따로 읽는다 (908,534 기준, 패딩 24px). */
+export const SCREEN_HEADER_CROP: OcrCrop = {
+  id: 'header',
+  label: '강화 레벨',
+  x: 0.4604,
+  y: 0.4722,
+  w: 0.1104,
+  h: 0.0963,
+};
+
+/** UI 배율이 조금 다른 경우를 위한 여유 크롭 (주옵션·부옵션·레벨 전체). */
 export const SCREEN_DETAIL_WIDE_CROP: OcrCrop = {
   id: 'wide',
-  label: '디스크 상세 패널(넓게)',
-  x: 0.66,
-  y: 0.17,
-  w: 0.33,
-  h: 0.62,
+  label: '상세 패널(넓게)',
+  x: 0.4167,
+  y: 0.2593,
+  w: 0.5,
+  h: 0.3333,
 };
 
 /** 상세 패널을 찾지 못했을 때의 중앙 크롭. */
@@ -68,7 +82,7 @@ export const CAMERA_CROP: OcrCrop = {
 
 export function cropsFor(source: 'camera' | 'screen', aspect: number): OcrCrop[] {
   if (source === 'screen' && aspect >= 1.4) {
-    return [SCREEN_DETAIL_CROP, SCREEN_META_CROP, SCREEN_DETAIL_WIDE_CROP, SCREEN_CENTER_CROP];
+    return [SCREEN_DETAIL_CROP, SCREEN_HEADER_CROP, SCREEN_META_CROP, SCREEN_DETAIL_WIDE_CROP, SCREEN_CENTER_CROP];
   }
   return source === 'screen' ? [SCREEN_CENTER_CROP] : [CAMERA_CROP];
 }

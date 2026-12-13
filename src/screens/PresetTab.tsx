@@ -765,6 +765,7 @@ export default function PresetTab({
         onClose={() => setOcrSlot(null)}
         showAutoScan={false}
         forceLevel={15}
+        accuracyMode
         onApply={(disk) => updateDisk(disk.slot, { ...disk, level: 15 })}
         onSaveMyDisk={(disk, extra) =>
           onChange({

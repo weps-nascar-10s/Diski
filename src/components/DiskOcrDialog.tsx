@@ -266,12 +266,15 @@ export const OCR_METHODS: {
 /** 읽기 방식 선택 카드. 강화도우미에서도 같은 카드를 쓴다. */
 export function ReadMethodGrid({
   onPick,
+  methods,
 }: {
   onPick: (id: Exclude<OcrMethod, 'choice'>) => void;
+  methods?: Array<Exclude<OcrMethod, 'choice'>>;
 }) {
+  const visible = methods ?? OCR_METHODS.map((m) => m.id);
   return (
     <div className="ocr-method-grid">
-      {OCR_METHODS.map(({ id, title, desc, Icon }) => (
+      {OCR_METHODS.filter((m) => visible.includes(m.id)).map(({ id, title, desc, Icon }) => (
         <button key={id} type="button" className="ocr-method" onClick={() => onPick(id)}>
           <span className="ocr-method-icon">
             <Icon />
@@ -305,6 +308,8 @@ export default function DiskOcrDialog({
   onNextDisk,
   forceLevel,
   onRecognition,
+  accuracyMode = false,
+  methods,
 }: {
   open: boolean;
   slot: number;
@@ -330,6 +335,10 @@ export default function DiskOcrDialog({
   /** 프리셋은 +15로 고정한다. */
   forceLevel?: number;
   onRecognition?: (disk: DiskState) => void;
+  /** 프리셋·마이디스크처럼 정확도 우선으로 읽는다. */
+  accuracyMode?: boolean;
+  /** 읽기 방식 선택에 보여 줄 방식. 기본은 전체. */
+  methods?: Array<Exclude<OcrMethod, 'choice'>>;
 }) {
   const [method, setMethod] = useState<OcrMethod>('choice');
   const [text, setText] = useState('');
@@ -621,7 +630,7 @@ export default function DiskOcrDialog({
     dataUrl: string,
     source: RecognitionSource,
     force = false,
-    precise = false,
+    precise = accuracyMode,
     auto = false,
   ): Promise<boolean> => {
     if (busyRef.current) return false;
@@ -647,6 +656,7 @@ export default function DiskOcrDialog({
       // 크롭 id로 안전하게 고른다. 이전의 평평한 인덱스 추측은 제거했다.
       const byCrop = (id: string) => cropGroups.find((g) => g.id === id)?.variants ?? [];
       const detailVariants = byCrop('detail');
+      const headerVariants = byCrop('header');
       const metaVariants = byCrop('meta');
       const wideVariants = byCrop('wide');
       const centerVariants = byCrop('center');
@@ -660,8 +670,9 @@ export default function DiskOcrDialog({
       // Paddle: 상세 크롭의 모든 변형 + 나머지 크롭의 그레이스케일.
       const paddleInputs = [
         ...detailVariants,
+        ...headerVariants.slice(0, 1),
         ...metaVariants.slice(0, 1),
-        ...cropGroups.filter((g) => g.id !== 'detail' && g.id !== 'meta').map((g) => g.variants[0]),
+        ...cropGroups.filter((g) => g.id !== 'detail' && g.id !== 'meta' && g.id !== 'header').map((g) => g.variants[0]),
       ].filter((v): v is string => Boolean(v));
 
       // 주 엔진은 PaddleOCR, 보조 엔진은 Tesseract다.
@@ -729,7 +740,7 @@ export default function DiskOcrDialog({
         }
       };
       const parts: { text: string; parsed: ReturnType<typeof parseOcrText> }[] = [];
-      const limit = enginesWereReady ? (precise ? 60000 : 15000) : 90000;
+      const limit = enginesWereReady ? (precise ? (accuracyMode ? 120000 : 60000) : 15000) : 90000;
       const failSlow = async (): Promise<never> => {
         // 멈춘 엔진을 끊어 다음 읽기가 깨끗한 상태에서 시작하게 한다.
         setEngineReady(false);
@@ -760,33 +771,37 @@ export default function DiskOcrDialog({
           if (result === TIMEOUT) return failSlow();
           if (result.status === 'fulfilled' && result.value) parts.push(result.value);
         };
-        // 1단계: 상세 패널 + 메타 영역을 동시에 읽는다.
+        // 1단계: 상세 패널 + 헤더 + 메타 영역을 동시에 읽는다.
         await Promise.all([
           readQuick(detailVariants[0] ?? baseVariants[0]),
+          headerVariants[0] ? readQuick(headerVariants[0]) : Promise.resolve(),
           metaVariants[0] ? readQuick(metaVariants[0]) : Promise.resolve(),
         ]);
         if (runSeqRef.current !== runId) return false;
         let mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
         let complete = isComplete(mergedSoFar);
-        // 2단계: 부족하면 넓은 크롭 + 중앙 크롭을 동시에 읽는다.
-        if (!complete) {
-          await Promise.all([
-            wideVariants[0] ? readQuick(wideVariants[0]) : Promise.resolve(),
-            centerVariants[0] ? readQuick(centerVariants[0]) : Promise.resolve(),
-          ]);
-          if (runSeqRef.current !== runId) return false;
-          mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
-          complete = isComplete(mergedSoFar);
+        // 강화 자동 읽기는 속도 우선: 첫 단계만으로 판단한다.
+        if (!auto) {
+          // 2단계: 부족하면 넓은 크롭 + 중앙 크롭을 동시에 읽는다.
+          if (!complete) {
+            await Promise.all([
+              wideVariants[0] ? readQuick(wideVariants[0]) : Promise.resolve(),
+              centerVariants[0] ? readQuick(centerVariants[0]) : Promise.resolve(),
+            ]);
+            if (runSeqRef.current !== runId) return false;
+            mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
+            complete = isComplete(mergedSoFar);
+          }
+          // 3단계: 그래도 부족하면 Tesseract로 보조 읽기 (모든 모드에서 사용).
+          if (!complete || parts.length === 0) {
+            const tessResult = await raceTimeout(tessTask(), limit);
+            if (runSeqRef.current !== runId) return false;
+            if (tessResult === TIMEOUT) return failSlow();
+            if (tessResult) parts.push(tessResult);
+          }
         }
-        // 3단계: 그래도 부족하면 Tesseract로 보조 읽기 (모든 모드에서 사용).
-        if (!complete || parts.length === 0) {
-          const tessResult = await raceTimeout(tessTask(), limit);
-          if (runSeqRef.current !== runId) return false;
-          if (tessResult === TIMEOUT) return failSlow();
-          if (tessResult) parts.push(tessResult);
-        }
-        // 4단계: 모든 변형을 읽는다 (정확도 최대).
-        if (!isComplete(mergeParseResults(parts.map((part) => part.parsed)))) {
+        // 4단계: 정확도 우선 모드에서만 모든 변형을 읽는다.
+        if (accuracyMode && !isComplete(mergeParseResults(parts.map((part) => part.parsed)))) {
           await Promise.all(
             detailVariants.slice(1).map((v) => readQuick(v)),
           );
@@ -853,7 +868,7 @@ export default function DiskOcrDialog({
         dataUrl,
         method === 'screen' ? 'screen' : 'camera',
         !isLevelAuto,
-        false,
+        isLevelAuto ? false : accuracyMode,
         isLevelAuto,
       );
       if (ok && sample) {
@@ -877,7 +892,7 @@ export default function DiskOcrDialog({
       const image = await loadImage(dataUrl);
       const source: RecognitionSource = image.naturalWidth / Math.max(1, image.naturalHeight) >= 1.4 ? 'screen' : 'camera';
       setMethod('file');
-      await runImage(dataUrl, source, true, false);
+      await runImage(dataUrl, source, true, accuracyMode);
     } catch (e) {
       setMessage((e as Error).message);
     }
@@ -1197,6 +1212,7 @@ export default function DiskOcrDialog({
               디스크 상세 화면을 어떻게 읽을까요? 글자는 기기 안에서만 읽습니다.
             </p>
             <ReadMethodGrid
+              methods={methods}
               onPick={(id) => {
                 if (id !== 'text') preloadEngines();
                 if (id === 'camera') {

@@ -239,6 +239,7 @@ export default function MyDisksTab({
         onApply={() => undefined}
         hideApply
         showAutoScan={false}
+        accuracyMode
         myDiskActions
         onSaveMyDisk={(disk, extra) => saveDisk(disk, { name: extra.name, values: extra.values })}
         onGoCompare={(diskId) => onNavigate?.('compare', diskId)}
