@@ -177,6 +177,9 @@ export function matchName(line: string): NameMatch | null {
   const hasPercent = /[%％]|퍼센트/.test(line);
   const raw = norm(line.replace(/[\d.,%]/g, ''));
   if (!raw) return null;
+  // 줄에서 수치를 뽑아, 공격력%/공격력처럼 이름이 같은 쌍을 값으로 구분한다.
+  const valueMatch = line.match(/(-?\d+(?:[.,]\d+)?)/);
+  const lineValue = valueMatch ? Number(valueMatch[1].replace(',', '.')) : NaN;
   let best: NameMatch | null = null;
   for (const a of ALIASES) {
     for (const key of a.keys) {
@@ -204,7 +207,34 @@ export function matchName(line: string): NameMatch | null {
       }
     }
   }
-  return best && best.score >= 0.6 ? best : null;
+  if (!best || best.score < 0.6) return null;
+
+  // 공격력%/공격력처럼 이름이 같고 %가 빠진 경우, 값으로 구분한다.
+  // OCR이 %를 놓치면 flat(공격력)이 기본으로 선택되는데, 값이 percent 롤 값이면
+  // percent(공격력%)로 바로잡는다. 반대도 마찬가지.
+  // 단, 앞자리가 빠진 숫자(0012)는 값이 우연히 percent 롤과 맞아도 믿지 않는다.
+  const valueHasLeadingZero = valueMatch != null && /^0\d/.test(valueMatch[1].replace(/[.,]/g, ''));
+  if (!Number.isNaN(lineValue) && lineValue > 0 && !valueHasLeadingZero) {
+    const pctFlatPairs: [SubstatId, SubstatId][] = [
+      ['atkPct', 'atkFlat'],
+      ['hpPct', 'hpFlat'],
+      ['defPct', 'defFlat'],
+    ];
+    for (const [pctId, flatId] of pctFlatPairs) {
+      if (best.id !== pctId && best.id !== flatId) continue;
+      const pctRule = STAT_RULES[pctId];
+      const flatRule = STAT_RULES[flatId];
+      const isPctRoll = pctRule?.possibleValues.some((v) => Math.abs(v - lineValue) < 0.5) ?? false;
+      const isFlatRoll = flatRule?.possibleValues.some((v) => Math.abs(v - lineValue) < 0.5) ?? false;
+      if (best.id === flatId && isPctRoll && !isFlatRoll) {
+        best = { id: pctId, score: best.score, percentHint: true, isSub: best.isSub };
+      } else if (best.id === pctId && isFlatRoll && !isPctRoll) {
+        best = { id: flatId, score: best.score, percentHint: null, isSub: best.isSub };
+      }
+    }
+  }
+
+  return best;
 }
 
 /* ------------------------------------------------------------------ */
@@ -384,9 +414,15 @@ export function parseOcrText(
     // 잘못 붙은 %를 값 범위로 바로잡는다. 공격력%는 18%가 최대라 19 이상은 공격력 고정값이다.
     // 단, 30%처럼 % 주옵션으로 나올 수 있는 값은 그대로 둔다.
     if (isSub) {
+      // 값이 flat 롤 값이면 pct→flat으로 전환한다.
       if (statId === 'atkPct' && value > SUBSTAT_MAX.atkPct * 1.02 && value <= SUBSTAT_MAX.atkFlat && isRollValue('atkFlat', value)) statId = 'atkFlat';
       else if (statId === 'hpPct' && value > SUBSTAT_MAX.hpPct * 1.02 && value <= SUBSTAT_MAX.hpFlat && isRollValue('hpFlat', value)) statId = 'hpFlat';
       else if (statId === 'defPct' && value > SUBSTAT_MAX.defPct * 1.02 && value <= SUBSTAT_MAX.defFlat && isRollValue('defFlat', value)) statId = 'defFlat';
+      // 반대: 값이 percent 롤 값이면 flat→pct로 전환한다 (OCR이 %를 놓친 경우).
+      // 앞자리가 빠진 숫자(0012)는 값이 우연히 percent 롤과 맞아도 믿지 않는다.
+      else if (!num.leadingZero && statId === 'atkFlat' && isRollValue('atkPct', value) && !isRollValue('atkFlat', value)) statId = 'atkPct';
+      else if (!num.leadingZero && statId === 'hpFlat' && isRollValue('hpPct', value) && !isRollValue('hpFlat', value)) statId = 'hpPct';
+      else if (!num.leadingZero && statId === 'defFlat' && isRollValue('defPct', value) && !isRollValue('defFlat', value)) statId = 'defPct';
     }
     const unitFixed = isSub && statId !== name.id;
     const maxSub = SUBSTAT_MAX[statId as SubstatId];

@@ -112,8 +112,9 @@ export function buildOcrVariants(
     const { sx, sy, sw, sh } = cropPixels(width, height, spec);
     // 긴 쪽을 정밀 1700px, 빠른 읽기 1300px로 맞춘다. 작은 크롭은 최대 4배까지 키운다.
     // 검출기는 이보다 큰 입력을 다시 줄이므로, 더 키워도 시간과 메모리만 늘어난다.
-    const maxSide = manual ? 1700 : 1300;
-    const scale = Math.min(4, Math.max(0.1, maxSide / Math.max(1, sw, sh)));
+    // 빠른 읽기: 1300px로 속도 우선. 정밀 읽기: 2400px로 정확도 우선.
+    const maxSide = manual ? 2400 : 1300;
+    const scale = Math.min(manual ? 6 : 4, Math.max(0.1, maxSide / Math.max(1, sw, sh)));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(sw * scale));
     canvas.height = Math.max(1, Math.round(sh * scale));
@@ -214,6 +215,12 @@ export function buildOcrVariants(
       group.variants.push(render(false, sharp));
       // 조명이 고르지 않은 화면을 위한 적응형 이진화.
       const adaptive = adaptiveBinary(values, w, h, 25, 8);
+      group.variants.push(render(false, adaptive));
+    } else {
+      // 자동 읽기: 적응형 이진화만 추가한다 (속도 우선). 언샤프는 정밀 모드에서만.
+      const aw = canvas.width;
+      const ah = canvas.height;
+      const adaptive = adaptiveBinary(values, aw, ah, 25, 8);
       group.variants.push(render(false, adaptive));
     }
     group.variants = Array.from(new Set(group.variants));

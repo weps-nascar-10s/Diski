@@ -102,7 +102,7 @@ export async function paddleOcrRead(dataUrl: string): Promise<PaddleReading | nu
     const result = (await s.recognize(buf, {
       flatten: false,
       strategy: 'per-line',
-      minimumConfidence: 0.35,
+      minimumConfidence: 0.25,
     })) as {
       lines?: { text: string; confidence: number }[][];
       confidence?: number;
