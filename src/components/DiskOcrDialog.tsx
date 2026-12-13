@@ -5,7 +5,7 @@ import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { SUBSTAT_IDS, substatLabel, substatMeta } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
 import { buildOcrVariants } from '../lib/imagePrep';
-import { CAMERA_CROP, SCREEN_OCR_CROPS, type OcrCrop } from '../lib/ocrLayout';
+import { SCREEN_OCR_CROPS, type OcrCrop } from '../lib/ocrLayout';
 import { destroyPaddleOcr, getPaddleOcrService, paddleOcrRead } from '../lib/paddleOcr';
 import { mergeParseResults, parseOcrText } from '../lib/ocr';
 import { parseDiskMeta, recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
@@ -691,7 +691,6 @@ export default function DiskOcrDialog({
       const slotVariants = byCrop('slot');
       const levelVariants = byCrop('level');
       const mainNameVariants = byCrop('mainName');
-      const mainValueVariants = byCrop('mainValue');
       const sub1Variants = byCrop('sub1');
       const sub2Variants = byCrop('sub2');
       const sub3Variants = byCrop('sub3');
@@ -711,7 +710,6 @@ export default function DiskOcrDialog({
         { id: 'slot', variants: slotVariants },
         { id: 'level', variants: levelVariants },
         { id: 'mainName', variants: mainNameVariants },
-        { id: 'mainValue', variants: mainValueVariants },
         { id: 'sub1', variants: sub1Variants },
         { id: 'sub2', variants: sub2Variants },
         { id: 'sub3', variants: sub3Variants },
@@ -1329,7 +1327,7 @@ export default function DiskOcrDialog({
                         autoPlay
                         style={{ display: camOn ? 'block' : 'none' }}
                       />
-                      <CropOverlay crops={[CAMERA_CROP]} />
+                      <CropOverlay crops={SCREEN_OCR_CROPS} />
                       {camOn ? null : <div className="ocr-live-empty">카메라 대기 중</div>}
                     </div>
                   </div>
@@ -1338,7 +1336,7 @@ export default function DiskOcrDialog({
                       {captured ? (
                         <>
                           <img src={captured} alt="읽을 때 촬영한 화면" />
-                          <CropOverlay crops={lastSource === 'screen' ? SCREEN_OCR_CROPS : [CAMERA_CROP]} />
+                          <CropOverlay crops={SCREEN_OCR_CROPS} />
                         </>
                       ) : (
                         <span className="ocr-shot-empty">읽으면 사진이 여기에 보입니다</span>
@@ -1447,7 +1445,7 @@ export default function DiskOcrDialog({
                       {captured ? (
                         <>
                           <img src={captured} alt="읽을 때 촬영한 화면" />
-                          <CropOverlay crops={lastSource === 'screen' ? SCREEN_OCR_CROPS : [CAMERA_CROP]} />
+                          <CropOverlay crops={SCREEN_OCR_CROPS} />
                         </>
                       ) : (
                         <span className="ocr-shot-empty">읽으면 사진이 여기에 보입니다</span>
@@ -1523,7 +1521,7 @@ export default function DiskOcrDialog({
         {captured && method !== 'camera' && method !== 'screen' ? (
           <div className="ocr-shot-wrap" style={{ position: 'relative' }}>
             <img className="ocr-shot" src={captured} alt="읽은 디스크 화면" />
-            <CropOverlay crops={lastSource === 'screen' ? SCREEN_OCR_CROPS : [CAMERA_CROP]} />
+            <CropOverlay crops={SCREEN_OCR_CROPS} />
           </div>
         ) : null}
 

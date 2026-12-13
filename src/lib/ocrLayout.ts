@@ -17,8 +17,8 @@
  * 전체 화면을 OCR에 전달하지 않고, 필요한 요소만 잘라 읽는다.
  */
 
-export const BASE_OCR_WIDTH = 1920;
-export const BASE_OCR_HEIGHT = 1080;
+export const BASE_OCR_WIDTH = 1280;
+export const BASE_OCR_HEIGHT = 720;
 
 export interface OcrCrop {
   id:
@@ -79,16 +79,12 @@ export const OCR_LEVEL_CROP: OcrCrop = {
 /** 주옵션 종류 영역. */
 export const OCR_MAIN_NAME_CROP: OcrCrop = {
   id: 'mainName',
-  label: '주옵션 종류',
+  label: '주옵션 전체',
   ...px(610, 150, 326, 38),
 };
 
-/** 주옵션 수치 영역. */
-export const OCR_MAIN_VALUE_CROP: OcrCrop = {
-  id: 'mainValue',
-  label: '주옵션 수치',
-  ...px(610, 150, 326, 38),
-};
+/** 주옵션 전체 영역 (종류+수치를 한 번에 읽는다). */
+export const OCR_MAIN_VALUE_CROP: OcrCrop = OCR_MAIN_NAME_CROP;
 
 /** 부옵션 1 (좌측 상단). */
 export const OCR_SUB1_CROP: OcrCrop = {
@@ -158,7 +154,6 @@ export const SCREEN_OCR_CROPS: OcrCrop[] = [
   OCR_SLOT_CROP,
   OCR_LEVEL_CROP,
   OCR_MAIN_NAME_CROP,
-  OCR_MAIN_VALUE_CROP,
   OCR_SUB1_CROP,
   OCR_SUB2_CROP,
   OCR_SUB3_CROP,
@@ -178,10 +173,8 @@ export const SCREEN_SUB4_CROP = OCR_SUB4_CROP;
 export const SCREEN_SUBSTAT_CROPS = [OCR_SUB1_CROP, OCR_SUB2_CROP, OCR_SUB3_CROP, OCR_SUB4_CROP];
 
 export function cropsFor(source: 'camera' | 'screen', aspect: number): OcrCrop[] {
-  if (source === 'screen' && aspect >= 1.4) {
-    return [...SCREEN_OCR_CROPS, SCREEN_DETAIL_WIDE_CROP, SCREEN_CENTER_CROP];
-  }
-  return source === 'screen' ? [SCREEN_CENTER_CROP] : [CAMERA_CROP];
+  // 지정한 좌표 영역만 분석한다 (높은 속도·정확도). 전체 화면/넓은/중앙 크롭은 사용하지 않는다.
+  return [...SCREEN_OCR_CROPS];
 }
 
 /**
