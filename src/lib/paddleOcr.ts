@@ -55,6 +55,17 @@ export async function getPaddleOcrService(): Promise<PaddleOcrService | null> {
         recognition: `${base}rec.onnx`,
         charactersDictionary: `${base}dict.txt`,
       },
+      recognition: {
+        // UI 멈춤 없이 속도를 올린다.
+        mainThreadYieldMs: 0,
+        // 작은 글자 인식률을 올린다.
+        imageHeight: 64,
+        // 배치 인식으로 속도를 올린다.
+        recBatchSize: 6,
+        // 큰 이미지도 처리한다.
+        maxCropSourceSideLength: 2200,
+        charactersDictionary: [],
+      },
     });
     initializing = s;
     await s.initialize();
@@ -102,7 +113,7 @@ export async function paddleOcrRead(dataUrl: string): Promise<PaddleReading | nu
     const result = (await s.recognize(buf, {
       flatten: false,
       strategy: 'per-line',
-      minimumConfidence: 0.25,
+      minimumConfidence: 0.2,
     })) as {
       lines?: { text: string; confidence: number }[][];
       confidence?: number;

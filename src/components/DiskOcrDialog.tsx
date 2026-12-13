@@ -655,13 +655,14 @@ export default function DiskOcrDialog({
       if (baseVariants.length === 0) throw new Error('인식할 이미지를 만들지 못했습니다.');
       // PSM 4=단일 열, 6=단일 블록, 11=희소 텍스트. 정밀 읽기에서 더 많이 시도한다.
       const psmList = precise ? [4, 6, 11] : [4, 6];
-      // 빠른 읽기: 처음 2개 크롭의 그레이스케일. 정밀: 모든 크롭의 그레이스케일.
-      const tessVariants = (precise ? baseVariants : baseVariants.slice(0, 2)).filter((v): v is string => Boolean(v));
-      // 정밀 Paddle: 상세 크롭의 그레이스케일+이진화 + 나머지 크롭의 그레이스케일.
-      const paddleInputs = precise
-        ? [detailVariants[0], detailVariants[1], ...cropGroups.filter((g) => g.id !== 'detail').map((g) => g.variants[0])]
-            .filter((v): v is string => Boolean(v))
-        : [detailVariants[0], metaVariants[0]].filter((v): v is string => Boolean(v));
+      // 모든 크롭의 그레이스케일 (빠른/정밀 구분 없이 모든 변형 사용).
+      const tessVariants = baseVariants.filter((v): v is string => Boolean(v));
+      // Paddle: 상세 크롭의 모든 변형 + 나머지 크롭의 그레이스케일.
+      const paddleInputs = [
+        ...detailVariants,
+        ...metaVariants.slice(0, 1),
+        ...cropGroups.filter((g) => g.id !== 'detail' && g.id !== 'meta').map((g) => g.variants[0]),
+      ].filter((v): v is string => Boolean(v));
 
       // 주 엔진은 PaddleOCR, 보조 엔진은 Tesseract다.
       // 빠른 읽기는 Paddle 결과가 충분하면 Tesseract를 건너뛴다.
@@ -728,7 +729,7 @@ export default function DiskOcrDialog({
         }
       };
       const parts: { text: string; parsed: ReturnType<typeof parseOcrText> }[] = [];
-      const limit = enginesWereReady ? (precise ? 45000 : 8000) : 60000;
+      const limit = enginesWereReady ? (precise ? 60000 : 15000) : 90000;
       const failSlow = async (): Promise<never> => {
         // 멈춘 엔진을 끊어 다음 읽기가 깨끗한 상태에서 시작하게 한다.
         setEngineReady(false);
@@ -748,7 +749,7 @@ export default function DiskOcrDialog({
           if (result.status === 'fulfilled' && result.value) parts.push(result.value);
         }
       } else {
-        // 빠른 읽기: 상세 패널 한 장부터 읽는다. 작은 글자를 키워 읽으므로 빠르고 정확하다.
+        // 빠른 읽기: PaddleOCR + Tesseract를 동시에 돌려 정확도와 속도를 모두 확보한다.
         const readQuick = async (input: string | undefined) => {
           if (!input) return;
           const result = await raceTimeout(
@@ -759,7 +760,7 @@ export default function DiskOcrDialog({
           if (result === TIMEOUT) return failSlow();
           if (result.status === 'fulfilled' && result.value) parts.push(result.value);
         };
-        // 1단계: 상세 패널 + 메타 영역을 동시에 읽는다 (가장 빠른 경로).
+        // 1단계: 상세 패널 + 메타 영역을 동시에 읽는다.
         await Promise.all([
           readQuick(detailVariants[0] ?? baseVariants[0]),
           metaVariants[0] ? readQuick(metaVariants[0]) : Promise.resolve(),
@@ -767,7 +768,7 @@ export default function DiskOcrDialog({
         if (runSeqRef.current !== runId) return false;
         let mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
         let complete = isComplete(mergedSoFar);
-        // 2단계: 부족하면 넓은 크롭 + 중앙 크롭을 동시에 읽는다 (순차가 아닌 병렬).
+        // 2단계: 부족하면 넓은 크롭 + 중앙 크롭을 동시에 읽는다.
         if (!complete) {
           await Promise.all([
             wideVariants[0] ? readQuick(wideVariants[0]) : Promise.resolve(),
@@ -777,13 +778,20 @@ export default function DiskOcrDialog({
           mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
           complete = isComplete(mergedSoFar);
         }
-        // 3단계: 그래도 부족하면 적응형 이진화 변형을 읽는다 (정확도 보완).
-        if (!complete && detailVariants[1]) {
-          await readQuick(detailVariants[1]);
+        // 3단계: 그래도 부족하면 Tesseract로 보조 읽기 (모든 모드에서 사용).
+        if (!complete || parts.length === 0) {
+          const tessResult = await raceTimeout(tessTask(), limit);
           if (runSeqRef.current !== runId) return false;
-          mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
+          if (tessResult === TIMEOUT) return failSlow();
+          if (tessResult) parts.push(tessResult);
         }
-        // Tesseract는 정밀 모드에서만 사용한다. 빠른 읽기에서는 PaddleOCR만 쓴다 (속도 우선).
+        // 4단계: 모든 변형을 읽는다 (정확도 최대).
+        if (!isComplete(mergeParseResults(parts.map((part) => part.parsed)))) {
+          await Promise.all(
+            detailVariants.slice(1).map((v) => readQuick(v)),
+          );
+          if (runSeqRef.current !== runId) return false;
+        }
       }
       if (parts.length === 0) throw new Error('글자를 읽지 못했습니다.');
 

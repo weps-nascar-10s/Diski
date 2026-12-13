@@ -112,9 +112,9 @@ export function buildOcrVariants(
     const { sx, sy, sw, sh } = cropPixels(width, height, spec);
     // 긴 쪽을 정밀 1700px, 빠른 읽기 1300px로 맞춘다. 작은 크롭은 최대 4배까지 키운다.
     // 검출기는 이보다 큰 입력을 다시 줄이므로, 더 키워도 시간과 메모리만 늘어난다.
-    // 빠른 읽기: 1300px로 속도 우선. 정밀 읽기: 2400px로 정확도 우선.
-    const maxSide = manual ? 2400 : 1300;
-    const scale = Math.min(manual ? 6 : 4, Math.max(0.1, maxSide / Math.max(1, sw, sh)));
+         // 빠른 읽기: 1800px (정확도와 속도 균형). 정밀 읽기: 3000px (정확도 우선).
+     const maxSide = manual ? 3000 : 1800;
+     const scale = Math.min(manual ? 8 : 5, Math.max(0.1, maxSide / Math.max(1, sw, sh)));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(sw * scale));
     canvas.height = Math.max(1, Math.round(sh * scale));
@@ -193,36 +193,35 @@ export function buildOcrVariants(
       return canvas.toDataURL('image/jpeg', 0.92);
     };
 
+    // 모든 모드에서 모든 전처리 변형을 사용한다 (정확도 우선, 용량 무관).
     group.variants.push(render(false));
-    if (manual) {
-      group.variants.push(render(true));
-      // 얇은 게임 폰트는 이진화에서 획이 끊기기 쉽다. 언샤프 마스크를 건
-      // 그레이스케일도 함께 읽어 한 번에 놓친 줄을 보완한다.
-      const w = canvas.width;
-      const h = canvas.height;
-      const sharp = new Uint8ClampedArray(total);
-      for (let y = 0; y < h; y += 1) {
-        for (let x = 0; x < w; x += 1) {
-          const p = y * w + x;
-          const l = x > 0 ? values[p - 1] : values[p];
-          const r = x < w - 1 ? values[p + 1] : values[p];
-          const u = y > 0 ? values[p - w] : values[p];
-          const d = y < h - 1 ? values[p + w] : values[p];
-          const blur = (l + r + u + d) / 4;
-          sharp[p] = Math.max(0, Math.min(255, values[p] * 1.7 - blur * 0.7));
-        }
+    group.variants.push(render(true));
+    const w = canvas.width;
+    const h = canvas.height;
+    // 언샤프 마스크: 얇은 폰트 획을 살린다.
+    const sharp = new Uint8ClampedArray(total);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const p = y * w + x;
+        const l = x > 0 ? values[p - 1] : values[p];
+        const r = x < w - 1 ? values[p + 1] : values[p];
+        const u = y > 0 ? values[p - w] : values[p];
+        const d = y < h - 1 ? values[p + w] : values[p];
+        const blur = (l + r + u + d) / 4;
+        sharp[p] = Math.max(0, Math.min(255, values[p] * 1.7 - blur * 0.7));
       }
-      group.variants.push(render(false, sharp));
-      // 조명이 고르지 않은 화면을 위한 적응형 이진화.
-      const adaptive = adaptiveBinary(values, w, h, 25, 8);
-      group.variants.push(render(false, adaptive));
-    } else {
-      // 자동 읽기: 적응형 이진화만 추가한다 (속도 우선). 언샤프는 정밀 모드에서만.
-      const aw = canvas.width;
-      const ah = canvas.height;
-      const adaptive = adaptiveBinary(values, aw, ah, 25, 8);
-      group.variants.push(render(false, adaptive));
     }
+    group.variants.push(render(false, sharp));
+    // 조명이 고르지 않은 화면을 위한 적응형 이진화.
+    const adaptive = adaptiveBinary(values, w, h, 25, 8);
+    group.variants.push(render(false, adaptive));
+    // 더 강한 대비 (contrast stretching 2단계).
+    const highContrast = new Uint8ClampedArray(total);
+    for (let p = 0; p < total; p += 1) {
+      const v = values[p];
+      highContrast[p] = v < 128 ? Math.max(0, v - 20) : Math.min(255, v + 20);
+    }
+    group.variants.push(render(false, highContrast));
     group.variants = Array.from(new Set(group.variants));
     groups.push(group);
   }
