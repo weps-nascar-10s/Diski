@@ -1,7 +1,7 @@
 {
   "name": "diski",
   "private": true,
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Diski drive disc helper for Zenless Zone Zero",
   "author": "Diski",
   "license": "MIT",
@@ -16,7 +16,8 @@
     "electron:build:dir": "npm run build && electron-builder --win --dir",
     "electron:build:portable": "npm run build && electron-builder --win portable --x64 --config.compression=store",
     "cap:sync": "npm run build && cap sync",
-    "android:debug": "npm run build && cap sync android && cd android && ./gradlew assembleDebug"
+    "android:debug": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
+    "depot:workflow": "node scripts/depot-workflow.mjs"
   },
   "dependencies": {
     "onnxruntime-web": "^1.31.1",

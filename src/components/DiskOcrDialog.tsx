@@ -350,6 +350,7 @@ export default function DiskOcrDialog({
   const [selectedCaptureSource, setSelectedCaptureSource] = useState<string | null>(null);
   const [localAuto, setLocalAuto] = useState(false);
   const [lastSource, setLastSource] = useState<RecognitionSource>('camera');
+  const prevCaptureSourceRef = useRef<string | null>(null);
   const [levelChangeNote, setLevelChangeNote] = useState<string | null>(null);
   // 4옵을 3옵으로 잘못 저장하지 않게, 자동 판정이면 확인을 받는다.
   const [threeLineAssumed, setThreeLineAssumed] = useState(false);
@@ -372,6 +373,8 @@ export default function DiskOcrDialog({
   // 자동 인식은 화면이 바뀔 때만 돌린다. 같은 화면을 1초마다 다시 읽지 않는다.
   const lastAutoSampleRef = useRef<number[] | null>(null);
   const lastAutoAtRef = useRef(0);
+  const lastFrameChangeAtRef = useRef(0);
+  const lastSeenSampleRef = useRef<number[] | null>(null);
 
   /** 주 엔진만 미리 준비한다. 보조 엔진은 정말 필요할 때만 켜서 대기 시간을 줄인다. */
   const preloadEngines = () => {
@@ -433,10 +436,45 @@ export default function DiskOcrDialog({
   useEffect(() => {
     if (!open || !showAutoScan || !levelChangeOnly || (method !== 'camera' && method !== 'screen') || !camOn || !autoScan) return;
     const id = window.setInterval(() => {
+      if (method === 'screen' && videoRef.current && videoRef.current.videoWidth > 0) {
+        const sample = frameSample(videoRef.current);
+        const prev = lastSeenSampleRef.current;
+        if (prev && prev.length === sample.length) {
+          let sum = 0;
+          for (let i = 0; i < sample.length; i += 1) sum += Math.abs(sample[i] - prev[i]);
+          if (sum / sample.length >= 0.8) {
+            lastFrameChangeAtRef.current = Date.now();
+          }
+        } else {
+          lastFrameChangeAtRef.current = Date.now();
+        }
+        lastSeenSampleRef.current = sample;
+        // 15초 이상 화면이 그대로면 창이 바뀌었을 수 있다.
+        if (lastFrameChangeAtRef.current > 0 && Date.now() - lastFrameChangeAtRef.current > 15000) {
+          setMessage('화면이 15초 이상 바뀌지 않습니다. 창이 바뀌었으면 공유를 다시 시작하세요.');
+        }
+      }
       if (!busyRef.current) captureRef.current(true);
     }, 1000);
     return () => window.clearInterval(id);
   }, [open, showAutoScan, levelChangeOnly, method, camOn, autoScan]);
+
+  // 캡처할 창/화면이 바뀌면 공유를 중지하고 다시 시작한다.
+  useEffect(() => {
+    if (!open || method !== 'screen' || !camOn) {
+      prevCaptureSourceRef.current = selectedCaptureSource;
+      return;
+    }
+    if (prevCaptureSourceRef.current !== null && prevCaptureSourceRef.current !== selectedCaptureSource) {
+      void (async () => {
+        stopLive();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await startScreenShare();
+      })();
+    }
+    prevCaptureSourceRef.current = selectedCaptureSource;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCaptureSource, open, method, camOn]);
 
   const startCamera = async () => {
     stopLive();
@@ -873,9 +911,20 @@ export default function DiskOcrDialog({
         return;
       }
       setCamOn(true);
-      media.getVideoTracks()[0]?.addEventListener('ended', () => {
+      const track = media.getVideoTracks()[0];
+      track?.addEventListener('ended', () => {
         stopLive();
-        setMessage('화면 공유가 끝났습니다.');
+        setMessage('화면 공유가 끝났습니다. 창이 바뀌었으면 공유를 다시 시작하세요.');
+      });
+      track?.addEventListener('mute', () => {
+        setMessage('창이 숨겨졌거나 바뀌었습니다. 공유를 다시 시작하세요.');
+      });
+      track?.addEventListener('unmute', () => {
+        setMessage(
+          showAutoScan && autoScan
+            ? '화면 공유 중 · 디스크 화면이 바뀌면 자동으로 읽습니다.'
+            : '화면 공유 중 · 디스크 상세 화면을 보여 주세요.',
+        );
       });
       setMessage(
         showAutoScan && autoScan
