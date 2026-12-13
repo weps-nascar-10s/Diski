@@ -110,9 +110,10 @@ export function buildOcrVariants(
   for (const spec of specs) {
     const group: OcrCropVariantGroup = { id: spec.id, variants: [] };
     const { sx, sy, sw, sh } = cropPixels(width, height, spec);
-    // 긴 쪽을 2000px로 맞춘다. 큰 휴대폰 사진은 줄이고, 작은 크롭은 최대 4배까지 키운다.
-    // Paddle 인식 크롭도 2400px까지만 쓰므로 더 키워도 시간과 메모리만 늘어난다.
-    const scale = Math.min(4, Math.max(0.1, 2000 / Math.max(1, sw, sh)));
+    // 긴 쪽을 정밀 1700px, 빠른 읽기 1300px로 맞춘다. 작은 크롭은 최대 4배까지 키운다.
+    // 검출기는 이보다 큰 입력을 다시 줄이므로, 더 키워도 시간과 메모리만 늘어난다.
+    const maxSide = manual ? 1700 : 1300;
+    const scale = Math.min(4, Math.max(0.1, maxSide / Math.max(1, sw, sh)));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(sw * scale));
     canvas.height = Math.max(1, Math.round(sh * scale));

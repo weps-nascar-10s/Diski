@@ -245,7 +245,7 @@ export default function PerformanceCompareTab({
     <div className="stack">
       <Card
         title="디스크 비교"
-        subtitle="프리셋의 디스크 하나를 마이 디스크로 바꾼 뒤, 실제 전투 스탯과 강습전 피해 지수를 비교합니다."
+        subtitle="프리셋의 디스크 하나를 바꿔 피해를 비교합니다."
       >
         {options.length === 0 ? (
           <div className="stack">
@@ -276,7 +276,7 @@ export default function PerformanceCompareTab({
             {!multiMode ? (
               <>
             <div className="grid grid-2">
-              <Field label="비교할 프리셋" hint="딜러 4직군의 저장 프리셋과 현재 편집 중인 캐릭터를 고릅니다.">
+              <Field label="비교할 프리셋" hint="비교할 캐릭터를 고르세요.">
                 <select className="select" value={selected?.id ?? ''} onChange={(e) => setPresetId(e.target.value)}>
                   {options.map((option) => (
                     <option key={option.id} value={option.id}>
@@ -285,7 +285,7 @@ export default function PerformanceCompareTab({
                   ))}
                 </select>
               </Field>
-              <Field label="바꿀 디스크 번호" hint="같은 번호의 마이 디스크만 고를 수 있습니다.">
+              <Field label="바꿀 디스크 번호" hint="같은 번호만 고를 수 있습니다.">
                 <select className="select" value={slot} onChange={(e) => setSlot(Number(e.target.value))}>
                   {[1, 2, 3, 4, 5, 6].map((n) => (
                     <option key={n} value={n}>
@@ -297,7 +297,7 @@ export default function PerformanceCompareTab({
             </div>
 
             <div className="grid grid-2">
-              <Field label="교체할 마이 디스크" hint="A 원본 프리셋의 같은 번호 디스크를 B로 교체합니다.">
+              <Field label="교체할 마이 디스크" hint="바꿀 디스크를 고르세요.">
                 {candidates.length > 0 ? (
                   <select className="select" value={replacement?.id ?? ''} onChange={(e) => setReplacementId(e.target.value)}>
                     {candidates.map((disk) => (
@@ -311,7 +311,7 @@ export default function PerformanceCompareTab({
                   <div className="readonly-value">이 번호의 마이 디스크가 없습니다.</div>
                 )}
               </Field>
-              <Field label="적 방어력" hint="강습전 보스 방어력입니다. 기본 952.8, 방어력 절반 476.4.">
+              <Field label="적 방어력" hint="기본 952.8">
                 <select className="select" value={enemyDef} onChange={(e) => setEnemyDef(Number(e.target.value))}>
                   {ASSAULT_DEFENSES.map((def) => (
                     <option key={def} value={def}>
@@ -463,7 +463,7 @@ export default function PerformanceCompareTab({
             {multiMode ? (
               <div className="stack">
                 <div className="grid grid-2">
-                  <Field label="비교할 프리셋" hint="딜러 4직군의 저장 프리셋과 현재 편집 중인 캐릭터를 고릅니다.">
+                  <Field label="비교할 프리셋" hint="비교할 캐릭터를 고르세요.">
                     <select className="select" value={selected?.id ?? ''} onChange={(e) => setPresetId(e.target.value)}>
                       {options.map((option) => (
                         <option key={option.id} value={option.id}>
@@ -472,7 +472,7 @@ export default function PerformanceCompareTab({
                       ))}
                     </select>
                   </Field>
-                  <Field label="적 방어력" hint="강습전 보스 방어력입니다. 기본 952.8, 방어력 절반 476.4.">
+                  <Field label="적 방어력" hint="기본 952.8">
                     <select className="select" value={enemyDef} onChange={(e) => setEnemyDef(Number(e.target.value))}>
                       {ASSAULT_DEFENSES.map((def) => (
                         <option key={def} value={def}>

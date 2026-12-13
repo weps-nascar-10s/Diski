@@ -489,7 +489,7 @@ export default function PresetTab({
           </div>
 
           <div className="grid grid-2">
-            <Field label={`캐릭터 돌파 ${build.mindscape ?? 0}돌`} hint="0돌(명함)부터 6돌까지. 확인된 돌파 효과만 반영합니다.">
+            <Field label={`캐릭터 돌파 ${build.mindscape ?? 0}돌`} hint="0~6돌. 확인된 효과만 반영합니다.">
               <input
                 type="range"
                 min={0}
@@ -519,7 +519,7 @@ export default function PresetTab({
 
       <Card
         title="디스크 6개"
-        subtitle="세트는 디스크마다 고릅니다. 1~3번 주옵션과 강화 +15는 고정입니다."
+        subtitle="세트만 고르면 됩니다. +15 고정."
       >
         <div className="disk-grid">
           {disks.map((disk) => {
@@ -678,7 +678,7 @@ export default function PresetTab({
         }
       >
         <div className="grid grid-2" style={{ marginBottom: 8 }}>
-          <Field label="파티 방어력 감소 %" hint="Nicole 등 파티 버프로 깎는 적 방어력 감소입니다. 관통·방깎 효율표 자동 채우기에 쓴다.">
+          <Field label="파티 방어력 감소 %" hint="파티 버프로 깎는 방어력입니다.">
             <input
               type="number"
               className="input"
@@ -801,7 +801,7 @@ export default function PresetTab({
         }
       >
         <div className="stack">
-          <Field label="프리셋 이름" hint="비우면 캐릭터 이름을 씁니다. 직접 입력할 수 있습니다.">
+          <Field label="프리셋 이름" hint="비우면 캐릭터 이름을 씁니다.">
             <div className="row">
               <input
                 className="input"

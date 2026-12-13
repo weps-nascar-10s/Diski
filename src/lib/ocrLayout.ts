@@ -7,7 +7,7 @@
  * 대비해 중앙 크롭도 함께 사용한다.
  */
 export interface OcrCrop {
-  id: 'detail' | 'wide' | 'center' | 'camera';
+  id: 'detail' | 'meta' | 'wide' | 'center' | 'camera';
   label: string;
   /** 0~1 비율. x/y는 좌상단. */
   x: number;
@@ -24,6 +24,16 @@ export const SCREEN_DETAIL_CROP: OcrCrop = {
   y: 0.22,
   w: 0.28,
   h: 0.53,
+};
+
+/** 디스크 이름·번호·레벨이 있는 왼쪽 영역. 상세 패널 크롭에는 들어오지 않는다. */
+export const SCREEN_META_CROP: OcrCrop = {
+  id: 'meta',
+  label: '디스크 이름·번호·레벨',
+  x: 0.02,
+  y: 0.08,
+  w: 0.54,
+  h: 0.74,
 };
 
 /** UI 배율이 조금 다른 경우를 위한 여유 크롭. */
@@ -58,7 +68,7 @@ export const CAMERA_CROP: OcrCrop = {
 
 export function cropsFor(source: 'camera' | 'screen', aspect: number): OcrCrop[] {
   if (source === 'screen' && aspect >= 1.4) {
-    return [SCREEN_DETAIL_CROP, SCREEN_DETAIL_WIDE_CROP, SCREEN_CENTER_CROP];
+    return [SCREEN_DETAIL_CROP, SCREEN_META_CROP, SCREEN_DETAIL_WIDE_CROP, SCREEN_CENTER_CROP];
   }
   return source === 'screen' ? [SCREEN_CENTER_CROP] : [CAMERA_CROP];
 }

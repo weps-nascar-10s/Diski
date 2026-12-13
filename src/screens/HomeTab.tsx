@@ -3,7 +3,6 @@ import { Button } from '../components/ui';
 import type { Account } from '../lib/account';
 import {
   PresetIcon,
-  CalculatorIcon,
   MyDiskIcon,
   EnhanceIcon,
   CompareIcon,
@@ -18,16 +17,10 @@ const ACTIONS: {
   desc: string;
   tone: 'mint' | 'blue' | 'violet' | 'amber';
 }[] = [
-  { tab: 'disks', Icon: MyDiskIcon, title: '디스크 읽기', desc: '카메라 · 화면 공유 · 스크린샷', tone: 'mint' },
-  { tab: 'enhance', Icon: EnhanceIcon, title: '강화 확률', desc: '레벨이 오르면 자동 판단', tone: 'amber' },
-  { tab: 'preset', Icon: PresetIcon, title: '프리셋', desc: '캐릭터 · 디스크 6개 저장', tone: 'blue' },
-  { tab: 'compare', Icon: CompareIcon, title: '디스크 비교', desc: '교체 전후 피해 비교', tone: 'violet' },
-];
-
-const FLOW = [
-  { title: '디스크 화면 보이기', desc: '카메라 · 화면 공유 · 스크린샷', Icon: MyDiskIcon },
-  { title: '읽기 누르기', desc: '값이 자동으로 채워짐', Icon: CalculatorIcon },
-  { title: '확인하고 저장', desc: '틀린 값만 고치기', Icon: PresetIcon },
+  { tab: 'disks', Icon: MyDiskIcon, title: '디스크 읽기', desc: '사진으로 값을 채웁니다', tone: 'mint' },
+  { tab: 'enhance', Icon: EnhanceIcon, title: '강화 확률', desc: '다음 강화를 미리 봅니다', tone: 'amber' },
+  { tab: 'preset', Icon: PresetIcon, title: '프리셋', desc: '캐릭터 세팅을 저장합니다', tone: 'blue' },
+  { tab: 'compare', Icon: CompareIcon, title: '피해 비교', desc: '교체 전후를 비교합니다', tone: 'violet' },
 ];
 
 const GLOSSARY = [
@@ -52,48 +45,37 @@ export default function HomeTab({
     <div className="stack hub">
       <section className="hub-hero">
         <div className="hub-hero-text">
-          <span className="hub-eyebrow">DISKI · 젠레스 존 제로</span>
+          <span className="hub-eyebrow">젠레스 존 제로 · ZZZ 3.4</span>
           <h1 className="hub-title">
-            디스크, <em>읽고</em> 비교하세요
+            디스크 <em>계산기</em>
           </h1>
-          <p className="hub-sub">카메라로 비추고 버튼 한 번. 값을 자동으로 채워 드립니다.</p>
+          <p className="hub-sub">디스크를 읽으면 명중과 피해 차이를 바로 계산합니다.</p>
+          <div className="hub-steps" aria-label="사용 순서">
+            <span><b>1</b> 디스크 화면</span>
+            <i aria-hidden="true">→</i>
+            <span><b>2</b> 읽기</span>
+            <i aria-hidden="true">→</i>
+            <span><b>3</b> 저장</span>
+          </div>
           <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
             <Button variant="primary" onClick={() => onNavigate('disks')}>
-              디스크 읽기 시작
+              디스크 읽기
             </Button>
             <Button variant="ghost" onClick={() => onNavigate('preset')}>
-              프리셋 만들기
+              직접 입력
             </Button>
           </div>
         </div>
         <div className="hub-stats">
+          <button type="button" className="hub-stat" onClick={() => onNavigate('disks')}>
+            <b>{account.myDisks.length}</b>
+            <span>내 디스크</span>
+          </button>
           <button type="button" className="hub-stat" onClick={() => onNavigate('preset')}>
             <b>{account.presets.length}</b>
             <span>저장된 프리셋</span>
           </button>
-          <button type="button" className="hub-stat" onClick={() => onNavigate('disks')}>
-            <b>{account.myDisks.length}</b>
-            <span>마이 디스크</span>
-          </button>
         </div>
-      </section>
-
-      <section className="hub-card">
-        <h2 className="hub-card-title">3단계면 끝</h2>
-        <ol className="hub-flow">
-          {FLOW.map((step, index) => (
-            <li className="hub-flow-step" key={step.title}>
-              <span className="hub-flow-num">{index + 1}</span>
-              <span className="hub-flow-icon" aria-hidden="true">
-                <step.Icon />
-              </span>
-              <div>
-                <b>{step.title}</b>
-                <small>{step.desc}</small>
-              </div>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section className="hub-actions" aria-label="빠른 시작">
@@ -132,10 +114,6 @@ export default function HomeTab({
               </div>
             ))}
           </div>
-          <ul className="hub-notes">
-            <li>이미지는 기기 안에서만 읽습니다. 서버로 보내지 않습니다.</li>
-            <li>강화 횟수 합계는 레벨 ÷ 3과 같아야 합니다. +15는 5회입니다.</li>
-          </ul>
         </details>
       </section>
     </div>

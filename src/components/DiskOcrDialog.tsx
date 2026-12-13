@@ -7,7 +7,7 @@ import { normalizeDisk } from '../lib/build';
 import { buildOcrVariants } from '../lib/imagePrep';
 import { destroyPaddleOcr, getPaddleOcrService, paddleOcrRead } from '../lib/paddleOcr';
 import { mergeParseResults, parseOcrText } from '../lib/ocr';
-import { recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
+import { parseDiskMeta, recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
 import { inferInitialLines, maxRolls } from '../lib/hits';
 import { validateStatValue } from '../lib/validation/statValidator';
 import type { RecognizedDisk } from '../lib/recognition';
@@ -373,10 +373,10 @@ export default function DiskOcrDialog({
   const lastAutoSampleRef = useRef<number[] | null>(null);
   const lastAutoAtRef = useRef(0);
 
-  /** 읽기 전에 두 엔진을 미리 준비해 첫 읽기를 빠르게 한다. 실패는 읽을 때 다시 시도한다. */
+  /** 주 엔진만 미리 준비한다. 보조 엔진은 정말 필요할 때만 켜서 대기 시간을 줄인다. */
   const preloadEngines = () => {
-    void Promise.allSettled([getWorker(), getPaddleOcrService()]).then(([tess, paddle]) => {
-      if (tess.status === 'fulfilled' && paddle.status === 'fulfilled' && paddle.value) setEngineReady(true);
+    void getPaddleOcrService().then((paddle) => {
+      if (paddle) setEngineReady(true);
     });
   };
 
@@ -609,6 +609,7 @@ export default function DiskOcrDialog({
       // 크롭 id로 안전하게 고른다. 이전의 평평한 인덱스 추측은 제거했다.
       const byCrop = (id: string) => cropGroups.find((g) => g.id === id)?.variants ?? [];
       const detailVariants = byCrop('detail');
+      const metaVariants = byCrop('meta');
       const wideVariants = byCrop('wide');
       const centerVariants = byCrop('center');
       // 각 크롭의 첫 이미지(그레이스케일)를 기본 읽기 대상으로 쓴다.
@@ -642,7 +643,8 @@ export default function DiskOcrDialog({
         return { text, parsed: mergeParseResults(parses) };
       };
       const isComplete = (parsed: ReturnType<typeof parseOcrText> | null | undefined) => {
-        if (!parsed || parsed.rows.length < 4 || parsed.mainCandidate == null) return false;
+        // 3줄 디스크(+15에서 부옵션 3줄)도 정상이다. 2줄 이하만 부족으로 본다.
+        if (!parsed || parsed.rows.length < 3 || parsed.mainCandidate == null) return false;
         if (parsed.mainCandidate.needsReview || parsed.mainCandidate.confidence < 0.8) return false;
         return parsed.rows.every((row) => {
           // 흔들리거나 실제 롤 값이 아닌 수치가 있으면 보조 엔진으로 한 번 더 확인한다.
@@ -706,34 +708,49 @@ export default function DiskOcrDialog({
           if (result.status === 'fulfilled' && result.value) parts.push(result.value);
         }
       } else {
-        // 빠른 읽기: 상세 크롭과 넓은 크롭을 함께 읽는다. 한쪽이 값을 잘라도 다른 쪽이 채운다.
-        const first = await raceTimeout(
-          Promise.allSettled([paddleTask(baseVariants.slice(0, 2))]).then((results) => results[0]),
-          limit,
-        );
-        if (runSeqRef.current !== runId) return false;
-        if (first === TIMEOUT) return failSlow();
-        if (first.status === 'fulfilled' && first.value) parts.push(first.value);
-        let complete = first.status === 'fulfilled' && isComplete(first.value?.parsed);
-        // 빠른 읽기가 부족하면 세 번째 크롭(중앙)으로 한 번 더 찾는다.
-        if (!complete && baseVariants[2]) {
-          const rescue = await raceTimeout(
-            Promise.allSettled([paddleTask([baseVariants[2]])]).then((results) => results[0]),
+        // 빠른 읽기: 상세 패널 한 장부터 읽는다. 작은 글자를 키워 읽으므로 빠르고 정확하다.
+        const readQuick = async (input: string | undefined) => {
+          if (!input) return;
+          const result = await raceTimeout(
+            Promise.allSettled([paddleTask([input])]).then((results) => results[0]),
             limit,
           );
+          if (runSeqRef.current !== runId) return;
+          if (result === TIMEOUT) return failSlow();
+          if (result.status === 'fulfilled' && result.value) parts.push(result.value);
+        };
+        await readQuick(detailVariants[0] ?? baseVariants[0]);
+        if (runSeqRef.current !== runId) return false;
+        // 번호·레벨은 오른쪽 패널 밖에 있다. 못 읽었으면 왼쪽 영역을 한 번 더 읽는다.
+        const initialMeta = parseDiskMeta(parts.map((part) => part.text).join('\n'));
+        if (metaVariants[0] && (initialMeta.slot == null || (initialMeta.level == null && forceLevel == null))) {
+          await readQuick(metaVariants[0]);
           if (runSeqRef.current !== runId) return false;
-          if (rescue !== TIMEOUT && rescue.status === 'fulfilled' && rescue.value) {
-            parts.push(rescue.value);
-            complete = isComplete(mergeParseResults(parts.map((part) => part.parsed)));
-          }
+        }
+        let mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
+        let complete = isComplete(mergedSoFar);
+        // 그래도 부족하면 넓은 크롭, 중앙 크롭 순서로 한 번씩만 더 본다.
+        if (!complete) {
+          await readQuick(wideVariants[0]);
+          if (runSeqRef.current !== runId) return false;
+          mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
+          complete = isComplete(mergedSoFar);
         }
         if (!complete) {
+          await readQuick(centerVariants[0]);
+          if (runSeqRef.current !== runId) return false;
+          mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
+          complete = isComplete(mergedSoFar);
+        }
+        // 보조 엔진은 주 엔진이 부옵션을 하나도 못 읽었을 때만 쓴다. 확인은 사용자가 한다.
+        if (mergedSoFar.rows.length === 0) {
           const second = await raceTimeout(
             Promise.allSettled([tessTask()]).then((results) => results[0]),
             limit,
           );
           if (runSeqRef.current !== runId) return false;
-          if (second !== TIMEOUT && second.status === 'fulfilled' && second.value) parts.push(second.value);
+          if (second === TIMEOUT) return failSlow();
+          if (second.status === 'fulfilled' && second.value) parts.push(second.value);
         }
       }
       if (parts.length === 0) throw new Error('글자를 읽지 못했습니다.');

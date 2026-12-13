@@ -215,6 +215,8 @@ interface NumberInfo {
   value: number;
   hasPercent: boolean;
   corrected: boolean;
+  /** '0012'처럼 앞자리를 놓쳐 0이 붙은 숫자. 값을 그대로 믿으면 안 된다. */
+  leadingZero: boolean;
 }
 
 function parseNumber(line: string): NumberInfo | null {
@@ -227,7 +229,9 @@ function parseNumber(line: string): NumberInfo | null {
     : Number(raw.replace(',', '.'));
   if (!Number.isFinite(value)) return null;
   const hasPercent = Boolean(m[2]);
-  return { value, hasPercent, corrected: false };
+  // 소수('0.5')가 아니라 정수 앞에 0이 더 붙은 경우만 표시한다.
+  const leadingZero = /^0\d/.test(raw.replace(/[.,]/g, ''));
+  return { value, hasPercent, corrected: false, leadingZero };
 }
 
 /** 옵션별 상한을 넘는 값은 소수점 누락으로 보고 10으로 나눈다(검토 필요 표시). */
@@ -401,7 +405,10 @@ export function parseOcrText(
     // 부옵션 상한을 넘어야 주옵션 후보다. 1.05는 읽기 오차 허용이다.
     const mainLike = isSub && maxSub != null && canBeMain && value > maxSub * 1.05;
     const fixedBase = isSub && !mainLike ? fixDecimal(statId, value, num.hasPercent) : { value, corrected: false };
-    const fixed = { value: fixedBase.value, corrected: fixedBase.corrected || decimalFixed };
+    const fixed = {
+      value: fixedBase.value,
+      corrected: fixedBase.corrected || decimalFixed || num.leadingZero,
+    };
     const finalValue = fixed.value;
     const type = resolveType(statId, finalValue, num.hasPercent, name.percentHint);
     const numberScore = num.hasPercent ? 1 : name.percentHint === false ? 1 : 0.85;
@@ -418,6 +425,7 @@ export function parseOcrText(
 
     const reasons: string[] = [];
     if (type.reason) reasons.push(type.reason);
+    if (num.leadingZero) reasons.push('앞자리 숫자를 놓쳤을 수 있습니다 — 값을 확인하세요');
     if (decimalFixed) reasons.push('소수점 위치를 보정했습니다');
     if (unitFixed) reasons.push('단위를 값에 맞게 보정했습니다');
     if (reasons.length) reasons.push('확인 필요');
@@ -441,8 +449,9 @@ export function parseOcrText(
 
     if (!isSub || mainLike) {
       if (mainLike) {
-        row.reason = '부옵션 범위를 넘는 수치 — 주옵션 후보로 분류';
-        row.needsReview = false;
+        row.reason = `${row.reason ? `${row.reason} · ` : ''}부옵션 범위를 넘는 수치 — 주옵션 후보로 분류`;
+        // 앞자리를 놓친 숫자는 주옵션이어도 그대로 믿지 않는다.
+        if (!num.leadingZero) row.needsReview = false;
       }
       if (!mainCandidate || row.confidence >= mainCandidate.confidence) mainCandidate = row;
       return;

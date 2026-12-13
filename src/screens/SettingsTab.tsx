@@ -204,7 +204,7 @@ export default function SettingsTab({
         <div className="stack">
           <Toggle
             label="간단 모드 (초보자 추천)"
-            hint="홈 · 프리셋 · 목표 명중 설정 · 강화도우미 · 설정만 보입니다."
+            hint="명중 계산의 고급 설정을 숨기고, 목표는 자동으로 맞춥니다."
             checked={settings.simpleMode}
             onChange={(value) => patchSettings({ simpleMode: value })}
           />
@@ -280,7 +280,7 @@ export default function SettingsTab({
         </Field>
       </Card>
 
-      <Card title="디스크 읽기" subtitle="읽기 방식과 자동 인식은 강화도우미에서 바꿉니다.">
+      <Card title="디스크 읽기" subtitle="읽기 방식과 자동 인식은 강화 확률에서 바꿉니다.">
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <Button size="sm" onClick={() => onNavigate('enhance')}>
             강화도우미로 가기

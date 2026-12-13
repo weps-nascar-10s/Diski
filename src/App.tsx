@@ -21,15 +21,15 @@ import {
 
 type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'compare' | 'settings';
 
-const SIMPLE_TABS = new Set<TabId>(['home', 'preset', 'calc', 'enhance', 'settings']);
+const SIMPLE_TABS = new Set<TabId>(['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'settings']);
 
 const TABS: { id: TabId; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'home', label: '홈', Icon: HomeIcon },
   { id: 'preset', label: '프리셋', Icon: PresetIcon },
-  { id: 'calc', label: '목표 명중 설정', Icon: CalculatorIcon },
+  { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
   { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
-  { id: 'enhance', label: '강화도우미', Icon: EnhanceIcon },
-  { id: 'compare', label: '디스크 비교', Icon: CompareIcon },
+  { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
+  { id: 'compare', label: '피해 비교', Icon: CompareIcon },
   { id: 'settings', label: '설정', Icon: SettingsIcon },
 ];
 
@@ -310,7 +310,9 @@ export default function App() {
             }}
           />
         ) : null}
-        {tab === 'calc' ? <CalculatorTab account={account} onChange={patch} /> : null}
+        {tab === 'calc' ? (
+          <CalculatorTab account={account} onChange={patch} onNavigate={(next) => setTab(next as TabId)} />
+        ) : null}
         {tab === 'disks' ? (
           <MyDisksTab
             account={account}

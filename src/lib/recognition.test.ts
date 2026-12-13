@@ -330,6 +330,19 @@ describe('공통 디스크 인식 엔진', () => {
     expect(exact.substats.reduce((sum, s) => sum + s.rolls, 0)).toBe(6);
   });
 
+  it('앞자리를 놓친 0012 같은 숫자는 확인 필요로 남긴다', () => {
+    const parsed = parseOcrText('4번\n+15\nHP 0012');
+    const row = parsed.rows.find((r) => r.statId === 'hpFlat');
+    expect(row?.value).toBe(12);
+    expect(row?.needsReview).toBe(true);
+    expect(row?.reason).toContain('앞자리');
+
+    const main = parseOcrText('4번\n+15\nHP 02200').mainCandidate;
+    expect(main?.value).toBe(2200);
+    expect(main?.needsReview).toBe(true);
+    expect(main?.reason).toContain('앞자리');
+  });
+
   it('1S·9O처럼 끝 글자를 잘못 읽은 수치를 복원한다', () => {
     const fifteen = parseOcrText('4번\n+15\n치명타 피해 48%\n방어력 1S');
     expect(fifteen.rows.find((r) => r.statId === 'defFlat')?.value).toBe(15);
