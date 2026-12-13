@@ -58,8 +58,8 @@ export async function getPaddleOcrService(): Promise<PaddleOcrService | null> {
       recognition: {
         // UI 멈춤 없이 속도를 올린다.
         mainThreadYieldMs: 0,
-        // 작은 글자 인식률을 올린다.
-        imageHeight: 64,
+        // 모델이 48px 높이로 학습되었으므로 48로 고정한다.
+        imageHeight: 48,
         // 배치 인식으로 속도를 올린다.
         recBatchSize: 6,
         // 큰 이미지도 처리한다.
