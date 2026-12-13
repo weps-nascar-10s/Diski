@@ -1,17 +1,40 @@
 /**
  * ZZZ 드라이브 디스크 상세 화면의 OCR 영역.
  *
- * 측정한 1920x1080 화면 기준:
- * - 세트 이름: x246 y204 w254 h42
- * - 디스크 번호: x240 y310 w64 h64
- * - 강화 레벨: x908 y534 w164 h56
- * - 주옵션: x874 y324 w406 h46
- * - 부옵션 4줄: x874 y416 w826 h92
+ * 기준 해상도: 1920 × 1080. 아래 좌표는 그 기준 화면의 px 값이다.
+ * 실제 캡처 해상도가 달라도 cropPixels()가 비율로 변환한다.
  *
- * 전체 화면 대신 위 요소만 최소 영역으로 잘라 읽는다.
+ * 이번 지시서의 9개 영역:
+ * - 세트 이름: 215, 180, 212, 29
+ * - 디스크 번호: 224, 278, 18, 27
+ * - 강화 레벨: 842, 469, 31, 30
+ * - 주옵션 종류: 762, 286, 48, 23
+ * - 주옵션 수치: 1030, 285, 57, 25
+ * - 부옵션 1~4: 748/1107, 359/400, 350, 35
+ *
+ * 전체 화면을 OCR에 전달하지 않고, 필요한 요소만 잘라 읽는다.
  */
+
+export const BASE_OCR_WIDTH = 1920;
+export const BASE_OCR_HEIGHT = 1080;
+
 export interface OcrCrop {
-  id: 'detail' | 'meta' | 'header' | 'wide' | 'center' | 'camera';
+  id:
+    | 'detail'
+    | 'meta'
+    | 'header'
+    | 'wide'
+    | 'center'
+    | 'camera'
+    | 'setName'
+    | 'slot'
+    | 'level'
+    | 'mainName'
+    | 'mainValue'
+    | 'sub1'
+    | 'sub2'
+    | 'sub3'
+    | 'sub4';
   label: string;
   /** 0~1 비율. x/y는 좌상단. */
   x: number;
@@ -20,35 +43,83 @@ export interface OcrCrop {
   h: number;
 }
 
-/** 왼쪽 목록의 세트 이름 + 디스크 번호 (240,204 기준, 패딩 24px). */
-export const SCREEN_META_CROP: OcrCrop = {
-  id: 'meta',
-  label: '세트 이름·디스크 번호(목록)',
-  x: 0.1125,
-  y: 0.1667,
-  w: 0.1604,
-  h: 0.2019,
+/** px 좌표를 0~1 비율로 바꾼다. */
+function px(x: number, y: number, w: number, h: number): Pick<OcrCrop, 'x' | 'y' | 'w' | 'h'> {
+  return {
+    x: x / BASE_OCR_WIDTH,
+    y: y / BASE_OCR_HEIGHT,
+    w: w / BASE_OCR_WIDTH,
+    h: h / BASE_OCR_HEIGHT,
+  };
+}
+
+/** 세트 이름 영역. */
+export const OCR_SET_NAME_CROP: OcrCrop = {
+  id: 'setName',
+  label: '세트 이름',
+  ...px(215, 180, 212, 29),
 };
 
-/** 오른쪽 상세 패널의 주옵션 + 부옵션 4줄 (874,324 기준, 패딩 24px). */
-export const SCREEN_DETAIL_CROP: OcrCrop = {
-  id: 'detail',
-  label: '주옵션·부옵션',
-  x: 0.4427,
-  y: 0.2778,
-  w: 0.4552,
-  h: 0.2148,
+/** 디스크 번호(육각형 안의 숫자) 영역. */
+export const OCR_SLOT_CROP: OcrCrop = {
+  id: 'slot',
+  label: '디스크 번호',
+  ...px(224, 278, 18, 27),
 };
 
-/** 강화 레벨만 따로 읽는다 (908,534 기준, 패딩 24px). */
-export const SCREEN_HEADER_CROP: OcrCrop = {
-  id: 'header',
+/** 강화 레벨 숫자 영역. */
+export const OCR_LEVEL_CROP: OcrCrop = {
+  id: 'level',
   label: '강화 레벨',
-  x: 0.4604,
-  y: 0.4722,
-  w: 0.1104,
-  h: 0.0963,
+  ...px(842, 469, 31, 30),
 };
+
+/** 주옵션 종류 영역. */
+export const OCR_MAIN_NAME_CROP: OcrCrop = {
+  id: 'mainName',
+  label: '주옵션 종류',
+  ...px(762, 286, 48, 23),
+};
+
+/** 주옵션 수치 영역. */
+export const OCR_MAIN_VALUE_CROP: OcrCrop = {
+  id: 'mainValue',
+  label: '주옵션 수치',
+  ...px(1030, 285, 57, 25),
+};
+
+/** 부옵션 1 (좌측 상단). */
+export const OCR_SUB1_CROP: OcrCrop = {
+  id: 'sub1',
+  label: '부옵션 1',
+  ...px(748, 359, 350, 35),
+};
+
+/** 부옵션 2 (우측 상단). */
+export const OCR_SUB2_CROP: OcrCrop = {
+  id: 'sub2',
+  label: '부옵션 2',
+  ...px(1107, 359, 350, 35),
+};
+
+/** 부옵션 3 (좌측 하단). */
+export const OCR_SUB3_CROP: OcrCrop = {
+  id: 'sub3',
+  label: '부옵션 3',
+  ...px(748, 400, 350, 35),
+};
+
+/** 부옵션 4 (우측 하단). */
+export const OCR_SUB4_CROP: OcrCrop = {
+  id: 'sub4',
+  label: '부옵션 4',
+  ...px(1107, 400, 350, 35),
+};
+
+// 기존 이름으로도 접근할 수 있게 둔다(호환).
+export const SCREEN_META_CROP: OcrCrop = OCR_SET_NAME_CROP;
+export const SCREEN_DETAIL_CROP: OcrCrop = OCR_SUB1_CROP;
+export const SCREEN_HEADER_CROP: OcrCrop = OCR_LEVEL_CROP;
 
 /** UI 배율이 조금 다른 경우를 위한 여유 크롭 (주옵션·부옵션·레벨 전체). */
 export const SCREEN_DETAIL_WIDE_CROP: OcrCrop = {
@@ -80,11 +151,55 @@ export const CAMERA_CROP: OcrCrop = {
   h: 0.84,
 };
 
+export const SCREEN_OCR_CROPS: OcrCrop[] = [
+  OCR_SET_NAME_CROP,
+  OCR_SLOT_CROP,
+  OCR_LEVEL_CROP,
+  OCR_MAIN_NAME_CROP,
+  OCR_MAIN_VALUE_CROP,
+  OCR_SUB1_CROP,
+  OCR_SUB2_CROP,
+  OCR_SUB3_CROP,
+  OCR_SUB4_CROP,
+];
+
+// 호환 별칭.
+export const SCREEN_SET_NAME_CROP = OCR_SET_NAME_CROP;
+export const SCREEN_SLOT_CROP = OCR_SLOT_CROP;
+export const SCREEN_LEVEL_CROP = OCR_LEVEL_CROP;
+export const SCREEN_MAIN_NAME_CROP = OCR_MAIN_NAME_CROP;
+export const SCREEN_MAIN_VALUE_CROP = OCR_MAIN_VALUE_CROP;
+export const SCREEN_SUB1_CROP = OCR_SUB1_CROP;
+export const SCREEN_SUB2_CROP = OCR_SUB2_CROP;
+export const SCREEN_SUB3_CROP = OCR_SUB3_CROP;
+export const SCREEN_SUB4_CROP = OCR_SUB4_CROP;
+export const SCREEN_SUBSTAT_CROPS = [OCR_SUB1_CROP, OCR_SUB2_CROP, OCR_SUB3_CROP, OCR_SUB4_CROP];
+
 export function cropsFor(source: 'camera' | 'screen', aspect: number): OcrCrop[] {
   if (source === 'screen' && aspect >= 1.4) {
-    return [SCREEN_DETAIL_CROP, SCREEN_HEADER_CROP, SCREEN_META_CROP, SCREEN_DETAIL_WIDE_CROP, SCREEN_CENTER_CROP];
+    return [...SCREEN_OCR_CROPS, SCREEN_DETAIL_WIDE_CROP, SCREEN_CENTER_CROP];
   }
   return source === 'screen' ? [SCREEN_CENTER_CROP] : [CAMERA_CROP];
+}
+
+/**
+ * UI 배율이 달라진 경우 좌표를 보정한다.
+ * uiScale이 1이면 그대로, origin은 상세 창 좌상단(0~1)이다.
+ */
+export function adjustCropForUiScale(
+  crop: OcrCrop,
+  uiScale: number,
+  originX = 0,
+  originY = 0,
+): OcrCrop {
+  const scale = Number.isFinite(uiScale) && uiScale > 0 ? uiScale : 1;
+  return {
+    ...crop,
+    x: originX + crop.x * scale,
+    y: originY + crop.y * scale,
+    w: crop.w * scale,
+    h: crop.h * scale,
+  };
 }
 
 export function cropPixels(

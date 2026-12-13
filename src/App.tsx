@@ -21,17 +21,36 @@ import {
 
 type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'compare' | 'settings';
 
-const SIMPLE_TABS = new Set<TabId>(['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'settings']);
+// APK(네이티브) 환경에서는 강화 확률 탭을 숨긴다.
+const isNativePlatform =
+  typeof window !== 'undefined' && !!(window as any).Capacitor?.isNativePlatform?.();
 
-const TABS: { id: TabId; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'home', label: '홈', Icon: HomeIcon },
-  { id: 'preset', label: '프리셋', Icon: PresetIcon },
-  { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
-  { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
-  { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
-  { id: 'compare', label: '피해 비교', Icon: CompareIcon },
-  { id: 'settings', label: '설정', Icon: SettingsIcon },
-];
+const SIMPLE_TABS = new Set<TabId>(
+  isNativePlatform
+    ? ['home', 'preset', 'calc', 'disks', 'compare', 'settings']
+    : ['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'settings'],
+);
+
+const TABS: { id: TabId; label: string; Icon: React.ComponentType<{ className?: string }> }[] = (
+  isNativePlatform
+    ? [
+        { id: 'home', label: '홈', Icon: HomeIcon },
+        { id: 'preset', label: '프리셋', Icon: PresetIcon },
+        { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
+        { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
+        { id: 'compare', label: '피해 비교', Icon: CompareIcon },
+        { id: 'settings', label: '설정', Icon: SettingsIcon },
+      ]
+    : [
+        { id: 'home', label: '홈', Icon: HomeIcon },
+        { id: 'preset', label: '프리셋', Icon: PresetIcon },
+        { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
+        { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
+        { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
+        { id: 'compare', label: '피해 비교', Icon: CompareIcon },
+        { id: 'settings', label: '설정', Icon: SettingsIcon },
+      ]
+);
 
 const AUTOSAVE_KEY = 'diski.autosave';
 const LAST_VIEW_KEY = 'diski.lastView.v1';

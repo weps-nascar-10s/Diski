@@ -180,6 +180,9 @@ export default function DiskEnhanceTab({
 
   return (
     <div className="stack">
+      <div className="hint-box" style={{ margin: 0 }}>
+        <b>권장 환경: 컴퓨터 exe 또는 웹</b> · 강화 확률은 화면 공유로 빠르게 읽습니다. 안드로이드 APK에서는 지원하지 않습니다.
+      </div>
       <Card title="디스크 읽기" subtitle="디스크 상세를 비추고 읽기를 누르세요.">
         <Button variant="primary" onClick={() => openRead('screen')}>
           화면 공유로 읽기

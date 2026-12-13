@@ -5,6 +5,7 @@ import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { SUBSTAT_IDS, substatLabel, substatMeta } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
 import { buildOcrVariants } from '../lib/imagePrep';
+import { CAMERA_CROP, SCREEN_OCR_CROPS, type OcrCrop } from '../lib/ocrLayout';
 import { destroyPaddleOcr, getPaddleOcrService, paddleOcrRead } from '../lib/paddleOcr';
 import { mergeParseResults, parseOcrText } from '../lib/ocr';
 import { parseDiskMeta, recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
@@ -289,6 +290,28 @@ export function ReadMethodGrid({
   );
 }
 
+/** 미리보기 위에 인식 영역을 점선으로 표시한다. */
+function CropOverlay({ crops }: { crops: OcrCrop[] }) {
+  return (
+    <div className="crop-overlay" aria-hidden="true">
+      {crops.map((crop) => (
+        <div
+          key={crop.id}
+          className="crop-box"
+          style={{
+            left: `${crop.x * 100}%`,
+            top: `${crop.y * 100}%`,
+            width: `${crop.w * 100}%`,
+            height: `${crop.h * 100}%`,
+          }}
+        >
+          <span className="crop-label">{crop.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function DiskOcrDialog({
   open,
   slot,
@@ -563,10 +586,19 @@ export default function DiskOcrDialog({
         next.mainStat === preview.mainStat &&
         (!next.setId || !preview.setId || next.setId === preview.setId)
       : false;
-    // 자동 인식 모드: 레벨이 오를 때만 갱신한다.
+    // 강화확률 자동 인식: 15레벨이면 더 진행하지 않는다.
+    if (auto && next.level === 15 && (!preview || preview.level === 15)) {
+      setMessage('15레벨입니다. 강화가 끝났습니다.');
+      return;
+    }
+    // 자동 인식 모드: 레벨이 오르지 않았거나 같은 레벨이면 건너뛴다.
     if (auto && preview && !force && sameDisk && next.level <= preview.level) {
       setMessage(`현재 +${preview.level}. 강화하면 자동으로 다시 읽습니다.`);
       return;
+    }
+    // 자동 인식에서 같은 디스크의 레벨이 올랐으면 부옵션만 갱신한다 (세트·번호·주옵션 유지).
+    if (auto && preview && !force && sameDisk && next.level > preview.level) {
+      next = { ...preview, level: next.level, substats: next.substats, initialLines: next.initialLines };
     }
     // 레벨 숫자가 정확히 읽혔고 이전보다 올랐을 때만 부옵션 변화를 비교한다.
     let changeText = '';
@@ -655,9 +687,15 @@ export default function DiskOcrDialog({
       );
       // 크롭 id로 안전하게 고른다. 이전의 평평한 인덱스 추측은 제거했다.
       const byCrop = (id: string) => cropGroups.find((g) => g.id === id)?.variants ?? [];
-      const detailVariants = byCrop('detail');
-      const headerVariants = byCrop('header');
-      const metaVariants = byCrop('meta');
+      const setNameVariants = byCrop('setName');
+      const slotVariants = byCrop('slot');
+      const levelVariants = byCrop('level');
+      const mainNameVariants = byCrop('mainName');
+      const mainValueVariants = byCrop('mainValue');
+      const sub1Variants = byCrop('sub1');
+      const sub2Variants = byCrop('sub2');
+      const sub3Variants = byCrop('sub3');
+      const sub4Variants = byCrop('sub4');
       const wideVariants = byCrop('wide');
       const centerVariants = byCrop('center');
       // 각 크롭의 첫 이미지(그레이스케일)를 기본 읽기 대상으로 쓴다.
@@ -667,29 +705,59 @@ export default function DiskOcrDialog({
       const psmList = precise ? [4, 6, 11] : [4, 6];
       // 모든 크롭의 그레이스케일 (빠른/정밀 구분 없이 모든 변형 사용).
       const tessVariants = baseVariants.filter((v): v is string => Boolean(v));
-      // Paddle: 상세 크롭의 모든 변형 + 나머지 크롭의 그레이스케일.
-      const paddleInputs = [
-        ...detailVariants,
-        ...headerVariants.slice(0, 1),
-        ...metaVariants.slice(0, 1),
-        ...cropGroups.filter((g) => g.id !== 'detail' && g.id !== 'meta' && g.id !== 'header').map((g) => g.variants[0]),
-      ].filter((v): v is string => Boolean(v));
+      // Paddle: 각 요소 크롭의 변형을 읽는다. 빠른 읽기는 첫 변형만, 정밀 읽기는 모든 변형을 읽는다.
+      const individualGroups = [
+        { id: 'setName', variants: setNameVariants },
+        { id: 'slot', variants: slotVariants },
+        { id: 'level', variants: levelVariants },
+        { id: 'mainName', variants: mainNameVariants },
+        { id: 'mainValue', variants: mainValueVariants },
+        { id: 'sub1', variants: sub1Variants },
+        { id: 'sub2', variants: sub2Variants },
+        { id: 'sub3', variants: sub3Variants },
+        { id: 'sub4', variants: sub4Variants },
+      ];
+      const paddleInputs = precise
+        ? [
+            ...individualGroups.flatMap((g) =>
+              g.variants.map((dataUrl) => ({ id: g.id, dataUrl })),
+            ),
+            ...wideVariants.slice(0, 1).map((dataUrl) => ({ id: 'wide', dataUrl })),
+            ...centerVariants.slice(0, 1).map((dataUrl) => ({ id: 'center', dataUrl })),
+          ]
+        : [
+            ...individualGroups
+              .map((g) => (g.variants[0] ? { id: g.id, dataUrl: g.variants[0] } : null))
+              .filter((v): v is { id: string; dataUrl: string } => Boolean(v)),
+            ...wideVariants.slice(0, 1).map((dataUrl) => ({ id: 'wide', dataUrl })),
+            ...centerVariants.slice(0, 1).map((dataUrl) => ({ id: 'center', dataUrl })),
+          ];
 
+      const transformCropText = (id: string, raw: string): string => {
+        const trimmed = raw.trim();
+        if (id === 'slot' && /^\d{1,2}$/.test(trimmed)) return `${trimmed}번`;
+        if (id === 'level' && /^\d{1,2}$/.test(trimmed)) return `+${trimmed}`;
+        return raw;
+      };
       // 주 엔진은 PaddleOCR, 보조 엔진은 Tesseract다.
       // 빠른 읽기는 Paddle 결과가 충분하면 Tesseract를 건너뛴다.
       // 정밀 읽기는 보정 이미지를 모두 읽어 값을 투표한다.
       // 원본 전체 화면은 캐릭터 스탯 같은 다른 글자를 섞을 수 있어 넣지 않는다.
-      // 상세 패널 크롭만 읽어 속도와 정확도를 함께 올린다.
-      const paddleTask = async (inputs: string[]) => {
-        const unique = Array.from(new Set(inputs));
+      // 각 요소 크롭만 읽어 속도와 정확도를 함께 올린다.
+      const paddleTask = async (inputs: { id: string; dataUrl: string }[]) => {
+        const uniqueMap = new Map<string, string>();
+        for (const input of inputs) uniqueMap.set(input.dataUrl, input.id);
+        const unique = [...uniqueMap.entries()].map(([dataUrl, id]) => ({ id, dataUrl }));
         // 여러 크롭/변형을 동시에 읽어 속도를 올린다.
-        const readings = await Promise.all(unique.map((input) => paddleOcrRead(input)));
+        const readings = await Promise.all(unique.map((input) => paddleOcrRead(input.dataUrl)));
         const parses = [];
         let text = '';
-        for (const reading of readings) {
+        for (let i = 0; i < readings.length; i += 1) {
+          const reading = readings[i];
           if (!reading) continue;
-          text += `\n${reading.text}`;
-          parses.push(parseOcrText(reading.text, { mainStat: null }));
+          const rawText = transformCropText(unique[i].id, reading.text);
+          text += `\n${rawText}`;
+          parses.push(parseOcrText(rawText, { mainStat: null }));
         }
         if (!parses.length) return null;
         return { text, parsed: mergeParseResults(parses) };
@@ -706,6 +774,9 @@ export default function DiskOcrDialog({
         });
       };
 
+      const tessVariantItems = cropGroups
+        .map((g) => (g.variants[0] ? { id: g.id, dataUrl: g.variants[0] } : null))
+        .filter((v): v is { id: string; dataUrl: string } => Boolean(v));
       const tessTask = async () => {
         const worker = await getWorker();
         const parses = [];
@@ -716,9 +787,9 @@ export default function DiskOcrDialog({
           } catch {
             // 지원하지 않는 버전은 무시한다.
           }
-          for (const variant of tessVariants) {
-            const result = await worker.recognize(variant);
-            const raw = result.data?.text ?? '';
+          for (const item of tessVariantItems) {
+            const result = await worker.recognize(item.dataUrl);
+            const raw = transformCropText(item.id, result.data?.text ?? '');
             rawAll += `\n${raw}`;
             parses.push(parseOcrText(raw, { mainStat: null }));
           }
@@ -761,7 +832,7 @@ export default function DiskOcrDialog({
         }
       } else {
         // 빠른 읽기: PaddleOCR + Tesseract를 동시에 돌려 정확도와 속도를 모두 확보한다.
-        const readQuick = async (input: string | undefined) => {
+        const readQuick = async (input: { id: string; dataUrl: string } | undefined) => {
           if (!input) return;
           const result = await raceTimeout(
             Promise.allSettled([paddleTask([input])]).then((results) => results[0]),
@@ -771,12 +842,12 @@ export default function DiskOcrDialog({
           if (result === TIMEOUT) return failSlow();
           if (result.status === 'fulfilled' && result.value) parts.push(result.value);
         };
-        // 1단계: 상세 패널 + 헤더 + 메타 영역을 동시에 읽는다.
-        await Promise.all([
-          readQuick(detailVariants[0] ?? baseVariants[0]),
-          headerVariants[0] ? readQuick(headerVariants[0]) : Promise.resolve(),
-          metaVariants[0] ? readQuick(metaVariants[0]) : Promise.resolve(),
-        ]);
+        // 1단계: 9개 요소 영역을 동시에 읽는다.
+        await Promise.all(
+          individualGroups.map((g) =>
+            g.variants[0] ? readQuick({ id: g.id, dataUrl: g.variants[0] }) : Promise.resolve(),
+          ),
+        );
         if (runSeqRef.current !== runId) return false;
         let mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
         let complete = isComplete(mergedSoFar);
@@ -785,8 +856,8 @@ export default function DiskOcrDialog({
           // 2단계: 부족하면 넓은 크롭 + 중앙 크롭을 동시에 읽는다.
           if (!complete) {
             await Promise.all([
-              wideVariants[0] ? readQuick(wideVariants[0]) : Promise.resolve(),
-              centerVariants[0] ? readQuick(centerVariants[0]) : Promise.resolve(),
+              wideVariants[0] ? readQuick({ id: 'wide', dataUrl: wideVariants[0] }) : Promise.resolve(),
+              centerVariants[0] ? readQuick({ id: 'center', dataUrl: centerVariants[0] }) : Promise.resolve(),
             ]);
             if (runSeqRef.current !== runId) return false;
             mergedSoFar = mergeParseResults(parts.map((part) => part.parsed));
@@ -803,7 +874,9 @@ export default function DiskOcrDialog({
         // 4단계: 정확도 우선 모드에서만 모든 변형을 읽는다.
         if (accuracyMode && !isComplete(mergeParseResults(parts.map((part) => part.parsed)))) {
           await Promise.all(
-            detailVariants.slice(1).map((v) => readQuick(v)),
+            individualGroups.flatMap((g) =>
+              g.variants.slice(1).map((v) => readQuick({ id: g.id, dataUrl: v })),
+            ),
           );
           if (runSeqRef.current !== runId) return false;
         }
@@ -1256,19 +1329,17 @@ export default function DiskOcrDialog({
                         autoPlay
                         style={{ display: camOn ? 'block' : 'none' }}
                       />
-                      {camOn ? (
-                        <div className="camera-guide">
-                          <span>디스크 상세 정보</span>
-                        </div>
-                      ) : (
-                        <div className="ocr-live-empty">카메라 대기 중</div>
-                      )}
+                      <CropOverlay crops={[CAMERA_CROP]} />
+                      {camOn ? null : <div className="ocr-live-empty">카메라 대기 중</div>}
                     </div>
                   </div>
                   <div className="ocr-pane">
                     <div className="ocr-shot-panel">
                       {captured ? (
-                        <img src={captured} alt="읽을 때 촬영한 화면" />
+                        <>
+                          <img src={captured} alt="읽을 때 촬영한 화면" />
+                          <CropOverlay crops={lastSource === 'screen' ? SCREEN_OCR_CROPS : [CAMERA_CROP]} />
+                        </>
                       ) : (
                         <span className="ocr-shot-empty">읽으면 사진이 여기에 보입니다</span>
                       )}
@@ -1367,19 +1438,17 @@ export default function DiskOcrDialog({
                         autoPlay
                         style={{ display: camOn ? 'block' : 'none' }}
                       />
-                      {camOn ? (
-                        <div className="camera-guide">
-                          <span>디스크 상세 정보</span>
-                        </div>
-                      ) : (
-                        <div className="ocr-live-empty">공유 대기 중</div>
-                      )}
+                      <CropOverlay crops={SCREEN_OCR_CROPS} />
+                      {camOn ? null : <div className="ocr-live-empty">공유 대기 중</div>}
                     </div>
                   </div>
                   <div className="ocr-pane">
                     <div className="ocr-shot-panel">
                       {captured ? (
-                        <img src={captured} alt="읽을 때 촬영한 화면" />
+                        <>
+                          <img src={captured} alt="읽을 때 촬영한 화면" />
+                          <CropOverlay crops={lastSource === 'screen' ? SCREEN_OCR_CROPS : [CAMERA_CROP]} />
+                        </>
                       ) : (
                         <span className="ocr-shot-empty">읽으면 사진이 여기에 보입니다</span>
                       )}
@@ -1452,8 +1521,9 @@ export default function DiskOcrDialog({
         {retryHint ? <div className="warn-box" role="alert">{retryHint}</div> : null}
 
         {captured && method !== 'camera' && method !== 'screen' ? (
-          <div className="ocr-shot-wrap">
+          <div className="ocr-shot-wrap" style={{ position: 'relative' }}>
             <img className="ocr-shot" src={captured} alt="읽은 디스크 화면" />
+            <CropOverlay crops={lastSource === 'screen' ? SCREEN_OCR_CROPS : [CAMERA_CROP]} />
           </div>
         ) : null}
 
