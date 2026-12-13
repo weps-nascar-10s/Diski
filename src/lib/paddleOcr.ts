@@ -46,9 +46,8 @@ export async function getPaddleOcrService(): Promise<PaddleOcrService | null> {
   }
   const gen = generation;
   initPromise = (async () => {
-    // WASM 파일은 jsDelivr CDN에서 가져온다 (앱 번들 크기 절약).
-    // 캐시된 뒤에는 오프라인에서도 동작한다.
-    ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+    // WASM 파일은 앱에 포함된 public/ort를 쓴다. 첫 실행부터 인터넷 없이 동작한다.
+    ort.env.wasm.wasmPaths = new URL('./ort/', document.baseURI).href;
     const base = new URL('./models/', document.baseURI).href;
     const s = new PaddleOcrService({
       model: {

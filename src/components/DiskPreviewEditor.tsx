@@ -83,6 +83,21 @@ export default function DiskPreviewEditor({
         </Field>
       </div>
 
+      <Field
+        label="첫 부옵션 줄 수"
+        hint="3옵은 +3에서 4번째 줄이 열려 +15에서도 강화 4회입니다."
+      >
+        <select
+          className="select"
+          value={disk.initialLines}
+          onChange={(e) => update({ initialLines: Number(e.target.value) as 3 | 4 })}
+          aria-label="첫 부옵션 줄 수"
+        >
+          <option value={4}>4줄 (기본)</option>
+          <option value={3}>3줄 (3옵)</option>
+        </select>
+      </Field>
+
       <Field label="주옵션">
         {fixed ? (
           <div className="readonly-value">

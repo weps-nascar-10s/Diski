@@ -8,6 +8,7 @@ import { buildOcrVariants } from '../lib/imagePrep';
 import { destroyPaddleOcr, getPaddleOcrService, paddleOcrRead } from '../lib/paddleOcr';
 import { mergeParseResults, parseOcrText } from '../lib/ocr';
 import { recognizeParsed, recognizeText, substatCountIssue } from '../lib/recognition';
+import { inferInitialLines, maxRolls } from '../lib/hits';
 import { validateStatValue } from '../lib/validation/statValidator';
 import type { RecognizedDisk } from '../lib/recognition';
 import type { DiskState, SubstatId } from '../lib/types';
@@ -349,6 +350,10 @@ export default function DiskOcrDialog({
   const [selectedCaptureSource, setSelectedCaptureSource] = useState<string | null>(null);
   const [localAuto, setLocalAuto] = useState(false);
   const [lastSource, setLastSource] = useState<RecognitionSource>('camera');
+  const [levelChangeNote, setLevelChangeNote] = useState<string | null>(null);
+  // 4옵을 3옵으로 잘못 저장하지 않게, 자동 판정이면 확인을 받는다.
+  const [threeLineAssumed, setThreeLineAssumed] = useState(false);
+  const [threeLineConfirmedLevel, setThreeLineConfirmedLevel] = useState<number | null>(null);
   const isElectron = !!(window as any).diskiDesktop?.isElectron;
   const fileRef = useRef<HTMLInputElement>(null);
   // 첫 결과가 나오면 디스크 정보까지 자동으로 내려 준다.
@@ -397,6 +402,9 @@ export default function DiskOcrDialog({
     setPreviewConfidence(0);
     setPreviewEdited(false);
     setLevelWasRead(false);
+    setLevelChangeNote(null);
+    setThreeLineAssumed(false);
+    setThreeLineConfirmedLevel(null);
     setBusy(false);
     setMessage(null);
     setFailedScans(0);
@@ -490,30 +498,40 @@ export default function DiskOcrDialog({
     const base = diskFromRecognition(recognized, slot);
     let next: DiskState = forceLevel != null ? { ...base, level: forceLevel } : base;
     const totalRolls = next.substats.reduce((sum, s) => sum + s.rolls, 0);
-    // 자동 인식 모드: 디스크를 처음 파악한 뒤 레벨이 오를 때만 갱신한다.
-    if (auto && preview && !force) {
-      // 디스크가 바뀌었으면 레벨이 낮아도 새 디스크로 받아들인다.
-      const sameDisk =
-        next.slot === preview.slot &&
+    // 4줄일 때 강화 횟수로 3옵/4옵을 가른다. 4옵인데 강화 1회를 못 읽으면
+    // 3옵처럼 보이므로, 자동으로 3옵이 되면 저장 전에 확인을 받는다.
+    let assumedThreeLine = false;
+    const inferred = inferInitialLines(next.level, next.substats.length, totalRolls);
+    if (inferred === 3 && next.initialLines === 4) {
+      next = { ...next, initialLines: 3 };
+      assumedThreeLine = true;
+    } else if (inferred === 4 && next.initialLines === 3) {
+      next = { ...next, initialLines: 4 };
+    }
+    setThreeLineAssumed(assumedThreeLine);
+    if (!assumedThreeLine) setThreeLineConfirmedLevel(null);
+    // 같은 디스크인지 확인한다. 디스크가 바뀌었으면 레벨이 낮아도 새 디스크로 받아들인다.
+    const sameDisk = preview
+      ? next.slot === preview.slot &&
         next.mainStat === preview.mainStat &&
-        (!next.setId || !preview.setId || next.setId === preview.setId);
-      if (sameDisk && next.level <= preview.level) {
-        setMessage(`현재 +${preview.level}. 강화하면 자동으로 다시 읽습니다.`);
-        return;
-      }
-      // 레벨이 올랐다 — 어떤 부옵션이 변했는지 확인한다.
+        (!next.setId || !preview.setId || next.setId === preview.setId)
+      : false;
+    // 자동 인식 모드: 레벨이 오를 때만 갱신한다.
+    if (auto && preview && !force && sameDisk && next.level <= preview.level) {
+      setMessage(`현재 +${preview.level}. 강화하면 자동으로 다시 읽습니다.`);
+      return;
+    }
+    // 레벨 숫자가 정확히 읽혔고 이전보다 올랐을 때만 부옵션 변화를 비교한다.
+    let changeText = '';
+    if (preview && sameDisk && levelRead && next.level > preview.level) {
       const changes: string[] = [];
       for (const sub of next.substats) {
         const prev = preview.substats.find((s) => s.id === sub.id);
         if (!prev) changes.push(`${substatLabel(sub.id)} 추가`);
         else if (sub.rolls > prev.rolls) changes.push(`${substatLabel(sub.id)} +${sub.rolls - prev.rolls}롤`);
       }
-      const changeText = changes.length ? changes.join(', ') : '변화 없음';
-      if (next.level === 15) {
-        setMessage(`레벨 +15 감지 · ${changeText}. 확률을 확인하세요.`);
-      } else {
-        setMessage(`레벨 +${next.level} 감지 · ${changeText}.`);
-      }
+      changeText = changes.length ? changes.join(', ') : '변화 없음';
+      setLevelChangeNote(`+${preview.level} → +${next.level} · ${changeText}`);
     }
     if (myDiskActions && !levelRead && totalRolls >= 4 && next.substats.length >= 4 && next.level !== 15) {
       next = { ...next, level: 15 };
@@ -534,12 +552,19 @@ export default function DiskOcrDialog({
       nextFailures >= 2 && (method === 'camera' || method === 'file')
         ? ' 카메라가 계속 실패하면 화면 공유를 쓰세요. 글자가 커서 더 정확합니다.'
         : '';
+    const changeHint = changeText ? ` 레벨 +${next.level} · ${changeText}.` : '';
     setMessage(
       countIssue
         ? `${countIssue}${retryHint}`
         : recognized.detected
-          ? `인식 완료 · 신뢰도 ${Math.round(newConfidence * 100)}%.${levelHint}`
-          : `값을 확실히 읽지 못했습니다. 사진과 비교해 주세요.${levelHint}${retryHint}`,
+          ? `인식 완료 · 신뢰도 ${Math.round(newConfidence * 100)}%.${changeHint}${levelHint}${
+              assumedThreeLine
+                ? ` 강화 ${totalRolls}회라 3옵으로 봤습니다. 4옵이면 첫 부옵션 줄 수를 4줄로 바꾸세요.`
+                : ''
+            }`
+          : `값을 확실히 읽지 못했습니다. 사진과 비교해 주세요.${changeHint}${levelHint}${retryHint}${
+              assumedThreeLine ? ` 강화 ${totalRolls}회라 3옵으로 봤습니다.` : ''
+            }`,
     );
     if (!countIssue) onRecognition?.(next);
   };
@@ -864,6 +889,9 @@ export default function DiskOcrDialog({
     setPreviewConfidence(0);
     setPreviewEdited(false);
     setLevelWasRead(false);
+    setLevelChangeNote(null);
+    setThreeLineAssumed(false);
+    setThreeLineConfirmedLevel(null);
     setFailedScans(0);
     setMessage('디스크 화면을 맞추고 다시 읽어 주세요.');
     if (method === 'file') fileRef.current?.click();
@@ -898,16 +926,31 @@ export default function DiskOcrDialog({
     : false;
   const mainIssue = rec?.warnings.find((w) => w.includes('주옵션 수치'));
   // 레벨과 부옵션 강화 횟수 합계가 맞아야 저장한다. 15레벨은 강화 5회다.
-  const levelConfirmed = rec ? levelWasRead || previewEdited || (myDiskActions && totalRolls === 5) : false;
-  const expectedRolls = effectiveDisk ? Math.round(effectiveDisk.level / 3) : 0;
+  const levelConfirmed = rec ? levelWasRead || previewEdited || (myDiskActions && totalRolls >= 4) : false;
+  // 3옵 디스크는 +3에서 4번째 줄이 열려 +15에서도 강화 4회다.
+  const expectedRolls = effectiveDisk ? maxRolls(effectiveDisk.level, effectiveDisk.initialLines) : 0;
   const rollsValid = rec ? previewEdited || totalRolls === expectedRolls : false;
+  // 자동으로 3옵이 되었으면 사용자가 한 번 확인해야 저장한다.
+  const threeLineNeedsConfirm =
+    threeLineAssumed &&
+    !!effectiveDisk &&
+    effectiveDisk.initialLines === 3 &&
+    threeLineConfirmedLevel !== effectiveDisk.level;
   const canConfirm =
-    !!rec && !!effectiveDisk && !countIssue && slotKnown && mainKnown && levelConfirmed && rollsValid;
+    !!rec &&
+    !!effectiveDisk &&
+    !countIssue &&
+    slotKnown &&
+    mainKnown &&
+    !threeLineNeedsConfirm &&
+    levelConfirmed &&
+    rollsValid;
   const canRegister =
     !!effectiveDisk &&
     slotKnown &&
     mainKnown &&
     !countIssue &&
+    !threeLineNeedsConfirm &&
     levelConfirmed &&
     rollsValid &&
     effectiveDisk.level === 15;
@@ -919,7 +962,9 @@ export default function DiskOcrDialog({
         ? '번호를 읽지 못했습니다. 이름 옆 [1]이 보이게 다시 읽어 주세요.'
         : !mainKnown
           ? mainIssue ?? '주옵션을 읽지 못했습니다. 아래에서 고르거나 다시 읽어 주세요.'
-          : !levelConfirmed
+          : threeLineNeedsConfirm
+            ? '3옵으로 판정했습니다. 4옵이면 강화 1회가 빠졌을 수 있습니다. 아래 확인을 눌러 주세요.'
+            : !levelConfirmed
             ? '레벨을 읽지 못했습니다. 아래에서 레벨을 골라 주세요.'
             : !rollsValid
               ? `강화 횟수 합계 ${totalRolls}회가 +${effectiveDisk.level} 기준 ${expectedRolls}회와 맞지 않습니다. 고치거나 다시 읽어 주세요.`
@@ -944,6 +989,9 @@ export default function DiskOcrDialog({
     setPreviewConfidence(0);
     setPreviewEdited(false);
     setLevelWasRead(false);
+    setLevelChangeNote(null);
+    setThreeLineAssumed(false);
+    setThreeLineConfirmedLevel(null);
     setFailedScans(0);
     setCaptured(null);
     setText('');
@@ -970,7 +1018,7 @@ export default function DiskOcrDialog({
   };
 
   const confirm = () => {
-    if (!effectiveDisk || countIssue) return;
+    if (!effectiveDisk || countIssue || threeLineNeedsConfirm) return;
     const extra = { name: displayName, values: valuesForDisk(effectiveDisk) };
     if (myDiskActions) {
       saveForMyDisks();
@@ -1351,6 +1399,24 @@ export default function DiskOcrDialog({
                 {levelWasRead ? ` · 레벨 +${effectiveDisk.level} 읽음` : ' · 레벨 미확인'}
               </div>
             ) : null}
+            {levelChangeNote ? (
+              <div className="hint-box" style={{ margin: 0 }}>
+                <b>레벨 변화</b> · {levelChangeNote}
+              </div>
+            ) : null}
+            {threeLineAssumed && effectiveDisk && effectiveDisk.initialLines === 3 ? (
+              <div className="warn-box" role="alert">
+                <b>3옵으로 판정했습니다.</b>
+                <div className="small" style={{ marginTop: 4 }}>
+                  4옵인데 강화 1회를 못 읽었을 수 있습니다. 저장하려면 아래를 확인하세요.
+                </div>
+                <Toggle
+                  checked={threeLineConfirmedLevel === effectiveDisk.level}
+                  onChange={(value) => setThreeLineConfirmedLevel(value ? effectiveDisk.level : null)}
+                  label="3옵 디스크가 맞습니다"
+                />
+              </div>
+            ) : null}
             {rec && (!slotKnown || !mainKnown || !levelConfirmed || !rollsValid) && !myDiskActions ? (
               <div className="warn-box" role="alert">
                 {!slotKnown
@@ -1388,6 +1454,11 @@ export default function DiskOcrDialog({
                 lockLevel={forceLevel}
                 onChange={(next) => {
                   const nextPreview = forceLevel != null ? { ...next, level: forceLevel } : next;
+                  // 사용자가 줄 수를 직접 바꾸면 자동 3옵 판정과 확인을 지운다.
+                  if (effectiveDisk && next.initialLines !== effectiveDisk.initialLines) {
+                    setThreeLineAssumed(false);
+                    setThreeLineConfirmedLevel(null);
+                  }
                   setPreview(nextPreview);
                   setPreviewEdited(true);
                   setMessage('직접 수정했습니다. 자동 인식은 이 미리보기를 바꾸지 않습니다.');

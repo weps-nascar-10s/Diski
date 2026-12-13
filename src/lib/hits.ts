@@ -12,6 +12,21 @@ export function maxRolls(level: number, initialLines: 3 | 4): number {
   return Math.max(0, eventsDone(level) - (initialLines === 3 ? 1 : 0));
 }
 
+/**
+ * 4줄일 때 강화 횟수로 3옵/4옵을 가른다.
+ * 3옵은 +3 해금에 1회를 써서 같은 레벨에서 4옵보다 1회 적다.
+ * (+3: 0, +6: 1, +9: 2, +12: 3, +15: 4)
+ * 판정할 수 없으면 null. 4옵인데 1회를 못 읽은 경우도 3옵처럼 보이므로 호출자가 확인을 받아야 한다.
+ */
+export function inferInitialLines(level: number, substatCount: number, totalRolls: number): 3 | 4 | null {
+  if (substatCount < 4) return 3;
+  const upgrades = Math.round(level / 3);
+  if (upgrades <= 0) return 4;
+  if (totalRolls === upgrades - 1) return 3;
+  if (totalRolls === upgrades) return 4;
+  return null;
+}
+
 export function maxSubstats(level: number, initialLines: 3 | 4): number {
   if (initialLines === 4) return 4;
   return level >= 3 ? 4 : 3;
