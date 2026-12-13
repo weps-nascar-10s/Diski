@@ -408,6 +408,49 @@ export default function DiskOcrDialog({
   const lastFrameChangeAtRef = useRef(0);
   const lastSeenSampleRef = useRef<number[] | null>(null);
 
+  // 좌표 뽑기 도구: 마우스로 영역을 그려 1280x720 기준 좌표를 추출한다.
+  const [pickMode, setPickMode] = useState(false);
+  const [pickStart, setPickStart] = useState<{ x: number; y: number } | null>(null);
+  const [pickRect, setPickRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [pickedCoords, setPickedCoords] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
+
+  const startPick = (e: React.MouseEvent<HTMLElement>) => {
+    if (!pickMode) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    setPickStart({ x, y });
+    setPickRect({ x, y, w: 0, h: 0 });
+  };
+  const movePick = (e: React.MouseEvent<HTMLElement>) => {
+    if (!pickMode || !pickStart) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    setPickRect({
+      x: Math.min(pickStart.x, x),
+      y: Math.min(pickStart.y, y),
+      w: Math.abs(x - pickStart.x),
+      h: Math.abs(y - pickStart.y),
+    });
+  };
+  const endPick = () => {
+    if (!pickMode || !pickRect) return;
+    if (pickRect.w > 0.01 && pickRect.h > 0.01) {
+      setPickedCoords((prev) => [
+        ...prev,
+        {
+          x: Math.round(pickRect.x * 1280),
+          y: Math.round(pickRect.y * 720),
+          w: Math.round(pickRect.w * 1280),
+          h: Math.round(pickRect.h * 720),
+        },
+      ]);
+    }
+    setPickStart(null);
+    setPickRect(null);
+  };
+
   /** 주 엔진만 미리 준비한다. 보조 엔진은 정말 필요할 때만 켜서 대기 시간을 줄인다. */
   const preloadEngines = () => {
     void getPaddleOcrService().then((paddle) => {
@@ -1319,7 +1362,14 @@ export default function DiskOcrDialog({
               <div className="stack" style={{ gap: 8 }}>
                 <div className="ocr-split">
                   <div className="ocr-pane">
-                    <div className="camera-wrap">
+                    <div
+                    className="camera-wrap"
+                    onMouseDown={startPick}
+                    onMouseMove={movePick}
+                    onMouseUp={endPick}
+                    onMouseLeave={endPick}
+                    style={{ cursor: pickMode ? 'crosshair' : 'default' }}
+                  >
                       <video
                         ref={videoRef}
                         playsInline
@@ -1328,6 +1378,20 @@ export default function DiskOcrDialog({
                         style={{ display: camOn ? 'block' : 'none' }}
                       />
                       <CropOverlay crops={SCREEN_OCR_CROPS} />
+                      {pickRect ? (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: `${pickRect.x * 100}%`,
+                            top: `${pickRect.y * 100}%`,
+                            width: `${pickRect.w * 100}%`,
+                            height: `${pickRect.h * 100}%`,
+                            border: '2px dashed #3b82f6',
+                            background: 'rgba(59,130,246,0.15)',
+                            pointerEvents: 'none',
+                          }}
+                        />
+                      ) : null}
                       {camOn ? null : <div className="ocr-live-empty">카메라 대기 중</div>}
                     </div>
                   </div>
@@ -1428,7 +1492,14 @@ export default function DiskOcrDialog({
                 ) : null}
                 <div className="ocr-split">
                   <div className="ocr-pane">
-                    <div className="camera-wrap">
+                    <div
+                      className="camera-wrap"
+                      onMouseDown={startPick}
+                      onMouseMove={movePick}
+                      onMouseUp={endPick}
+                      onMouseLeave={endPick}
+                      style={{ cursor: pickMode ? 'crosshair' : 'default' }}
+                    >
                       <video
                         ref={videoRef}
                         playsInline
@@ -1437,8 +1508,39 @@ export default function DiskOcrDialog({
                         style={{ display: camOn ? 'block' : 'none' }}
                       />
                       <CropOverlay crops={SCREEN_OCR_CROPS} />
+                      {pickRect ? (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: `${pickRect.x * 100}%`,
+                            top: `${pickRect.y * 100}%`,
+                            width: `${pickRect.w * 100}%`,
+                            height: `${pickRect.h * 100}%`,
+                            border: '2px dashed #3b82f6',
+                            background: 'rgba(59,130,246,0.15)',
+                            pointerEvents: 'none',
+                          }}
+                        />
+                      ) : null}
                       {camOn ? null : <div className="ocr-live-empty">공유 대기 중</div>}
                     </div>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0' }}>
+                    {!camOn ? (
+                      <Button onClick={() => void startScreenShare()} disabled={busy}>
+                        화면 연결 시작
+                      </Button>
+                    ) : (
+                      <div className="ocr-read-row" style={{ justifyContent: 'center' }}>
+                        <Button onClick={() => void captureFrame(false)} disabled={busy}>
+                          읽기
+                        </Button>
+                        <Button variant="ghost" onClick={stopLive} disabled={busy}>
+                          공유 중지
+                        </Button>
+                        {busy ? <Chip tone="warn">읽는 중</Chip> : null}
+                      </div>
+                    )}
                   </div>
                   <div className="ocr-pane">
                     <div className="ocr-shot-panel">
@@ -1452,23 +1554,6 @@ export default function DiskOcrDialog({
                       )}
                     </div>
                   </div>
-                </div>
-                <div className="ocr-read-row">
-                  {!camOn ? (
-                    <Button onClick={() => void startScreenShare()} disabled={busy}>
-                      화면 공유 시작
-                    </Button>
-                  ) : (
-                    <>
-                      <Button onClick={() => void captureFrame(false)} disabled={busy}>
-                        읽기
-                      </Button>
-                      <Button variant="ghost" onClick={stopLive} disabled={busy}>
-                        공유 중지
-                      </Button>
-                      {busy ? <Chip tone="warn">읽는 중</Chip> : null}
-                    </>
-                  )}
                 </div>
                 <p className="field-hint" style={{ margin: 0 }}>
                   왼쪽 라이브 · 오른쪽 촬영 사진. 번호는 [1]에서 자동으로 읽습니다.
@@ -1515,6 +1600,48 @@ export default function DiskOcrDialog({
           }}
         />
 
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="row-between">
+            <Button
+              size="sm"
+              variant={pickMode ? 'primary' : 'ghost'}
+              onClick={() => setPickMode((v) => !v)}
+            >
+              {pickMode ? '좌표 뽑기 끄기' : '좌표 뽑기 켜기'}
+            </Button>
+            {pickedCoords.length ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  const text = pickedCoords.map((c) => `${c.x},${c.y},${c.w},${c.h}`).join('\n');
+                  void navigator.clipboard?.writeText(text);
+                }}
+              >
+                좌표 복사
+              </Button>
+            ) : null}
+            {pickedCoords.length ? (
+              <Button size="sm" variant="ghost" onClick={() => setPickedCoords([])}>
+                지우기
+              </Button>
+            ) : null}
+          </div>
+          {pickMode ? (
+            <p className="field-hint" style={{ margin: 0 }}>
+              라이브 화면 위에서 드래그하면 좌표가 아래에 쌓입니다. (1280×720 기준)
+            </p>
+          ) : null}
+          {pickedCoords.length ? (
+            <div className="stack" style={{ gap: 2 }}>
+              {pickedCoords.map((c, i) => (
+                <code key={i} style={{ fontSize: 12 }}>
+                  {i + 1}: {c.x},{c.y},{c.w},{c.h}
+                </code>
+              ))}
+            </div>
+          ) : null}
+        </div>
         {message ? <div className="hint-box">{message}</div> : null}
         {retryHint ? <div className="warn-box" role="alert">{retryHint}</div> : null}
 
