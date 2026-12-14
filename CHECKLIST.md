@@ -43,4 +43,4 @@
 - [ ] APK 다운로드 링크 동작 확인.
 
 ## APK 다운로드 링크
-https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.82/Diski-0.9.81.apk
+https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.82/Diski-0.9.82.apk

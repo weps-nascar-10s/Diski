@@ -1,8 +1,8 @@
 # Diski v0.9.82 — Evaluation Brief for AI Review
 
-> This document is the single source of truth for evaluating Diski version 0.9.81.
+> This document is the single source of truth for evaluating Diski version 0.9.82.
 > It contains the download links, the full feature description, the technical
-> architecture, and the recent change log. Only version 0.9.81 is in scope.
+> architecture, and the recent change log. Only version 0.9.82 is in scope.
 
 ---
 
@@ -194,7 +194,7 @@ Key files (v0.9.82):
 5. Enlarged OCR dialog window (modal-wide 1100px / 95dvh).
 6. Updated HelpTab tutorial entry to "인식 위치 수정".
 7. Updated help text "좌표" → "영역".
-8. Bumped version to 0.9.81 across all version files.
+8. Bumped version to 0.9.82 across all version files.
 9. Bumped service-worker cache to `diski-v10`.
 
 ---

@@ -2599,26 +2599,25 @@ textarea:focus-visible {
 
 :root,
 :root[data-theme='ropenet'] {
-  --bg: #080b09;
-  --bg-grad: radial-gradient(900px 520px at 8% -12%, rgba(123, 234, 87, 0.09), transparent 62%),
-    radial-gradient(780px 460px at 96% 4%, rgba(92, 200, 255, 0.08), transparent 58%),
-    linear-gradient(180deg, #080b09 0%, #080b09 100%);
-  --surface: #0e1210;
-  --surface-2: #141a16;
-  --surface-3: #1b241e;
-  --border: #28342b;
-  --border-strong: #3d4e42;
-  --text: #edf2ee;
-  --text-dim: #98a49b;
-  --accent: #7bea57;
-  --accent-2: #5cc8ff;
-  --ok: #7bf1a8;
-  --warn: #ffc857;
-  --bad: #ff5d6c;
-  --dead: #849087;
+  --bg: #0b0d12;
+  --bg-grad: radial-gradient(1100px 560px at 12% -8%, rgba(99, 102, 241, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 96% 8%, rgba(34, 211, 238, 0.10), transparent 55%);
+  --surface: #111624;
+  --surface-2: #161c2e;
+  --surface-3: #1e2538;
+  --border: #26304a;
+  --border-strong: #3a4668;
+  --text: #eef1f7;
+  --text-dim: #9aa6bf;
+  --accent: #6366f1;
+  --accent-2: #22d3ee;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --dead: #8b93a7;
   --shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
-  --accent-ink: #06140a;
-  --grid-line: rgba(123, 234, 87, 0.03);
+  --accent-ink: #ffffff;
+  --grid-line: rgba(99, 102, 241, 0.04);
 }
 
 :root[data-theme='white'] {
@@ -5180,24 +5179,25 @@ textarea.input {
 
 :root,
 :root[data-theme='ropenet'] {
-  --bg: #0a0e13;
-  --bg-grad: radial-gradient(1000px 560px at 12% -10%, rgba(70, 214, 177, 0.1), transparent 60%),
-    radial-gradient(900px 520px at 100% 0%, rgba(109, 155, 255, 0.08), transparent 55%);
-  --surface: #111821;
-  --surface-2: #17212c;
-  --surface-3: #202c3a;
-  --border: #26333f;
-  --border-strong: #3a4b5c;
-  --text: #eef3f9;
-  --text-dim: #9db0c4;
-  --accent: #46d6b1;
-  --accent-2: #6d9bff;
-  --ok: #4fe08a;
-  --warn: #f6c451;
-  --bad: #ff6b7a;
-  --dead: #8a97a6;
-  --shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
-  --accent-ink: #04130f;
+  --bg: #0b0d12;
+  --bg-grad: radial-gradient(1100px 560px at 12% -8%, rgba(99, 102, 241, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 96% 8%, rgba(34, 211, 238, 0.10), transparent 55%),
+    radial-gradient(700px 400px at 50% 110%, rgba(236, 72, 153, 0.06), transparent 60%);
+  --surface: rgba(18, 22, 32, 0.82);
+  --surface-2: #141925;
+  --surface-3: #1c2232;
+  --border: #252d3f;
+  --border-strong: #3a4460;
+  --text: #eef1f7;
+  --text-dim: #9aa6bf;
+  --accent: #6366f1;
+  --accent-2: #22d3ee;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --dead: #8b93a7;
+  --shadow: 0 20px 56px rgba(0, 0, 0, 0.5);
+  --accent-ink: #ffffff;
   --grid-line: transparent;
 }
 
