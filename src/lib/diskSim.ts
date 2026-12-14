@@ -129,7 +129,9 @@ export function makeDisk(
 export function randomSetup(rng: () => number, level: number): MakeDiskOptions {
   const slot = 1 + randomInt(rng, 6);
   const mainStat = pickRandom(rng, SLOT_MAIN_STATS[slot]);
-  const initialLines: 3 | 4 = rng() < 0.25 ? 3 : 4;
+  // 3줄 시작 확률. 인게임 데이터로 검증 필요 (현재 25%).
+  const THREE_LINE_PROB = 0.25;
+  const initialLines: 3 | 4 = rng() < THREE_LINE_PROB ? 3 : 4;
   return { slot, mainStat, initialLines, level };
 }
 

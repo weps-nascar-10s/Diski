@@ -142,6 +142,16 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
 - Skip link for keyboard users.
 - 16px base font on mobile, tabular-nums for numbers.
 
+### 3.13 Tabs (8 menus, matching README)
+1. 홈 (Home) — usage, terms, photo-reading guide, save/backup guide.
+2. 프리셋 (Presets) — character/engine/disk set save; sub-tabs list/edit.
+3. 목표 명중 설정 (Target hit) — valid sub-options + per-disk target.
+4. 마이 디스크 (My disks) — stored disks, filter, push to preset.
+5. 강화도우미 (Enhance helper) — screen-share read + enhance advice.
+6. 디스크 시뮬 (Disk sim, BETA) — random/level-start enhancement sim.
+7. 디스크 비교 (Disk compare) — swap damage delta.
+8. 설정 (Settings) — theme, menu position, auto-save, backup, reset.
+
 ---
 
 ## 4. Technical architecture
@@ -213,4 +223,3 @@ Key files (v0.9.81):
 ---
 
 *Generated for AI evaluation of Diski v0.9.81.*
-EOF

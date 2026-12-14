@@ -67,6 +67,17 @@ function appUrl() {
   return 'app://diski/index.html';
 }
 
+/** 외부 링크는 http(s)만 연다. */
+function safeOpenExternal(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+    void shell.openExternal(parsed.href);
+  } catch {
+    // 잘못된 URL은 무시한다.
+  }
+}
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1680,
@@ -85,8 +96,11 @@ function createMainWindow() {
   mainWindow.loadURL(appUrl());
   mainWindow.maximize();
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    safeOpenExternal(url);
     return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event) => {
+    event.preventDefault();
   });
 }
 
@@ -202,21 +216,12 @@ function sanitizeRecognitionPayload(payload) {
 
 app.whenReady().then(() => {
   registerAppProtocol();
-  // The renderer calls getDisplayMedia after the user chooses a source in the
-  // Diski UI. Never auto-pick a game window: default to the first source only
-  // when the user has not selected one yet, and show the chooser in the renderer.
+  // 사용자가 명시적으로 선택한 소스만 캡처한다. 선택이 없거나 목록에 없으면
+  // 자동으로 첫 화면을 잡지 않고 빈 결과를 돌려 캡처를 시작하지 않는다.
   session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
     try {
       const sources = await desktopCapturer.getSources({ types: ['window', 'screen'] });
-      // 사용자가 명시적으로 선택한 소스만 연결한다. 선택이 없거나 목록에 없으면
-      // 자동으로 첫 화면을 잡지 않고 빈 결과를 돌려 캡처를 시작하지 않는다.
       let chosen = selectedSourceId ? sources.find((s) => s.id === selectedSourceId && knownSourceIds.has(s.id)) : null;
-      if (!chosen && sources.length) {
-        // 선택이 없으면 첫 번째 소스로 폴백해 화면 공유가 조용히 실패하지 않게 한다.
-        chosen = sources[0];
-        selectedSourceId = chosen.id;
-        knownSourceIds.add(chosen.id);
-      }
       if (!chosen) {
         callback({});
         return;

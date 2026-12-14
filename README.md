@@ -112,7 +112,7 @@ npm test        # 단위 테스트
 
 주요 파일:
 
-- `src/App.tsx` — 7개 메뉴, 계정 상태 로드·저장
+- `src/App.tsx` — 8개 메뉴, 계정 상태 로드·저장
 - `src/screens/HomeTab.tsx` — 홈 화면(사용법·용어·안내)
 - `src/screens/PresetTab.tsx` — 계정 입력, 프리셋, 하위 탭, 총스탯 3단계
 - `src/screens/CalculatorTab.tsx` — 목표 명중 3방식
@@ -134,6 +134,12 @@ npm test        # 단위 테스트
 GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 
 [v0.9.81 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.81)에 올립니다. 
 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
+
+## 데이터 갱신
+
+캐릭터·세트·엔진 데이터는 ZZZ 3.4 기준으로 하드코딩되어 있습니다.
+패치 후 갱신 절차는 `docs/PATCH_UPDATE.md`를 참고하세요.
+게임 자산의 라이선스는 `NOTICE.md`를 참고하세요.
 
 ## 제한 사항
 
