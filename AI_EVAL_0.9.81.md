@@ -1,0 +1,216 @@
+# Diski v0.9.81 — Evaluation Brief for AI Review
+
+> This document is the single source of truth for evaluating Diski version 0.9.81.
+> It contains the download links, the full feature description, the technical
+> architecture, and the recent change log. Only version 0.9.81 is in scope.
+
+---
+
+## 1. Download links (v0.9.81 only)
+
+| Platform | File | Link |
+|---|---|---|
+| Windows (EXE installer) | `Diski-0.9.81-setup.exe` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.81/Diski-0.9.81-setup.exe |
+| Android (APK) | `Diski-0.9.81.apk` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.81/Diski-0.9.81.apk |
+| Web (all platforms) | (hosted) | https://weps-nascar-10s.github.io/Diski/ |
+| Source (tag) | `v0.9.81` | https://github.com/weps-nascar-10s/Diski/tree/v0.9.81 |
+| All assets | release page | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.81 |
+
+> Note: The release workflow builds the EXE (Windows) and APK (Android) from the
+> `v0.9.81` tag. The web build is deployed to GitHub Pages from `main`. The
+> SHA-256 checksums are provided in the release notes because the binaries are
+> not code-signed.
+
+---
+
+## 2. Product overview
+
+Diski is a helper application for the game **Zenless Zone Zero (ZZZ 3.4)**.
+It reads disk (drive disc) stats from the game screen, stores them, and
+computes hit-rate and damage differences so the player can pick the better
+disk. It also estimates the probability of reaching a target hit-rate when
+enhancing a disk.
+
+Supported platforms:
+- Windows (EXE, via Electron)
+- Android (APK, via Capacitor)
+- Web (PWA, any browser)
+
+Core value proposition:
+1. Read disk stats from a photo / screenshot / screen share (OCR).
+2. Store disks per character preset.
+3. Compare damage before/after a disk swap.
+4. Estimate enhancement success probability.
+
+All data stays on the device. No image or stat is sent to a server. OCR runs
+locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
+
+---
+
+## 3. Full feature list (detailed)
+
+### 3.1 Disk reading (OCR)
+- **Input methods** (available depending on platform):
+  - Camera (live preview, device camera).
+  - Image file (screenshot upload).
+  - Screen share (desktop window capture; EXE/Web only, hidden on APK).
+- **Full-image OCR for camera/file**: the whole photo is analyzed for maximum
+  accuracy. Both PaddleOCR and Tesseract are run and merged (`recognizeText`).
+- **Screen-share fast path**: coordinate/region-based quick read (8 regions)
+  for low latency; marked with a "추천 (recommended)" badge on EXE/Web.
+- **Reading regions (8)**: disk name (set), disk number (slot), enhancement
+  level, main option (name + value), sub-option 1..4 (name + value).
+- **Name/value split**: each line is split into left name and right numeric
+  value at a configurable share (default 62% / 55%).
+- **Enhancement level inference**: if level is not read, it is estimated from
+  the enhancement count (e.g. +15 when count >= 4).
+- **Confidence handling**: low-confidence reads are flagged "확인 필요
+  (needs check)" and the UI asks the user to verify.
+- **Sub-option count handling**: if 2 or fewer sub-options are read, a warning
+  is shown and registration is blocked until corrected.
+
+### 3.2 Region management
+- **Auto-detect regions**: pick a disk-detail screenshot; PaddleOCR flattens
+  the result into bounding boxes; the app matches set name / slot number /
+  level / main option / sub-options and proposes 8 crops. The user accepts or
+  rejects.
+- **Sticker-style region editor (v0.9.81)**: on the captured image, 8 region
+  boxes are shown as draggable/resizable stickers. Drag inside to move, drag
+  the bottom-right corner to resize. Press "저장 (save)" to store the
+  normalized regions into the profile for the current resolution.
+- **Per-resolution profiles**: regions are stored per screen resolution
+  (default base 1280x720). Each resolution keeps its own crop set.
+- **No manual number input**: the old coordinate text inputs were removed;
+  regions are edited visually only.
+
+### 3.3 Presets
+- Save a character + target hit-rate + disk set as one preset.
+- Multiple presets per device.
+- Backup/restore presets via file.
+
+### 3.4 My disks
+- Store registered disks per slot (1-6).
+- Register from OCR or manual input.
+- Edit, delete, reorder.
+
+### 3.5 Hit-rate / damage calculation
+- Compute hit-rate contribution per disk.
+- Compare two disks (before/after swap) and show damage delta.
+- Simple mode hides advanced settings and auto-matches targets.
+
+### 3.6 Enhancement probability
+- Estimate probability of reaching a target hit-rate given current disks and
+  enhancement budget.
+- Show expected enhancement count.
+
+### 3.7 Settings
+- **Usage**: simple mode toggle, auto-save toggle.
+- **Display**: theme (default/white/black/green), decimal places, font size,
+  reduced motion, chart animation.
+- **Menu position**: top-left / top-right / bottom-center (desktop).
+- **Photo reading**: local only, no server upload.
+- **Reading regions**: auto-detect button + tutorial; visual edit hint.
+- **Data**: storage size, version, backup status, export/import, reset.
+
+### 3.8 History / stats tab
+- Empty state with guidance until data exists.
+
+### 3.9 Help / tutorial tab
+- 7 tutorial sections, each with a photo slot and a placeholder ("사진 준비
+  중") when the photo is missing:
+  1. 사진 찍는 법 (how to take the photo)
+  2. OCR 읽는 법 (how OCR reads)
+  3. 인식 위치 수정 (region editing, v0.9.81)
+  4. 자동 영역 찾기 (auto-detect)
+  5. EXE/웹 화면 공유 (screen share)
+  6. 문제 해결 (troubleshooting)
+  7. (and more)
+- Tutorials are reachable near each feature via a "튜토리얼" button.
+
+### 3.10 Onboarding
+- 3-step guide card on first run: read disk, save preset, check hit/damage.
+- Simple-mode quick-start card.
+
+### 3.11 PWA / offline
+- Service worker (`public/sw.js`) caches assets; registered in `main.tsx`.
+- Works offline for reading already-cached content.
+
+### 3.12 Mobile UX
+- Bottom tab bar with 5 tabs + "더보기 (more)".
+- "더보기" opens a modern bottom sheet (grid, blur, swipe-to-close, focus
+  trap).
+- Skip link for keyboard users.
+- 16px base font on mobile, tabular-nums for numbers.
+
+---
+
+## 4. Technical architecture
+
+- **Stack**: React 19, TypeScript 5.9, Vite 7.
+- **OCR**: `ppu-paddle-ocr` (ONNX Runtime Web) + Tesseract.js fallback,
+  merged in `src/lib/recognition.ts` (`recognizeText`).
+- **Layout clustering**: `src/lib/ocrLayout.ts` (`adjustCropForUiScale`,
+  crop helpers).
+- **Auto-detect**: `src/lib/ocrAutoDetect.ts` (bounding-box matching).
+- **State**: React state + localStorage (account, presets, my disks, OCR
+  profiles, settings).
+- **Desktop wrapper**: Electron 45 (`electron/main.cjs`, NSIS installer).
+- **Mobile wrapper**: Capacitor 7 (`android/`).
+- **Tests**: Vitest, 118 tests across 12 files.
+- **Build**: `npm run build` (tsc -b && vite build).
+
+Key files (v0.9.81):
+- `src/App.tsx` — tabs, mobile bottom nav, more-sheet.
+- `src/components/DiskOcrDialog.tsx` — OCR dialog, region editor, tutorial
+  button.
+- `src/screens/SettingsTab.tsx` — settings, auto-detect, (manual inputs
+  removed).
+- `src/screens/HelpTab.tsx` — tutorials.
+- `src/screens/HistoryTab.tsx` — history/stats empty state.
+- `src/lib/ocrAutoDetect.ts` — auto-detect module (new).
+- `src/lib/paddleOcr.ts` — PaddleOCR wrapper + `paddleOcrReadItems`.
+- `src/styles.css` — modern UI + more-sheet + polish + region editor.
+
+---
+
+## 5. Recent change log (v0.9.81)
+
+1. Added sticker-style region editor on the captured image (drag to move,
+   corner drag to resize, save to profile).
+2. Renamed "좌표 뽑기" to "인식 위치 수정".
+3. Removed the live coordinate-picker UI (button, copy, save picked crops).
+4. Removed settings manual coordinate inputs (number fields, resolution
+   selector, split inputs, save/reset buttons); kept auto-detect + hint.
+5. Enlarged OCR dialog window (modal-wide 1100px / 95dvh).
+6. Updated HelpTab tutorial entry to "인식 위치 수정".
+7. Updated help text "좌표" → "영역".
+8. Bumped version to 0.9.81 across all version files.
+9. Bumped service-worker cache to `diski-v10`.
+
+---
+
+## 6. Known limitations
+
+- Tutorial photos are not bundled; the app shows a "사진 준비 중" placeholder
+  until the user adds files under `public/tutorial/`.
+- Auto-detect matching heuristics need real-game-screen validation.
+- APK has no screen share (camera/file only).
+- Binaries are not code-signed; SHA-256 checksums are provided in release
+  notes.
+- Region editor drag uses pointer events; very small screens may be cramped.
+
+---
+
+## 7. Evaluation focus suggestions
+
+- Does the region editor feel like stickers (drag/resize) and save correctly?
+- Is the larger OCR dialog comfortable on mobile?
+- Is removing manual coordinate input acceptable given the visual editor?
+- Are the tutorial placeholders acceptable until photos are added?
+- Any regressions in OCR accuracy after the OCR path changes?
+- Accessibility: focus trap in more-sheet, skip link, keyboard navigation.
+
+---
+
+*Generated for AI evaluation of Diski v0.9.81.*
+EOF
