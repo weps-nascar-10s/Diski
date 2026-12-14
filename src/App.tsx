@@ -138,6 +138,7 @@ export default function App() {
   const [account, setAccount] = useState<Account>(loadAccount);
   const [tab, setTab] = useState<TabId>('home');
   const [navOpen, setNavOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [autoSave, setAutoSave] = useState<boolean>(loadAutoSave);
   const [menuPosition, setMenuPosition] = useState<MenuPosition>(loadMenuPosition);
   const [compareDiskId, setCompareDiskId] = useState<string | null>(null);
@@ -464,7 +465,7 @@ export default function App() {
                 <button
                   type="button"
                   className={`bottom-nav-btn ${navOpen ? 'active' : ''}`}
-                  onClick={() => setNavOpen((open) => !open)}
+                  onClick={() => setMoreOpen(true)}
                   aria-label="더 많은 메뉴"
                 >
                   <span className="nav-ico" aria-hidden="true">☰</span>
@@ -475,6 +476,44 @@ export default function App() {
           );
         })()}
       </nav>
+
+      {moreOpen ? (
+        <div className="more-backdrop" role="presentation" onClick={() => setMoreOpen(false)}>
+          <div className="more-sheet" role="dialog" aria-modal="true" aria-label="더 많은 메뉴" onClick={(e) => e.stopPropagation()}>
+            <div className="more-head">
+              <b>더보기</b>
+              <button type="button" className="more-close" onClick={() => setMoreOpen(false)} aria-label="닫기">
+                ✕
+              </button>
+            </div>
+            <div className="more-grid">
+              {(account.settings.simpleMode
+                ? TABS.filter((item) => SIMPLE_TABS.has(item.id))
+                : TABS
+              )
+                .slice(5)
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`more-item ${tab === item.id ? 'active' : ''}`}
+                    style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
+                    onClick={() => {
+                      setTab(item.id);
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <span className="more-ico" aria-hidden="true">
+                      <item.Icon />
+                    </span>
+                    <span className="more-label">{item.label}</span>
+                    {item.beta ? <span className="beta-tag">BETA</span> : null}
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {restorePrompt ? (
         <div className="restore-backdrop" role="presentation">

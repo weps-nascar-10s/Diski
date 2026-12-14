@@ -6590,3 +6590,79 @@ html, body {
     transition: none !important;
   }
 }
+
+/* Modern "more" bottom sheet */
+.more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: moreFade 0.18s ease;
+}
+@keyframes moreFade { from { opacity: 0; } to { opacity: 1; } }
+.more-sheet {
+  width: 100%;
+  max-width: 520px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  padding: 16px 16px 24px;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.35);
+  animation: moreSlide 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes moreSlide { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.more-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.more-head b { font-size: 16px; }
+.more-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+}
+.more-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.more-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.18s ease;
+}
+.more-item:active { transform: scale(0.96); }
+.more-item.active {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.more-ico { width: 22px; height: 22px; display: grid; place-items: center; color: var(--accent); }
+.more-label { font-size: 12px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .more-backdrop, .more-sheet { animation: none; }
+}
