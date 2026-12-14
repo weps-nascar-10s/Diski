@@ -16,6 +16,7 @@ import {
   replacePresetDisk,
   roleOfPreset,
 } from '../lib/diskCompare';
+import { useToast } from '../lib/toast';
 import type { DiskState, PresetBuild } from '../lib/types';
 
 const NUM = (v: number, digits = 0) =>
@@ -127,6 +128,7 @@ export default function PerformanceCompareTab({
   const [replacementId, setReplacementId] = useState(initialState?.replacementId ?? '');
   const [enemyDef, setEnemyDef] = useState(initialState?.enemyDef ?? 952.8);
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
   const [multiMode, setMultiMode] = useState(false);
   const [multiRepl, setMultiRepl] = useState<Record<number, string>>({});
 
@@ -237,7 +239,7 @@ export default function PerformanceCompareTab({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.alert('복사하지 못했습니다. 브라우저가 클립보드를 막았습니다.');
+      toast.show('복사하지 못했습니다. 브라우저가 클립보드를 막았습니다.', 'error');
     }
   };
 

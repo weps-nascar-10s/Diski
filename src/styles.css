@@ -5866,6 +5866,16 @@ textarea.input {
   white-space: nowrap;
 }
 
+/* 이름(왼쪽)과 수치(오른쪽)를 나누는 선. */
+.crop-box .crop-split {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+}
+
 /* 촬영 사진 패널에서도 오버레이가 정확히 겹치게 한다 */
 .ocr-shot-panel {
   position: relative;
@@ -5911,4 +5921,98 @@ textarea.input {
 
 .modal-head h2::before {
   content: none;
+}
+
+/* ---- 공통 알림·빈 상태·저장 꺼짐 안내 ---- */
+.toast-stack {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  z-index: 121;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+
+.toast-stack .toast {
+  position: static;
+  transform: none;
+  max-width: 100%;
+}
+
+.toast-warn {
+  border-left-color: var(--warn);
+}
+
+.toast-error {
+  border-left-color: var(--bad, var(--warn));
+}
+
+@media (min-width: 1024px) {
+  .toast-stack {
+    bottom: 26px;
+  }
+}
+
+.save-off-bar {
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 12px;
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+
+.empty-state b {
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.empty-state .row {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.stat-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  justify-content: flex-end;
+  min-width: 72px;
+}
+
+.stat-input .input {
+  width: 62px;
+  padding: 3px 5px;
+  text-align: right;
+  font-size: 12px;
 }

@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, IssueList, Modal, NumberInput, Segment, Stat, Stepper } from '../components/ui';
 import { CharacterCatalogPicker, EngineCatalogPicker, SetCatalogPicker } from '../components/CatalogPickers';
 import DiskOcrDialog from '../components/DiskOcrDialog';
+import ConfirmDialog from '../components/ConfirmDialog';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, SUBSTATS, substatLabel, substatMeta, SLOT_MAIN_STATS } from '../lib/defs';
 import { SIGNATURE_ENGINE_BY_CHARACTER, engineFor, normalizeDisk } from '../lib/build';
@@ -24,6 +25,7 @@ import {
   type AccountPreset,
   type MyDisk,
 } from '../lib/account';
+import { useToast } from '../lib/toast';
 import type { DiskState, MainStatId, PresetBuild, SubstatId } from '../lib/types';
 
 const NUM = (v: number, digits = 0) => (Number.isFinite(v) ? v : 0).toLocaleString('ko-KR', { maximumFractionDigits: digits });
@@ -70,6 +72,11 @@ export default function PresetTab({
   const [presetChar, setPresetChar] = useState('전체');
   const [copied, setCopied] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
+  const [renameTarget, setRenameTarget] = useState<AccountPreset | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AccountPreset | null>(null);
+  const [pendingCharacter, setPendingCharacter] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<Account | null>(null);
 
   const build = account.draft;
   const character = characterById(build.characterId);
@@ -105,11 +112,13 @@ export default function PresetTab({
       build.engineId != null ||
       (build.disks ?? []).some((disk) => (disk?.substats?.length ?? 0) > 0 || disk?.setId != null);
     if (build.characterId !== id && hasInput) {
-      const ok = window.confirm(
-        '캐릭터를 바꾸면 지금 입력한 디스크와 옵션을 지우고 새로 시작합니다. 바꿀까요?',
-      );
-      if (!ok) return;
+      setPendingCharacter(id);
+      return;
     }
+    applyCharacter(id);
+  };
+
+  const applyCharacter = (id: string) => {
     const next = newDraft(id);
     const recentCharacters = [id, ...account.recentCharacters.filter((c) => c !== id)].slice(0, 8);
     onChange({
@@ -130,12 +139,16 @@ export default function PresetTab({
     });
   };
 
-  const deletePreset = (preset: AccountPreset) => {
-    if (!window.confirm(`'${preset.name}' 프리셋을 삭제할까요?`)) return;
+  const deletePreset = (preset: AccountPreset) => setDeleteTarget(preset);
+
+  const confirmDeletePreset = () => {
+    if (!deleteTarget) return;
     onChange({
-      presets: account.presets.filter((p) => p.id !== preset.id),
-      activePresetId: account.activePresetId === preset.id ? null : account.activePresetId,
+      presets: account.presets.filter((p) => p.id !== deleteTarget.id),
+      activePresetId: account.activePresetId === deleteTarget.id ? null : account.activePresetId,
     });
+    toast.show(`'${deleteTarget.name}' 프리셋을 삭제했습니다.`);
+    setDeleteTarget(null);
   };
 
   const diskKey = (disk: {
@@ -228,14 +241,24 @@ export default function PresetTab({
     setSaveOpen(true);
   };
 
-  const renamePreset = (preset: AccountPreset) => {
-    const next = window.prompt('새 프리셋 이름', preset.name);
-    if (next == null) return;
-    const name = next.trim().slice(0, 40);
-    if (!name) return;
+  const renamePreset = (preset: AccountPreset) => setRenameTarget(preset);
+
+  const confirmRenamePreset = (name: string) => {
+    if (!renameTarget) return;
     onChange({
-      presets: account.presets.map((p) => (p.id === preset.id ? { ...p, name, updatedAt: Date.now() } : p)),
+      presets: account.presets.map((p) => (p.id === renameTarget.id ? { ...p, name, updatedAt: Date.now() } : p)),
     });
+    toast.show('이름을 바꿨습니다.');
+    setRenameTarget(null);
+  };
+
+  /** 같은 이름이 있으면 뒤에 번호를 붙인다. */
+  const uniquePresetName = (base: string): string => {
+    const names = new Set(account.presets.map((p) => p.name));
+    if (!names.has(base)) return base;
+    let index = 2;
+    while (names.has(`${base} ${index}`)) index += 1;
+    return `${base} ${index}`;
   };
 
   const duplicatePreset = (preset: AccountPreset) => {
@@ -243,11 +266,12 @@ export default function PresetTab({
     const copy: AccountPreset = {
       ...preset,
       id: newId('preset'),
-      name: `${preset.name} 복사`,
+      name: uniquePresetName(`${preset.name} 복사`),
       createdAt: now,
       updatedAt: now,
     };
     onChange({ presets: [...account.presets, copy] });
+    toast.show(`'${copy.name}' 프리셋을 만들었습니다.`);
   };
 
   const exportBackup = () => {
@@ -281,26 +305,29 @@ export default function PresetTab({
     if (!file) return;
     try {
       const text = await file.text();
-      const next = normalizeAccount(JSON.parse(text));
-      const ok = window.confirm(
-        `이 파일의 프리셋 ${next.presets.length}개, 마이 디스크 ${next.myDisks.length}개로 바꿀까요? 기기에 저장된 내용은 덮어씁니다.`,
-      );
-      if (!ok) return;
-      onChange({
-        draft: next.draft,
-        valid: next.valid,
-        goals: next.goals,
-        presets: next.presets,
-        myDisks: next.myDisks,
-        validBundles: next.validBundles,
-        recentCharacters: next.recentCharacters,
-        activePresetId: null,
-        settings: next.settings,
-      });
-      setSavedAt(Date.now());
+      setPendingImport(normalizeAccount(JSON.parse(text)));
     } catch (e) {
-      window.alert(`파일을 읽지 못했습니다: ${(e as Error).message}`);
+      toast.show(`파일을 읽지 못했습니다: ${(e as Error).message}`, 'error');
     }
+  };
+
+  const applyImport = () => {
+    if (!pendingImport) return;
+    const next = pendingImport;
+    onChange({
+      draft: next.draft,
+      valid: next.valid,
+      goals: next.goals,
+      presets: next.presets,
+      myDisks: next.myDisks,
+      validBundles: next.validBundles,
+      recentCharacters: next.recentCharacters,
+      activePresetId: null,
+      settings: next.settings,
+    });
+    setSavedAt(Date.now());
+    setPendingImport(null);
+    toast.show('파일에서 프리셋과 마이 디스크를 가져왔습니다.');
   };
 
   const copyStats = async () => {
@@ -314,7 +341,7 @@ export default function PresetTab({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.alert('복사하지 못했습니다. 브라우저가 클립보드를 막았습니다.');
+      toast.show('복사하지 못했습니다. 브라우저가 클립보드를 막았습니다.', 'error');
     }
   };
 
@@ -865,6 +892,54 @@ export default function PresetTab({
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={!!renameTarget}
+        title="프리셋 이름"
+        confirmLabel="저장"
+        inputLabel="새 이름"
+        inputValue={renameTarget?.name ?? ''}
+        inputPlaceholder="예: 딜러용"
+        onConfirm={confirmRenamePreset}
+        onClose={() => setRenameTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="프리셋 삭제"
+        message={deleteTarget ? `'${deleteTarget.name}' 프리셋을 삭제할까요?` : ''}
+        confirmLabel="삭제"
+        danger
+        onConfirm={confirmDeletePreset}
+        onClose={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={!!pendingCharacter}
+        title="캐릭터 바꾸기"
+        message="캐릭터를 바꾸면 지금 입력한 디스크와 옵션을 지우고 새로 시작합니다. 바꿀까요?"
+        confirmLabel="바꾸기"
+        onConfirm={() => {
+          const id = pendingCharacter;
+          setPendingCharacter(null);
+          if (id) applyCharacter(id);
+        }}
+        onClose={() => setPendingCharacter(null)}
+      />
+
+      <ConfirmDialog
+        open={!!pendingImport}
+        title="백업 가져오기"
+        message={
+          pendingImport
+            ? `이 파일의 프리셋 ${pendingImport.presets.length}개, 마이 디스크 ${pendingImport.myDisks.length}개로 바꿉니다. 기기에 저장된 내용은 덮어씁니다.`
+            : ''
+        }
+        confirmLabel="덮어쓰기"
+        danger
+        onConfirm={applyImport}
+        onClose={() => setPendingImport(null)}
+      />
     </div>
   );
 }

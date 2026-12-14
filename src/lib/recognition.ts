@@ -434,6 +434,8 @@ export function recognizeParsed(
     layoutDetected?: boolean;
     fallbackDisk?: DiskState | null;
     now?: number;
+    /** 주옵션 수치를 확인하지 않는다(강화확률은 주옵션 종류만 씁니다). */
+    ignoreMainValue?: boolean;
   },
 ): RecognizedDisk {
   const meta = parseDiskMeta(opts.text);
@@ -469,7 +471,7 @@ export function recognizeParsed(
   }
   const level = meta.level ?? fallback?.level ?? 0;
   // 주옵션 수치가 그 옵션의 최대값을 넘으면 이름을 잘못 읽은 것이다.
-  const mainValue = parsed.mainCandidate?.value ?? null;
+  const mainValue = opts.ignoreMainValue ? null : parsed.mainCandidate?.value ?? null;
   const mainMax = rawMain ? MAIN_STAT_MAX[rawMain] : undefined;
   // 레벨을 알 때는 그 레벨에서 나올 수 있는 주옵션 범위도 함께 본다.
   // 낮은 레벨인데 주옵션 값이 너무 높으면 부옵션을 주옵션으로 잘못 읽은 것이다.
@@ -558,7 +560,7 @@ export function recognizeParsed(
     name: meta.name,
     setId: meta.setId ?? fallback?.setId ?? null,
     mainStat,
-    mainValue: parsed.mainCandidate?.value ?? null,
+    mainValue: opts.ignoreMainValue ? null : parsed.mainCandidate?.value ?? null,
     substats: recognized,
     confidence: {
       overall: round2(overall),

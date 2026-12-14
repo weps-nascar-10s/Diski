@@ -88,6 +88,25 @@ export function Button({
   );
 }
 
+/** 빈 목록·빈 화면을 같은 모양으로 보여 준다. */
+export function EmptyState({
+  title,
+  text,
+  children,
+}: {
+  title: React.ReactNode;
+  text?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="empty-state">
+      <b>{title}</b>
+      {text ? <p>{text}</p> : null}
+      {children ? <div className="row">{children}</div> : null}
+    </div>
+  );
+}
+
 export function Field({
   label,
   hint,

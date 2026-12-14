@@ -17,14 +17,59 @@ const FIXED_MAIN: Record<number, { label: string; value: number }> = {
  * OCR 인식 결과를 기존 디스크 입력 방식으로 보여 주고 고칠 수 있게 한다.
  * 세트·번호·주옵션·부옵션·강화 횟수·레벨을 모두 직접 바꿀 수 있다.
  */
+/** 부옵션 실제 수치를 직접 입력하면 강화 횟수를 다시 계산한다. */
+function SubstatValueInput({
+  id,
+  rolls,
+  onChange,
+}: {
+  id: SubstatId;
+  rolls: number;
+  onChange: (rolls: number) => void;
+}) {
+  const meta = substatMeta(id);
+  const value = Math.round(meta.roll * (rolls + 1) * 10) / 10;
+  const [draft, setDraft] = React.useState(String(value));
+  React.useEffect(() => setDraft(String(value)), [value]);
+
+  const commit = () => {
+    const typed = Number(draft.replace(',', '.'));
+    if (!Number.isFinite(typed) || typed <= 0) {
+      setDraft(String(value));
+      return;
+    }
+    onChange(Math.max(0, Math.min(5, Math.round(typed / meta.roll) - 1)));
+  };
+
+  return (
+    <span className="stat-input">
+      <input
+        className="input"
+        inputMode="decimal"
+        value={draft}
+        aria-label={`${meta.label} 수치`}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+      {meta.kind === 'percent' ? <em className="small muted">%</em> : null}
+    </span>
+  );
+}
+
 export default function DiskPreviewEditor({
   disk,
   onChange,
   lockLevel,
+  allowSlotChange = false,
 }: {
   disk: DiskState;
   onChange: (disk: DiskState) => void;
   lockLevel?: number;
+  /** 직접 설정할 때 디스크 번호를 고를 수 있게 한다. */
+  allowSlotChange?: boolean;
 }) {
   const setEffect = DISC_SET_EFFECTS.find((s) => s.id === disk.setId);
   const setImage = setEffect ? getDiscSetImage(setEffect.name) : undefined;
@@ -60,8 +105,26 @@ export default function DiskPreviewEditor({
       </div>
 
       <div className="grid grid-2">
-        <Field label="디스크 번호" hint="이름 옆 [번호]에서 자동으로 읽습니다.">
-          <div className="readonly-value">{disk.slot}번 디스크</div>
+        <Field
+          label="디스크 번호"
+          hint={allowSlotChange ? '디스크 번호를 직접 고릅니다.' : '이름 옆 [번호]에서 자동으로 읽습니다.'}
+        >
+          {allowSlotChange ? (
+            <select
+              className="select"
+              value={disk.slot}
+              onChange={(e) => update({ slot: Number(e.target.value) })}
+              aria-label="디스크 번호"
+            >
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n}번 디스크
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="readonly-value">{disk.slot}번 디스크</div>
+          )}
         </Field>
         <Field label="레벨" hint={lockLevel != null ? '프리셋 디스크는 +15로 저장됩니다.' : undefined}>
           {lockLevel != null ? (
@@ -164,10 +227,13 @@ export default function DiskPreviewEditor({
                 max={5}
                 onChange={(rolls) => update({ substats: disk.substats.map((s, i) => (i === index ? { ...s, rolls } : s)) })}
               />
-              <span className="small muted" style={{ minWidth: 72, textAlign: 'right' }}>
-                {Math.round(substatMeta(sub.id).roll * (sub.rolls + 1) * 10) / 10}
-                {substatMeta(sub.id).kind === 'percent' ? '%' : ''}
-              </span>
+              <SubstatValueInput
+                id={sub.id}
+                rolls={sub.rolls}
+                onChange={(rolls) =>
+                  update({ substats: disk.substats.map((s, i) => (i === index ? { ...s, rolls } : s)) })
+                }
+              />
               <button
                 type="button"
                 className="icon-btn"

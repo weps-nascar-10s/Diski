@@ -2,8 +2,28 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, Modal, Segment, Stat, Toggle } from '../components/ui';
 import { createAccount, normalizeAccount, type Account } from '../lib/account';
 import { SCHEMA_VERSION } from '../lib/defs';
-import { BASE_OCR_WIDTH, BASE_OCR_HEIGHT, getScreenOcrCrops, setScreenOcrCrops, resetScreenOcrCrops, type OcrCrop } from '../lib/ocrLayout';
+import {
+  BASE_OCR_WIDTH,
+  BASE_OCR_HEIGHT,
+  cropToPx,
+  formatCropPx,
+  getOcrBaseResolution,
+  getOcrResolutionOptions,
+  getOcrSplit,
+  getScreenOcrCrops,
+  hasOcrProfile,
+  parseCropPx,
+  resetOcrBaseResolution,
+  resetOcrSplit,
+  resetScreenOcrCrops,
+  setOcrBaseResolution,
+  setOcrSplit,
+  setScreenOcrCrops,
+  type OcrCrop,
+} from '../lib/ocrLayout';
+import { describeOcrDivision } from '../lib/ocrSplit';
 import { MENU_POSITION_OPTIONS, type MenuPosition } from '../lib/uiPrefs';
+import { APP_VERSION } from '../lib/version';
 import type { Settings } from '../lib/types';
 
 const LAST_BACKUP_KEY = 'diski.lastBackupAt';
@@ -74,15 +94,31 @@ export default function SettingsTab({
 }) {
   const [restorePreview, setRestorePreview] = useState<{ data: Account; fileName: string } | null>(null);
   const [ocrCoordsOpen, setOcrCoordsOpen] = useState(false);
-  const toPx = (c: OcrCrop) => ({
-    id: c.id,
-    label: c.label,
-    x: Math.round(c.x * BASE_OCR_WIDTH),
-    y: Math.round(c.y * BASE_OCR_HEIGHT),
-    w: Math.round(c.w * BASE_OCR_WIDTH),
-    h: Math.round(c.h * BASE_OCR_HEIGHT),
+  const [ocrBase, setOcrBase] = useState(() => getOcrBaseResolution());
+  const [customBase, setCustomBase] = useState(false);
+  const [customSize, setCustomSize] = useState(() => getOcrBaseResolution());
+  const [ocrSplitInput, setOcrSplitInput] = useState(() => {
+    const split = getOcrSplit();
+    return { main: Math.round(split.mainShare * 100), sub: Math.round(split.subShare * 100) };
   });
-  const [ocrCropInputs, setOcrCropInputs] = useState(() => getScreenOcrCrops().map(toPx));
+  const [ocrCropLines, setOcrCropLines] = useState(() => {
+    const base = getOcrBaseResolution();
+    return getScreenOcrCrops().map((c) => ({ id: c.id, label: c.label, text: formatCropPx(cropToPx(c, base)) }));
+  });
+
+  /** 저장된 좌표를 새 기준 해상도의 px로 다시 보여 준다. */
+  const refreshOcrLines = (base: { width: number; height: number }) => {
+    setOcrCropLines(getScreenOcrCrops().map((c) => ({ id: c.id, label: c.label, text: formatCropPx(cropToPx(c, base)) })));
+  };
+
+  const changeOcrBase = (width: number, height: number) => {
+    if (!Number.isFinite(width) || !Number.isFinite(height)) return;
+    if (width < 320 || height < 200) return;
+    const next = { width: Math.round(width), height: Math.round(height) };
+    setOcrBase(next);
+    setOcrBaseResolution(next.width, next.height);
+    refreshOcrLines(next);
+  };
   const [resetOpen, setResetOpen] = useState(false);
   const [resetScope, setResetScope] = useState<ResetScope>('presets');
   const [confirmText, setConfirmText] = useState('');
@@ -313,7 +349,11 @@ export default function SettingsTab({
             onClick={() => {
               setOcrCoordsOpen((v) => {
                 const next = !v;
-                if (next) setOcrCropInputs(getScreenOcrCrops().map(toPx));
+                if (next) {
+                  const base = getOcrBaseResolution();
+                  setOcrBase(base);
+                  refreshOcrLines(base);
+                }
                 return next;
               });
             }}
@@ -322,40 +362,158 @@ export default function SettingsTab({
           </Button>
           {ocrCoordsOpen ? (
             <div className="stack" style={{ gap: 8 }}>
-              {ocrCropInputs.map((c, i) => (
-                <div key={c.id} className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span className="small" style={{ minWidth: 90 }}>{c.label}</span>
-                  {(['x', 'y', 'w', 'h'] as const).map((k) => (
-                    <Field key={k} label={k}>
+              <div className="hint-box" style={{ margin: 0 }}>
+                좌표 뽑기 버튼이 보여 준 <b>123,456,789,101</b>을 영역마다 그대로 붙여넣으세요. 숫자 순서는{' '}
+                <b>x, y, w, h</b>입니다. 앞에 붙은 <b>1:</b> 같은 번호는 무시합니다.
+              </div>
+              <Field
+                label="화질 (해상도)"
+                hint="화질마다 좌표를 따로 저장합니다. 고르면 그 화질의 좌표를 불러옵니다."
+              >
+                <div className="stack" style={{ gap: 6 }}>
+                  <select
+                    className="input"
+                    aria-label="게임 화면 화질"
+                    value={`${ocrBase.width}x${ocrBase.height}`}
+                    onChange={(e) => {
+                      if (e.target.value === 'custom') {
+                        setCustomSize(getOcrBaseResolution());
+                        setCustomBase(true);
+                        return;
+                      }
+                      const [w, h] = e.target.value.split('x').map(Number);
+                      setCustomBase(false);
+                      changeOcrBase(w, h);
+                    }}
+                    style={{ maxWidth: 240 }}
+                  >
+                    {getOcrResolutionOptions().map((r) => (
+                      <option key={`${r.width}x${r.height}`} value={`${r.width}x${r.height}`}>
+                        {r.width}×{r.height}
+                        {hasOcrProfile(r.width, r.height) ? ' · 저장됨' : ''}
+                      </option>
+                    ))}
+                    <option value="custom">직접 입력…</option>
+                  </select>
+                  {customBase ? (
+                    <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       <input
                         className="input"
                         type="number"
-                        value={c[k]}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          setOcrCropInputs((prev) =>
-                            prev.map((p, idx) => (idx === i ? { ...p, [k]: Number.isFinite(v) ? v : p[k] } : p)),
-                          );
-                        }}
-                        style={{ width: 70 }}
+                        aria-label="직접 입력 가로"
+                        value={customSize.width}
+                        onChange={(e) => setCustomSize({ ...customSize, width: Number(e.target.value) })}
+                        style={{ width: 90 }}
                       />
-                    </Field>
-                  ))}
+                      <span className="small muted">×</span>
+                      <input
+                        className="input"
+                        type="number"
+                        aria-label="직접 입력 세로"
+                        value={customSize.height}
+                        onChange={(e) => setCustomSize({ ...customSize, height: Number(e.target.value) })}
+                        style={{ width: 90 }}
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          changeOcrBase(customSize.width, customSize.height);
+                          setCustomBase(false);
+                        }}
+                      >
+                        적용
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
-              ))}
+              </Field>
+              <Field
+                label="이름 / 수치 나누는 위치"
+                hint="한 줄을 왼쪽 이름(PaddleOCR)과 오른쪽 수치(Tesseract)로 나눕니다. 라이브 화면의 세로 점선이 경계입니다."
+              >
+                <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <span className="small">주옵션 이름</span>
+                  <input
+                    className="input"
+                    type="number"
+                    min={30}
+                    max={85}
+                    aria-label="주옵션 이름 비율"
+                    value={ocrSplitInput.main}
+                    onChange={(e) => setOcrSplitInput({ ...ocrSplitInput, main: Number(e.target.value) })}
+                    style={{ width: 80 }}
+                  />
+                  <span className="small muted">%</span>
+                  <span className="small">부옵션 이름</span>
+                  <input
+                    className="input"
+                    type="number"
+                    min={30}
+                    max={85}
+                    aria-label="부옵션 이름 비율"
+                    value={ocrSplitInput.sub}
+                    onChange={(e) => setOcrSplitInput({ ...ocrSplitInput, sub: Number(e.target.value) })}
+                    style={{ width: 80 }}
+                  />
+                  <span className="small muted">%</span>
+                </div>
+              </Field>
+              <div className="stack" style={{ gap: 3 }}>
+                <span className="small muted">읽기 분담 (저장한 값 기준 · 기준 해상도 px)</span>
+                {describeOcrDivision().map((row) => (
+                  <div key={row.area} className="row-between" style={{ gap: 8, alignItems: 'baseline' }}>
+                    <span className="small">{row.area}</span>
+                    <span className="small muted" style={{ textAlign: 'right' }}>
+                      {row.role}
+                    </span>
+                  </div>
+                ))}
+                <span className="small muted">+N 읽기와 수치 재시도는 실패한 줄에서만 돕니다.</span>
+              </div>
+              {ocrCropLines.map((line, i) => {
+                const parsed = parseCropPx(line.text);
+                return (
+                  <div key={line.id} className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span className="small" style={{ minWidth: 96 }}>{line.label}</span>
+                    <input
+                      className="input"
+                      aria-label={`${line.label} 좌표`}
+                      value={line.text}
+                      placeholder="x,y,w,h"
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setOcrCropLines((prev) => prev.map((p, idx) => (idx === i ? { ...p, text: value } : p)));
+                      }}
+                      style={{ flex: 1, minWidth: 170 }}
+                    />
+                    <span className="small" style={{ minWidth: 132, textAlign: 'right', opacity: parsed ? 0.6 : 1 }}>
+                      {parsed ? formatCropPx(parsed) : '형식을 확인하세요'}
+                    </span>
+                  </div>
+                );
+              })}
               <div className="btn-row">
                 <Button
                   size="sm"
                   variant="primary"
                   onClick={() => {
-                    const next = ocrCropInputs.map((c) => ({
-                      id: c.id as OcrCrop['id'],
-                      label: c.label,
-                      x: Math.max(0, Math.min(1, c.x / BASE_OCR_WIDTH)),
-                      y: Math.max(0, Math.min(1, c.y / BASE_OCR_HEIGHT)),
-                      w: Math.max(0.001, Math.min(1, c.w / BASE_OCR_WIDTH)),
-                      h: Math.max(0.001, Math.min(1, c.h / BASE_OCR_HEIGHT)),
+                    const parsed = ocrCropLines.map((line) => ({ line, px: parseCropPx(line.text) }));
+                    const bad = parsed.find((p) => !p.px);
+                    if (bad) {
+                      setNotice(`'${bad.line.label}' 좌표를 읽지 못했습니다. x,y,w,h 순서로 4개 숫자를 넣으세요.`);
+                      return;
+                    }
+                    const next: OcrCrop[] = parsed.map(({ line, px }) => ({
+                      id: line.id as OcrCrop['id'],
+                      label: line.label,
+                      x: Math.max(0, Math.min(1, (px as { x: number }).x / ocrBase.width)),
+                      y: Math.max(0, Math.min(1, (px as { y: number }).y / ocrBase.height)),
+                      w: Math.max(0.001, Math.min(1, (px as { w: number }).w / ocrBase.width)),
+                      h: Math.max(0.001, Math.min(1, (px as { h: number }).h / ocrBase.height)),
                     }));
+                    setOcrBaseResolution(ocrBase.width, ocrBase.height);
+                    setOcrSplit(ocrSplitInput.main / 100, ocrSplitInput.sub / 100);
                     setScreenOcrCrops(next);
                     setNotice('OCR 인식 좌표를 저장했습니다.');
                   }}
@@ -366,16 +524,25 @@ export default function SettingsTab({
                   size="sm"
                   variant="ghost"
                   onClick={() => {
+                    // 기준 화질을 먼저 1280×720으로 옮기고, 그 화질의 좌표를 기본값으로 되돌린다.
+                    setOcrBaseResolution(BASE_OCR_WIDTH, BASE_OCR_HEIGHT);
                     resetScreenOcrCrops();
-                    setOcrCropInputs(getScreenOcrCrops().map(toPx));
-                    setNotice('OCR 인식 좌표를 기본값으로 되돌렸습니다.');
+                    resetOcrBaseResolution();
+                    resetOcrSplit();
+                    setOcrSplitInput({ main: 62, sub: 55 });
+                    setCustomBase(false);
+                    const base = { width: BASE_OCR_WIDTH, height: BASE_OCR_HEIGHT };
+                    setOcrBase(base);
+                    refreshOcrLines(base);
+                    setNotice('1280×720 화질의 좌표를 기본값으로 되돌렸습니다.');
                   }}
                 >
                   기본값
                 </Button>
               </div>
               <p className="field-hint" style={{ margin: 0 }}>
-                기준 해상도 1280×720. 좌표 뽑기 도구로 추출한 값을 붙여 넣을 수 있습니다.
+                해상도를 바꾸면 저장된 좌표의 px 표시가 다시 계산됩니다. 화면 비율이 같으면 인식 위치는 그대로입니다.
+                읽기 전에 게임 화면을 기준 해상도에 맞추면 가장 정확합니다.
               </p>
             </div>
           ) : null}
@@ -389,6 +556,7 @@ export default function SettingsTab({
           <Stat label="유효 옵션 묶음" value={account.validBundles.length} />
           <Stat label="데이터 크기" value={bytes(storageBytes)} sub="JSON 기준" />
           <Stat label="스키마 버전" value={SCHEMA_VERSION} />
+          <Stat label="앱 버전" value={<span className="tiny">v{APP_VERSION}</span>} />
           <Stat
             label="마지막 백업"
             value={<span className="tiny">{lastBackupAt ? fmtDateTime(lastBackupAt) : '없음'}</span>}

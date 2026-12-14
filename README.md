@@ -3,15 +3,15 @@
 젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, 
 **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: v0.9.68 (베타)
+최신 버전: v0.9.69 (베타)
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-0.9.68-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.68/Diski-0.9.68-setup.exe |
-| Android (APK) | Diski-0.9.68.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.68/Diski-0.9.68.apk |
+| Windows (EXE) | Diski-0.9.69-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.69/Diski-0.9.69-setup.exe |
+| Android (APK) | Diski-0.9.69.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.69/Diski-0.9.69.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
@@ -70,8 +70,9 @@ Diski는 7개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵�
 
 ## 디스크 인식 (OCR)
 
-- 입력: 카메라 촬영, 이미지 파일, 화면 공유, 글자 붙여넣기.
-- 언어: 한국어 + 영어. OCR 엔진과 학습 데이터가 앱에 포함되어 오프라인 동작.
+- 입력: 카메라 촬영, 이미지 파일, 화면 공유.
+- 지정한 좌표 영역만 잘라 읽습니다. 캡처는 원본 화질(최대 3840px 폭)을 쓰고, 강화확률만 2560px로 낮춥니다.
+- 이름은 PaddleOCR, 숫자는 Tesseract가 나눠 읽습니다. 엔진과 학습 데이터가 앱에 포함되어 오프라인 동작.
 - 결과는 주옵션·부옵션·강화 횟수를 미리보기로 보여 주고, 기본 체크 상태로 프리셋 적용 + 마이 디스크 담기.
 - `연속으로 읽기` 켜면 확인할 때마다 다음 디스크 번호로 넘어가 1~6번을 이어서 채웁니다.
 
@@ -117,13 +118,13 @@ npm test        # 단위 테스트
 - `src/lib/damage.ts` — 강공·명파·단조·이상 데미지 공식
 - `src/lib/build.ts` — 캐릭터별 전용 엔진 표
 - `src/lib/data/` — 캐릭터·엔진·세트·엔진 아이콘 데이터
-- `public/ocr/` — 앱에 포함한 OCR 엔진과 한국어·영어 데이터
+- `public/ocr/` — 앱에 포함한 OCR 엔진과 영어(숫자) 데이터
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v0.9.68** (베타)입니다.
+현재 버전은 **v0.9.69** (베타)입니다.
 GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 
-[v0.9.68 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.68)에 올립니다. 
+[v0.9.69 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.69)에 올립니다. 
 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
 
 ## 제한 사항

@@ -1,14 +1,38 @@
 import React, { useState } from 'react';
 import { Button, Card, Chip, Field, Stat, Toggle } from '../components/ui';
-import DiskOcrDialog, { ReadMethodGrid, type OcrMethod } from '../components/DiskOcrDialog';
+import DiskOcrDialog, { type OcrMethod } from '../components/DiskOcrDialog';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, substatLabel } from '../lib/defs';
 import { computeHits } from '../lib/hits';
 import { analyze } from '../lib/prob';
 import { normalizeDisk } from '../lib/build';
-import { substatCountIssue } from '../lib/recognition';
-import { GOAL_MODE_LABEL, newId, type Account, type MyDisk } from '../lib/account';
+import { GOAL_MODE_LABEL, type Account } from '../lib/account';
+import { saveMyDisk as saveMyDiskToList } from '../lib/myDisks';
+import { useToast } from '../lib/toast';
 import type { DiskState, SubstatId } from '../lib/types';
+
+/** 마지막 강화 판단은 앱을 닫아도 남긴다. */
+const ENHANCE_LAST_KEY = 'diski.enhanceLast.v1';
+
+function readLastEnhance(): { disk: DiskState; below15: boolean } | null {
+  try {
+    const raw = localStorage.getItem(ENHANCE_LAST_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.disk || typeof parsed.disk !== 'object') return null;
+    return { disk: parsed.disk as DiskState, below15: Boolean(parsed.below15) };
+  } catch {
+    return null;
+  }
+}
+
+function writeLastEnhance(disk: DiskState, below15: boolean): void {
+  try {
+    localStorage.setItem(ENHANCE_LAST_KEY, JSON.stringify({ disk, below15 }));
+  } catch {
+    // 저장이 막힌 환경에서는 이번 화면에서만 동작한다.
+  }
+}
 
 type Verdict = { label: string; tone: 'ok' | 'warn' | 'bad' };
 type StartMethod = Exclude<OcrMethod, 'choice'>;
@@ -114,48 +138,30 @@ export default function DiskEnhanceTab({
   account: Account;
   onChange: (next: Partial<Account>) => void;
 }) {
+  const toast = useToast();
   const [ocrOpen, setOcrOpen] = useState(false);
   // 읽을 번호는 OCR이 디스크 이름 옆 [1]에서 읽는다. 여기 값은 읽지 못했을 때만 쓴다.
   const slot = 1;
   const [autoScan, setAutoScan] = useState(true);
   const [startMethod, setStartMethod] = useState<StartMethod>('camera');
-  const [lastDisk, setLastDisk] = useState<DiskState | null>(null);
-  const [sawBelow15, setSawBelow15] = useState(false);
+  const remembered = useState(readLastEnhance)[0];
+  const [lastDisk, setLastDisk] = useState<DiskState | null>(remembered?.disk ?? null);
+  const [sawBelow15, setSawBelow15] = useState(remembered?.below15 ?? false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const saveMyDisk = (
     disk: DiskState,
     extra: { name: string | null; values?: Partial<Record<SubstatId, number>> },
   ): string | null => {
-    if (substatCountIssue(disk.level, disk.substats.length)) return null;
-    const key = [
-      disk.slot,
-      disk.setId ?? '',
-      disk.mainStat,
-      disk.level,
-      disk.substats.map((s) => `${s.id}:${s.rolls}`).sort().join(','),
-    ].join('|');
-    const existing = account.myDisks.find(
-      (d) =>
-        [d.slot, d.setId ?? '', d.mainStat, d.level, d.substats.map((s) => `${s.id}:${s.rolls}`).sort().join(',')].join('|') === key,
-    );
-    if (existing) return existing.id;
-    const id = newId('disk');
-    const entry: MyDisk = {
-      id,
+    const list = [...account.myDisks];
+    const result = saveMyDiskToList(list, disk, {
       name: extra.name,
-      slot: disk.slot,
-      setId: disk.setId,
-      mainStat: disk.mainStat,
-      level: disk.level,
-      initialLines: disk.initialLines,
-      substats: disk.substats,
       values: extra.values,
-      source: 'camera',
-      createdAt: Date.now(),
-    };
-    onChange({ myDisks: [...account.myDisks, entry] });
-    return id;
+      source: 'screen',
+    });
+    if (!result.ok) return null;
+    if (!result.duplicate) onChange({ myDisks: list });
+    return result.id;
   };
 
   const openRead = (method: StartMethod) => {
@@ -174,8 +180,21 @@ export default function DiskEnhanceTab({
   const handleSaveLast = () => {
     if (!lastDisk) return;
     const name = DISC_SET_EFFECTS.find((s) => s.id === lastDisk.setId)?.name ?? null;
-    const saved = saveMyDisk(lastDisk, { name });
-    setSaveNotice(saved ? '마이 디스크에 저장했습니다.' : '이미 마이 디스크에 있는 디스크입니다.');
+    const list = [...account.myDisks];
+    const result = saveMyDiskToList(list, lastDisk, { name, source: 'screen' });
+    if (!result.ok) {
+      toast.show(result.error, 'warn');
+      setSaveNotice(result.error);
+      return;
+    }
+    if (result.duplicate) {
+      toast.show('이미 등록된 디스크입니다.');
+      setSaveNotice('이미 등록된 디스크입니다.');
+      return;
+    }
+    onChange({ myDisks: list });
+    toast.show('디스크를 등록했습니다.');
+    setSaveNotice('디스크를 등록했습니다.');
   };
 
   return (
@@ -188,7 +207,10 @@ export default function DiskEnhanceTab({
           화면 공유로 읽기
         </Button>
         <p className="field-hint" style={{ margin: 0 }}>
-          강화 확률은 화면 공유로 빠르게 읽습니다. (카메라·파일·글자 붙여넣기는 사용하지 않습니다.)
+          강화 확률은 화면 공유로 빠르게 읽습니다. (카메라·파일은 쓰지 않습니다.)
+        </p>
+        <p className="field-hint" style={{ margin: 0 }}>
+          속도를 위해 캡처 화질은 한 단계 낮게(최대 2560px) 씁니다. 좌표 부분만 잘라 읽습니다.
         </p>
         <div style={{ marginTop: 10 }}>
           <Toggle
@@ -206,7 +228,7 @@ export default function DiskEnhanceTab({
             <ScanAnalysis disk={lastDisk} account={account} allowMaxLevel={sawBelow15} />
             <div className="row" style={{ alignItems: 'center' }}>
               <Button variant="primary" onClick={handleSaveLast}>
-                마이 디스크에 저장
+                등록
               </Button>
               {saveNotice ? <span className="small muted">{saveNotice}</span> : null}
             </div>
@@ -224,6 +246,8 @@ export default function DiskEnhanceTab({
         initialMethod={startMethod}
         showAutoScan
         levelChangeOnly
+        mainStatOnly
+        captureMaxWidth={2560}
         methods={['screen']}
         autoScan={autoScan}
         onAutoScanChange={setAutoScan}
@@ -232,6 +256,7 @@ export default function DiskEnhanceTab({
         onApply={(disk) => {
           if (disk.level < 15) setSawBelow15(true);
           setLastDisk(disk);
+          writeLastEnhance(disk, disk.level < 15 || sawBelow15);
           setSaveNotice(null);
           setOcrOpen(false);
         }}

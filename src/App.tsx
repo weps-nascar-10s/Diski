@@ -178,6 +178,30 @@ export default function App() {
     };
   }, [navOpen]);
 
+  // 숫자 키로 탭을 바꾸고 Esc로 메뉴를 닫는다. 입력 중에는 동작하지 않는다.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
+      if (event.key === 'Escape') {
+        setNavOpen(false);
+        return;
+      }
+      const index = Number(event.key);
+      if (!Number.isInteger(index) || index < 1 || index > 9) return;
+      const visible = account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS;
+      const next = visible[index - 1];
+      if (!next) return;
+      event.preventDefault();
+      setTab(next.id);
+      setNavOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [account.settings.simpleMode]);
+
   const setAutoSaveValue = (next: boolean) => {
     setAutoSave(next);
     try {
@@ -284,6 +308,12 @@ export default function App() {
           ) : null}
         </div>
       </header>
+
+      {!autoSave ? (
+        <div className="save-off-bar" role="status">
+          자동 저장이 꺼져 있습니다. 프리셋과 마이 디스크는 저장 버튼을 눌러야 남습니다.
+        </div>
+      ) : null}
 
       <div className="layout">
         <nav
