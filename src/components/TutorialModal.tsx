@@ -35,6 +35,8 @@ export function TutorialModal({
             <img
               src={image}
               alt={title}
+              loading="lazy"
+              decoding="async"
               onError={() => setImgOk(false)}
               style={{ width: '100%', height: 'auto', display: 'block' }}
             />

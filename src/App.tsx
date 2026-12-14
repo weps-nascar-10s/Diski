@@ -41,15 +41,9 @@ const TAB_ACCENT: Record<TabId, string> = {
   settings: '#94a3b8',
 };
 
-// APK(네이티브) 환경에서는 강화 확률 탭을 숨긴다.
-const isNativePlatform =
-  typeof window !== 'undefined' && !!(window as any).Capacitor?.isNativePlatform?.();
-
-const SIMPLE_TABS = new Set<TabId>(
-  isNativePlatform
-    ? ['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'help', 'settings']
-    : ['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'help', 'settings'],
-);
+const SIMPLE_TABS = new Set<TabId>([
+  'home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'help', 'settings',
+]);
 
 const TABS: {
   id: TabId;
@@ -57,33 +51,18 @@ const TABS: {
   Icon: React.ComponentType<{ className?: string }>;
   /** 새 기능 표시. 메뉴에서 연하게 보여 준다. */
   beta?: boolean;
-}[] = (
-  isNativePlatform
-    ? [
-        { id: 'home', label: '홈', Icon: HomeIcon },
-        { id: 'preset', label: '프리셋', Icon: PresetIcon },
-        { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
-        { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
-        { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
-        { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
-        { id: 'compare', label: '피해 비교', Icon: CompareIcon },
-        { id: 'history', label: '기록/통계', Icon: HistoryIcon },
-        { id: 'help', label: '도움말', Icon: HelpIcon },
-        { id: 'settings', label: '설정', Icon: SettingsIcon },
-      ]
-    : [
-        { id: 'home', label: '홈', Icon: HomeIcon },
-        { id: 'preset', label: '프리셋', Icon: PresetIcon },
-        { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
-        { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
-        { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
-        { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
-        { id: 'compare', label: '피해 비교', Icon: CompareIcon },
-        { id: 'history', label: '기록/통계', Icon: HistoryIcon },
-        { id: 'help', label: '도움말', Icon: HelpIcon },
-        { id: 'settings', label: '설정', Icon: SettingsIcon },
-      ]
-);
+}[] = [
+  { id: 'home', label: '홈', Icon: HomeIcon },
+  { id: 'preset', label: '프리셋', Icon: PresetIcon },
+  { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
+  { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
+  { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
+  { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
+  { id: 'compare', label: '피해 비교', Icon: CompareIcon },
+  { id: 'history', label: '기록/통계', Icon: HistoryIcon },
+  { id: 'help', label: '도움말', Icon: HelpIcon },
+  { id: 'settings', label: '설정', Icon: SettingsIcon },
+];
 
 const AUTOSAVE_KEY = 'diski.autosave';
 const LAST_VIEW_KEY = 'diski.lastView.v1';
@@ -139,6 +118,8 @@ export default function App() {
   const [tab, setTab] = useState<TabId>('home');
   const [navOpen, setNavOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreSheetRef = useRef<HTMLDivElement | null>(null);
+  const moreTouchStartY = useRef<number | null>(null);
   const [autoSave, setAutoSave] = useState<boolean>(loadAutoSave);
   const [menuPosition, setMenuPosition] = useState<MenuPosition>(loadMenuPosition);
   const [compareDiskId, setCompareDiskId] = useState<string | null>(null);
@@ -211,6 +192,23 @@ export default function App() {
       document.body.style.overflow = prev;
     };
   }, [navOpen]);
+
+  // 더보기 시트가 열리면 배경 스크롤을 막고 첫 항목에 포커스를 준다.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const id = window.setTimeout(() => {
+      const sheet = moreSheetRef.current;
+      if (!sheet) return;
+      const first = sheet.querySelector<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      first?.focus();
+    }, 30);
+    return () => {
+      window.clearTimeout(id);
+      document.body.style.overflow = prev;
+    };
+  }, [moreOpen]);
 
   // 숫자 키로 탭을 바꾸고 Esc로 메뉴를 닫는다. 입력 중에는 동작하지 않는다.
   useEffect(() => {
@@ -292,6 +290,7 @@ export default function App() {
 
   return (
     <div className={`app ${menuPosition === 'bottom' ? 'menu-bottom' : ''}`}>
+      <a className="skip-link" href="#main-content">본문으로 건너뛰기</a>
       <header className="topbar">
         <a
           className="brand"
@@ -365,6 +364,7 @@ export default function App() {
         </nav>
 
         <main
+          id="main-content"
           className={`main solo-main tab-${tab}`}
           style={{ ['--page-accent' as string]: TAB_ACCENT[tab] }}
         >
@@ -464,11 +464,17 @@ export default function App() {
               {hasMore ? (
                 <button
                   type="button"
-                  className={`bottom-nav-btn ${navOpen ? 'active' : ''}`}
+                  className={`bottom-nav-btn ${moreOpen ? 'active' : ''}`}
                   onClick={() => setMoreOpen(true)}
                   aria-label="더 많은 메뉴"
                 >
-                  <span className="nav-ico" aria-hidden="true">☰</span>
+                  <span className="nav-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none" />
+                      <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+                      <circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none" />
+                    </svg>
+                  </span>
                   <span>더보기</span>
                 </button>
               ) : null}
@@ -479,11 +485,62 @@ export default function App() {
 
       {moreOpen ? (
         <div className="more-backdrop" role="presentation" onClick={() => setMoreOpen(false)}>
-          <div className="more-sheet" role="dialog" aria-modal="true" aria-label="더 많은 메뉴" onClick={(e) => e.stopPropagation()}>
+          <div
+            ref={moreSheetRef}
+            className="more-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="더 많은 메뉴"
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={(e) => {
+              moreTouchStartY.current = e.touches[0]?.clientY ?? null;
+            }}
+            onTouchMove={(e) => {
+              // 드래그 중에는 시트를 따라가게 한다.
+              const startY = moreTouchStartY.current;
+              if (startY == null) return;
+              const dy = (e.touches[0]?.clientY ?? startY) - startY;
+              if (dy > 0 && moreSheetRef.current) {
+                moreSheetRef.current.style.transform = `translateY(${dy}px)`;
+              }
+            }}
+            onTouchEnd={(e) => {
+              const startY = moreTouchStartY.current;
+              moreTouchStartY.current = null;
+              if (startY == null || !moreSheetRef.current) return;
+              const endY = e.changedTouches[0]?.clientY ?? startY;
+              const dy = endY - startY;
+              moreSheetRef.current.style.transform = '';
+              if (dy > 90) setMoreOpen(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setMoreOpen(false);
+                return;
+              }
+              if (e.key !== 'Tab') return;
+              const sheet = moreSheetRef.current;
+              if (!sheet) return;
+              const focusables = Array.from(
+                sheet.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+              ).filter((el) => !el.hasAttribute('disabled'));
+              if (focusables.length === 0) return;
+              const first = focusables[0];
+              const last = focusables[focusables.length - 1];
+              if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+              } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+              }
+            }}
+          >
+            <div className="more-handle" aria-hidden="true" />
             <div className="more-head">
               <b>더보기</b>
               <button type="button" className="more-close" onClick={() => setMoreOpen(false)} aria-label="닫기">
-                ✕
+                ×
               </button>
             </div>
             <div className="more-grid">

@@ -28,6 +28,7 @@ import {
   recognizeSplitFallback,
 } from '../lib/ocrSplit';
 import { recognizeText, substatCountIssue } from '../lib/recognition';
+import { autoDetectOcrCrops } from '../lib/ocrAutoDetect';
 import { inferInitialLines, maxRolls } from '../lib/hits';
 import type { RecognizedDisk } from '../lib/recognition';
 import type { DiskState, SubstatId } from '../lib/types';
@@ -417,6 +418,48 @@ export default function DiskOcrDialog({
     (smallScreen ? 2560 : mainStatOnly ? CAPTURE_MAX_WIDTH_FAST : CAPTURE_MAX_WIDTH);
   const [method, setMethod] = useState<OcrMethod>('choice');
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [autoDetectBusy, setAutoDetectBusy] = useState(false);
+  const [regionEdit, setRegionEdit] = useState(false);
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      const canvas = editCanvasRef.current;
+      if (!drag || !canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dx = (e.clientX - drag.startX) / rect.width;
+      const dy = (e.clientY - drag.startY) / rect.height;
+      setEditCrops((prev) => {
+        const next = prev.map((c, i) => (i === drag.index ? { ...c } : c));
+        const c = next[drag.index];
+        const o = drag.orig;
+        if (drag.mode === 'move') {
+          c.x = Math.max(0, Math.min(1 - c.w, o.x + dx));
+          c.y = Math.max(0, Math.min(1 - c.h, o.y + dy));
+        } else {
+          c.w = Math.max(0.02, Math.min(1 - c.x, o.w + dx));
+          c.h = Math.max(0.02, Math.min(1 - c.y, o.h + dy));
+        }
+        return next;
+      });
+    };
+    const onUp = () => { dragRef.current = null; };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, []);
+  const [editCrops, setEditCrops] = useState<OcrCrop[]>([]);
+  const editCanvasRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    index: number;
+    mode: 'move' | 'resize';
+    startX: number;
+    startY: number;
+    orig: OcrCrop;
+  } | null>(null);
   const [text, setText] = useState('');
   const [rec, setRec] = useState<RecognizedDisk | null>(null);
   const [preview, setPreview] = useState<DiskState | null>(null);
@@ -470,6 +513,90 @@ export default function DiskOcrDialog({
   const [pickRect, setPickRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [pickedCoords, setPickedCoords] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
   const toast = useToast();
+
+  const handleAutoDetectHere = async () => {
+    if (!captured || autoDetectBusy) return;
+    setAutoDetectBusy(true);
+    try {
+      const crops = await autoDetectOcrCrops(captured);
+      if (!crops) {
+        toast.show('영역을 자동으로 찾지 못했습니다. 수동으로 입력하세요.');
+        setMessage('영역을 자동으로 찾지 못했습니다. 수동으로 입력하세요.');
+        return;
+      }
+      setScreenOcrCrops(crops);
+      setOcrCrops(getScreenOcrCrops());
+      setOcrBase(getOcrBaseResolution());
+      toast.show(`영역 ${crops.length}개를 자동으로 찾았습니다. 확인 후 사용하세요.`);
+      setMessage(`영역 ${crops.length}개를 자동으로 찾았습니다. 인식을 다시 시도하세요.`);
+    } catch (e) {
+      toast.show(`자동 찾기에 실패했습니다: ${(e as Error).message}`);
+    } finally {
+      setAutoDetectBusy(false);
+    }
+  };
+
+  const openRegionEdit = () => {
+    if (!captured) return;
+    setEditCrops(getScreenOcrCrops().map((c) => ({ ...c })));
+    setRegionEdit(true);
+  };
+
+  const cancelRegionEdit = () => {
+    setRegionEdit(false);
+    setEditCrops([]);
+  };
+
+  const saveRegionEdit = () => {
+    setScreenOcrCrops(editCrops);
+    setOcrCrops(getScreenOcrCrops());
+    setRegionEdit(false);
+    setEditCrops([]);
+    toast.show('인식 위치를 저장했습니다.');
+    setMessage('인식 위치를 저장했습니다. 인식을 다시 시도하세요.');
+  };
+
+  const onEditPointerDown = (index: number, mode: 'move' | 'resize', e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const canvas = editCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    dragRef.current = {
+      index,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      orig: { ...editCrops[index] },
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+
+  const onEditPointerMove = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    const canvas = editCanvasRef.current;
+    if (!drag || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const dx = (e.clientX - drag.startX) / rect.width;
+    const dy = (e.clientY - drag.startY) / rect.height;
+    setEditCrops((prev) => {
+      const next = prev.map((c, i) => (i === drag.index ? { ...c } : c));
+      const c = next[drag.index];
+      const o = drag.orig;
+      if (drag.mode === 'move') {
+        c.x = Math.max(0, Math.min(1 - c.w, o.x + dx));
+        c.y = Math.max(0, Math.min(1 - c.h, o.y + dy));
+      } else {
+        c.w = Math.max(0.02, Math.min(1 - c.x, o.w + dx));
+        c.h = Math.max(0.02, Math.min(1 - c.y, o.h + dy));
+      }
+      return next;
+    });
+  };
+
+  const onEditPointerUp = () => {
+    dragRef.current = null;
+  };
 
   /** 뽑은 좌표 오른쪽에 붙일 이름. 저장 순서와 같다. */
   const PICK_ORDER: { id: OcrCrop['id']; label: string }[] = [
@@ -1531,6 +1658,34 @@ export default function DiskOcrDialog({
         )
       }
     >
+      {regionEdit ? (
+        <div className="region-editor">
+          <div className="region-editor-canvas" ref={editCanvasRef} onPointerMove={onEditPointerMove} onPointerUp={onEditPointerUp} onPointerLeave={onEditPointerUp}>
+            {captured ? <img src={captured} alt="" className="region-editor-img" draggable={false} /> : null}
+            {editCrops.map((c, i) => (
+              <div
+                key={c.id}
+                className="region-box"
+                style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%`, width: `${c.w * 100}%`, height: `${c.h * 100}%` }}
+                onPointerDown={(e) => onEditPointerDown(i, 'move', e)}
+              >
+                <span className="region-box-label">{c.label}</span>
+                <div
+                  className="region-box-handle"
+                  onPointerDown={(e) => onEditPointerDown(i, 'resize', e)}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+            <Button variant="ghost" onClick={cancelRegionEdit}>취소</Button>
+            <Button variant="primary" onClick={saveRegionEdit}>저장</Button>
+          </div>
+          <p className="field-hint" style={{ margin: 0 }}>
+            상자 안쪽을 드래그하면 이동하고, 오른쪽 아래 모서리를 드래그하면 크기가 바뀝니다.
+          </p>
+        </div>
+      ) : (
       <div className="stack">
         {method === 'choice' ? (
           <>
@@ -1564,7 +1719,7 @@ export default function DiskOcrDialog({
               카메라를 고정하면 더 잘 읽습니다.
             </p>
             <p className="field-hint" style={{ margin: 0 }}>
-              인식 영역이 맞지 않으면 설정 → 읽기 영역 좌표에서 직접 바꿀 수 있습니다.
+              인식 영역이 맞지 않으면 설정 → 읽기 영역에서 직접 바꿀 수 있습니다.
             </p>
           </>
         ) : (
@@ -1809,70 +1964,7 @@ export default function DiskOcrDialog({
           }}
         />
 
-        {/* 좌표 뽑기는 화면을 읽는 단계에서만 보여 준다. 방식 선택 화면에서는 숨긴다. */}
-        {method !== 'choice' ? (
-        <div className="stack" style={{ gap: 6, alignSelf: 'flex-end', opacity: 0.55 }}>
-          <div className="row-between">
-            <Button
-              size="sm"
-              variant={pickMode ? 'primary' : 'ghost'}
-              onClick={() => setPickMode((v) => !v)}
-            >
-              {pickMode ? '좌표 뽑기 끄기' : '좌표 뽑기'}
-            </Button>
-            {pickedCoords.length ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  const text = pickedCoords.map((c) => `${c.x},${c.y},${c.w},${c.h}`).join('\n');
-                  if (!navigator.clipboard?.writeText) {
-                    toast.show('이 브라우저에서는 복사를 쓸 수 없습니다. 아래 좌표를 길게 눌러 복사하세요.', 'warn');
-                    return;
-                  }
-                  navigator.clipboard.writeText(text).then(
-                    () => toast.show('좌표를 복사했습니다.'),
-                    () => toast.show('복사하지 못했습니다. 아래 좌표를 길게 눌러 복사하세요.', 'warn'),
-                  );
-                }}
-              >
-                좌표 복사
-              </Button>
-            ) : null}
-            {pickedCoords.length ? (
-              <Button size="sm" variant="ghost" onClick={() => setPickedCoords([])}>
-                지우기
-              </Button>
-            ) : null}
-          </div>
-          {pickMode ? (
-            <p className="field-hint" style={{ margin: 0 }}>
-              라이브 화면 위에서 드래그하면 좌표가 아래에 쌓입니다. 지금 화질은 {ocrBase.width}×{ocrBase.height}이고,
-              뽑은 좌표도 이 화질 기준입니다. 화질마다 좌표를 따로 저장하므로, 다른 화질이면 설정 → 읽기 영역 좌표에서
-              그 화질을 먼저 고르세요.
-            </p>
-          ) : null}
-          {pickedCoords.length ? (
-            <div className="stack" style={{ gap: 2 }}>
-              {pickedCoords.map((c, i) => (
-                <code key={i} style={{ fontSize: 12 }}>
-                  {i + 1}. {PICK_ORDER[i]?.label ?? '여분'} · {c.x},{c.y},{c.w},{c.h}
-                </code>
-              ))}
-            </div>
-          ) : null}
-          {pickedCoords.length === PICK_ORDER.length ? (
-            <div className="row">
-              <Button size="sm" variant="primary" onClick={savePickedCrops}>
-                이 순서로 좌표 저장
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setPickedCoords([])}>
-                취소
-              </Button>
-            </div>
-          ) : null}
-        </div>
-        ) : null}
+
         {message ? <div className="hint-box">{message}</div> : null}
         {retryHint ? <div className="warn-box" role="alert">{retryHint}</div> : null}
 
@@ -1983,14 +2075,32 @@ export default function DiskOcrDialog({
               </div>
             )}
             {captured ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => void runImage(captured, lastSource, true, true)}
-                disabled={busy}
-              >
-                정밀하게 다시 읽기
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void runImage(captured, lastSource, true, true)}
+                  disabled={busy}
+                >
+                  정밀하게 다시 읽기
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void handleAutoDetectHere()}
+                  disabled={busy || autoDetectBusy}
+                >
+                  {autoDetectBusy ? '영역 찾는 중…' : '이 화면에서 영역 자동 찾기'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={openRegionEdit}
+                  disabled={busy}
+                >
+                  인식 위치 수정
+                </Button>
+              </>
             ) : null}
             {rec?.needsReview ? (
               <p className="small muted" style={{ margin: 0 }}>
@@ -2012,6 +2122,7 @@ export default function DiskOcrDialog({
         ) : null}
 
       </div>
+      )}
     </Modal>
     <TutorialModal
       open={tutorialOpen}

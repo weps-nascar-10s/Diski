@@ -24,7 +24,7 @@ const SECTIONS: { title: string; body: string[]; image?: string }[] = [
       '2. 카메라 촬영, 이미지 파일, 화면 공유 중 하나를 고릅니다.',
       '3. APK(안드로이드)에서는 사진·파일 읽기만 사용합니다.',
       '4. 카메라/이미지 업로드는 전체 사진을 분석합니다 (정확도 우선).',
-      '5. 화면 공유는 빠른 좌표 기반 읽기를 사용합니다 (EXE/웹 추천).',
+      '5. 화면 공유는 빠른 영역 기반 읽기를 사용합니다 (EXE/웹 추천).',
       '6. 인식하지 못한 값은 확인 필요로 표시되며 직접 고칠 수 있습니다.',
     ],
   },
@@ -92,19 +92,20 @@ const SECTIONS: { title: string; body: string[]; image?: string }[] = [
     title: '다운로드',
     body: [
       '웹: https://weps-nascar-10s.github.io/Diski/',
-      'Windows (EXE): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.8/Diski-0.9.8-setup.exe',
-      'Android (APK): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.8/Diski-0.9.8.apk',
+      'Windows (EXE): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.81/Diski-0.9.81-setup.exe',
+      'Android (APK): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.81/Diski-0.9.81.apk',
       '모든 빌드 파일: https://github.com/weps-nascar-10s/Diski/releases',
     ],
   },
   {
-    title: '좌표 뽑기',
-    image: '/tutorial/coordinate-1.jpg',
+    title: '인식 위치 수정',
+    image: '/tutorial/region-edit-1.jpg',
     body: [
-      '설정 → 읽기 영역 좌표 → 좌표 입력 펼치기를 누릅니다.',
-      '읽기 화면의 좌표 뽑기로 영역을 그려 숫자 4개를 받습니다.',
-      '그 숫자를 해당 영역에 붙여넣습니다.',
-      '화질마다 좌표를 따로 저장합니다.',
+      '읽기 화면에서 이미지나 화면을 읽은 뒤 "인식 위치 수정" 버튼을 누릅니다.',
+      '사진 위에 표시된 8개 영역 상자를 드래그해 위치와 크기를 맞춥니다.',
+      '상자 안쪽은 이동, 오른쪽 아래 모서리는 크기 조정입니다.',
+      '맞춘 뒤 "저장"을 누르면 프로필에 저장되어 다음부터 재사용됩니다.',
+      '자동 찾기가 어려우면 설정 → 읽기 영역 → "화면 사진으로 영역 자동 찾기"를 먼저 쓰세요.',
     ],
   },
   {
@@ -154,6 +155,8 @@ export default function HelpTab({
                       <img
                         src={s.image}
                         alt={s.title}
+                        loading="lazy"
+                        decoding="async"
                         onError={(e) => {
                           (e.currentTarget as HTMLImageElement).style.display = 'none';
                           const next = (e.currentTarget as HTMLImageElement).nextElementSibling as HTMLElement | null;

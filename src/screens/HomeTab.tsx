@@ -1,3 +1,4 @@
+import React, { useState } from 'react';
 import type { ComponentType } from 'react';
 import { Button } from '../components/ui';
 import type { Account } from '../lib/account';
@@ -34,8 +35,6 @@ const GLOSSARY = [
   { term: '유효 부옵션', desc: '캐릭터에게 쓸모 있는 부옵션' },
 ];
 
-import { useState } from 'react';
-
 const ONBOARD_KEY = 'diski.onboarded.v1';
 
 export default function HomeTab({
@@ -68,13 +67,6 @@ export default function HomeTab({
     onChange({ settings: { ...account.settings, simpleMode: true } });
     dismissOnboard();
   };
-  const nextStep =
-    account.myDisks.length === 0
-      ? { tab: 'disks' as HomeTabId, title: '첫 디스크 읽기', desc: '사진으로 디스크 값을 채웁니다.' }
-      : account.presets.length === 0
-        ? { tab: 'preset' as HomeTabId, title: '첫 프리셋 만들기', desc: '캐릭터와 목표를 저장합니다.' }
-        : { tab: 'calc' as HomeTabId, title: '명중 계산 보기', desc: '저장한 디스크의 명중을 확인합니다.' };
-
   return (
     <div className="stack hub">
       {!onboarded ? (
@@ -114,19 +106,6 @@ export default function HomeTab({
           </div>
         </section>
       ) : null}
-
-      {!onboarded ? null : (
-        <section className="next-step-card">
-          <div>
-            <span className="next-step-label">다음 할 일</span>
-            <b>{nextStep.title}</b>
-            <p>{nextStep.desc}</p>
-          </div>
-          <Button variant="primary" onClick={() => onNavigate(nextStep.tab)}>
-            이동
-          </Button>
-        </section>
-      )}
 
       <section className="hub-hero">
         <div className="hub-hero-text">

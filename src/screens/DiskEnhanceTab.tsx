@@ -263,7 +263,7 @@ export default function DiskEnhanceTab({
       </Card>
 
       {ocrOpen ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<div className="ocr-loading-skeleton">읽기 화면을 불러오는 중…</div>}>
       <DiskOcrDialog
         open={ocrOpen}
         slot={slot}

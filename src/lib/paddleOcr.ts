@@ -139,6 +139,43 @@ export async function paddleOcrText(dataUrl: string): Promise<string | null> {
   return reading?.text ?? null;
 }
 
+/**
+ * OCR 결과를 항목별로 돌려준다. 각 항목은 텍스트와 원본 이미지 좌표의 사각형을 가진다.
+ * 자동 영역 찾기에서 "이 글자가 화면 어디에 있는지"를 알기 위해 쓴다.
+ */
+export interface PaddleOcrItem {
+  text: string;
+  box: { x: number; y: number; width: number; height: number };
+  confidence: number;
+}
+
+export async function paddleOcrReadItems(dataUrl: string): Promise<PaddleOcrItem[] | null> {
+  try {
+    const s = await getPaddleOcrService();
+    if (!s) return null;
+    const res = await fetch(dataUrl);
+    const buf = await res.arrayBuffer();
+    const result = (await s.recognize(buf, { flatten: true })) as {
+      results?: { text: string; box: { x: number; y: number; width: number; height: number }; confidence: number }[];
+    };
+    const items = (result.results ?? [])
+      .map((r) => ({
+        text: String(r.text ?? '').trim(),
+        box: {
+          x: Number(r.box?.x ?? 0),
+          y: Number(r.box?.y ?? 0),
+          width: Number(r.box?.width ?? 0),
+          height: Number(r.box?.height ?? 0),
+        },
+        confidence: typeof r.confidence === 'number' ? r.confidence : 0.6,
+      }))
+      .filter((r) => r.text && r.box.width > 0 && r.box.height > 0);
+    return items.length ? items : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function destroyPaddleOcr(): Promise<void> {
   generation += 1;
   const target = service ?? initializing;

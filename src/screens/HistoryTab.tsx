@@ -96,7 +96,11 @@ export default function HistoryTab({ account }: { account: Account }) {
         </div>
         <div className="card-body">
           {setRows.length === 0 ? (
-            <p className="muted small">저장된 디스크가 없습니다.</p>
+            <div className="empty-state">
+              <div className="empty-state-ico" aria-hidden="true">📭</div>
+              <b>저장된 디스크가 없습니다</b>
+              <p className="muted small">디스크 읽기로 첫 디스크를 추가하세요.</p>
+            </div>
           ) : (
             <div className="bar-list">
               {setRows.map(([name, count]) => (
@@ -118,7 +122,11 @@ export default function HistoryTab({ account }: { account: Account }) {
         </div>
         <div className="card-body">
           {mainRows.length === 0 ? (
-            <p className="muted small">저장된 디스크가 없습니다.</p>
+            <div className="empty-state">
+              <div className="empty-state-ico" aria-hidden="true">📭</div>
+              <b>저장된 디스크가 없습니다</b>
+              <p className="muted small">디스크 읽기로 첫 디스크를 추가하세요.</p>
+            </div>
           ) : (
             <div className="bar-list">
               {mainRows.map(([name, count]) => (

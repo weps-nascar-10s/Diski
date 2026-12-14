@@ -1,4 +1,4 @@
-# Diski v0.9.8 검증 체크리스트
+# Diski v0.9.81 검증 체크리스트
 
 ## 공통 (모든 플랫폼)
 - [ ] 앱 실행 시 홈 화면이 정상 표시된다.
@@ -39,8 +39,8 @@
 - [ ] `npx tsc -b` 오류 0.
 - [ ] `npx vitest run` 118/118 통과.
 - [ ] `npm run build` 성공.
-- [ ] GitHub Actions `release.yml`을 `v0.9.8` 태그로 수동 실행.
+- [ ] GitHub Actions `release.yml`을 `v0.9.81` 태그로 수동 실행.
 - [ ] APK 다운로드 링크 동작 확인.
 
 ## APK 다운로드 링크
-https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.8/Diski-0.9.8.apk
+https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.81/Diski-0.9.81.apk

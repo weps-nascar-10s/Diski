@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, Modal, Segment, Stat, Toggle } from '../components/ui';
 import { TutorialButton, TutorialModal } from '../components/TutorialModal';
+import { autoDetectOcrCrops } from '../lib/ocrAutoDetect';
 import { createAccount, normalizeAccount, type Account } from '../lib/account';
 import {
   BASE_OCR_WIDTH,
@@ -124,6 +125,8 @@ export default function SettingsTab({
   const [canUndo, setCanUndo] = useState<boolean>(() => !!readResetSnapshot());
   const [notice, setNotice] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const autoDetectRef = useRef<HTMLInputElement>(null);
+  const [autoDetectBusy, setAutoDetectBusy] = useState(false);
 
   const storageBytes = useMemo(() => new Blob([JSON.stringify(account)]).size, [account]);
   const backupName = `diski-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -131,6 +134,45 @@ export default function SettingsTab({
 
   const patchSettings = (patch: Partial<Settings>) => {
     onChange({ settings: { ...settings, ...patch } });
+  };
+
+  const handleAutoDetect = async (file: File | undefined) => {
+    if (!file) return;
+    setAutoDetectBusy(true);
+    setNotice(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(new Error('이미지를 읽지 못했습니다.'));
+        r.readAsDataURL(file);
+      });
+      const crops = await autoDetectOcrCrops(dataUrl);
+      if (!crops) {
+        setNotice('영역을 자동으로 찾지 못했습니다. 화면이 잘 보이는 사진으로 다시 시도하거나 수동으로 입력하세요.');
+        return;
+      }
+      // 기준 해상도를 이미지 크기로 맞춘 뒤 저장한다.
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => reject(new Error('이미지를 열지 못했습니다.'));
+        i.src = dataUrl;
+      });
+      changeOcrBase(img.naturalWidth, img.naturalHeight);
+      setOcrBaseResolution(img.naturalWidth, img.naturalHeight);
+      setScreenOcrCrops(crops);
+      setOcrCropLines(crops.map((c) => {
+        const base = getOcrBaseResolution();
+        return { id: c.id, label: c.label, text: formatCropPx(cropToPx(c, base)) };
+      }));
+      setNotice(`영역 ${crops.length}개를 자동으로 찾았습니다. 확인 후 저장하세요.`);
+    } catch (e) {
+      setNotice(`자동 찾기에 실패했습니다: ${(e as Error).message}`);
+    } finally {
+      setAutoDetectBusy(false);
+      if (autoDetectRef.current) autoDetectRef.current.value = '';
+    }
   };
 
   const exportBackup = () => {
@@ -331,203 +373,37 @@ export default function SettingsTab({
         </div>
       </Card>
 
-      <Card title="읽기 영역 좌표" subtitle="인식 영역을 직접 지정할 수 있습니다. 필요할 때만 펼쳐 쓰세요.">
+      <Card title="읽기 영역" subtitle="화면에서 인식할 부분을 자동으로 찾거나 직접 지정할 수 있습니다.">
         <div className="stack">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setOcrCoordsOpen((v) => {
-                const next = !v;
-                if (next) {
-                  const base = getOcrBaseResolution();
-                  setOcrBase(base);
-                  refreshOcrLines(base);
-                }
-                return next;
-              });
-            }}
-          >
-            {ocrCoordsOpen ? '좌표 입력 접기' : '좌표 입력 펼치기'}
-          </Button>
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <TutorialButton label="좌표 뽑는 법" onClick={() => setTutorialOpen(true)} />
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={autoDetectBusy}
+              onClick={() => autoDetectRef.current?.click()}
+            >
+              {autoDetectBusy ? '찾는 중…' : '화면 사진으로 영역 자동 찾기'}
+            </Button>
+            <input
+              ref={autoDetectRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={(e) => handleAutoDetect(e.target.files?.[0])}
+            />
           </div>
-          {ocrCoordsOpen ? (
-            <div className="stack" style={{ gap: 8 }}>
-              <div className="hint-box" style={{ margin: 0 }}>
-                읽기 화면의 <b>좌표 뽑기</b>로 영역을 그리면 숫자 4개가 나옵니다. 그 숫자를 영역마다 붙여넣으세요.
-                순서는 <b>x, y, w, h</b>입니다. 잘 모르면 그대로 두세요. 기본값으로도 읽습니다.
-              </div>
-              <Field
-                label="화질 (해상도)"
-                hint="화질마다 좌표를 따로 저장합니다. 고르면 그 화질의 좌표를 불러옵니다."
-              >
-                <div className="stack" style={{ gap: 6 }}>
-                  <select
-                    className="input"
-                    aria-label="게임 화면 화질"
-                    value={`${ocrBase.width}x${ocrBase.height}`}
-                    onChange={(e) => {
-                      if (e.target.value === 'custom') {
-                        setCustomSize(getOcrBaseResolution());
-                        setCustomBase(true);
-                        return;
-                      }
-                      const [w, h] = e.target.value.split('x').map(Number);
-                      setCustomBase(false);
-                      changeOcrBase(w, h);
-                    }}
-                    style={{ maxWidth: 240 }}
-                  >
-                    {getOcrResolutionOptions().map((r) => (
-                      <option key={`${r.width}x${r.height}`} value={`${r.width}x${r.height}`}>
-                        {r.width}×{r.height}
-                        {hasOcrProfile(r.width, r.height) ? ' · 저장됨' : ''}
-                      </option>
-                    ))}
-                    <option value="custom">직접 입력…</option>
-                  </select>
-                  {customBase ? (
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <input
-                        className="input"
-                        type="number"
-                        aria-label="직접 입력 가로"
-                        value={customSize.width}
-                        onChange={(e) => setCustomSize({ ...customSize, width: Number(e.target.value) })}
-                        style={{ width: 90 }}
-                      />
-                      <span className="small muted">×</span>
-                      <input
-                        className="input"
-                        type="number"
-                        aria-label="직접 입력 세로"
-                        value={customSize.height}
-                        onChange={(e) => setCustomSize({ ...customSize, height: Number(e.target.value) })}
-                        style={{ width: 90 }}
-                      />
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          changeOcrBase(customSize.width, customSize.height);
-                          setCustomBase(false);
-                        }}
-                      >
-                        적용
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              </Field>
-              <Field
-                label="이름 / 수치 나누는 위치"
-                hint="한 줄을 왼쪽 이름과 오른쪽 수치로 나눕니다. 읽기 화면의 세로 점선이 경계입니다."
-              >
-                <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span className="small">주옵션 이름</span>
-                  <input
-                    className="input"
-                    type="number"
-                    min={30}
-                    max={85}
-                    aria-label="주옵션 이름 비율"
-                    value={ocrSplitInput.main}
-                    onChange={(e) => setOcrSplitInput({ ...ocrSplitInput, main: Number(e.target.value) })}
-                    style={{ width: 80 }}
-                  />
-                  <span className="small muted">%</span>
-                  <span className="small">부옵션 이름</span>
-                  <input
-                    className="input"
-                    type="number"
-                    min={30}
-                    max={85}
-                    aria-label="부옵션 이름 비율"
-                    value={ocrSplitInput.sub}
-                    onChange={(e) => setOcrSplitInput({ ...ocrSplitInput, sub: Number(e.target.value) })}
-                    style={{ width: 80 }}
-                  />
-                  <span className="small muted">%</span>
-                </div>
-              </Field>
-              {ocrCropLines.map((line, i) => {
-                const parsed = parseCropPx(line.text);
-                return (
-                  <div key={line.id} className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span className="small" style={{ minWidth: 96 }}>{line.label}</span>
-                    <input
-                      className="input"
-                      aria-label={`${line.label} 좌표`}
-                      value={line.text}
-                      placeholder="x,y,w,h"
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setOcrCropLines((prev) => prev.map((p, idx) => (idx === i ? { ...p, text: value } : p)));
-                      }}
-                      style={{ flex: 1, minWidth: 170 }}
-                    />
-                    <span className="small" style={{ minWidth: 132, textAlign: 'right', opacity: parsed ? 0.6 : 1 }}>
-                      {parsed ? formatCropPx(parsed) : '형식을 확인하세요'}
-                    </span>
-                  </div>
-                );
-              })}
-              <div className="btn-row">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => {
-                    const parsed = ocrCropLines.map((line) => ({ line, px: parseCropPx(line.text) }));
-                    const bad = parsed.find((p) => !p.px);
-                    if (bad) {
-                      setNotice(`'${bad.line.label}' 좌표를 읽지 못했습니다. x,y,w,h 순서로 4개 숫자를 넣으세요.`);
-                      return;
-                    }
-                    const next: OcrCrop[] = parsed.map(({ line, px }) => ({
-                      id: line.id as OcrCrop['id'],
-                      label: line.label,
-                      x: Math.max(0, Math.min(1, (px as { x: number }).x / ocrBase.width)),
-                      y: Math.max(0, Math.min(1, (px as { y: number }).y / ocrBase.height)),
-                      w: Math.max(0.001, Math.min(1, (px as { w: number }).w / ocrBase.width)),
-                      h: Math.max(0.001, Math.min(1, (px as { h: number }).h / ocrBase.height)),
-                    }));
-                    setOcrBaseResolution(ocrBase.width, ocrBase.height);
-                    setOcrSplit(ocrSplitInput.main / 100, ocrSplitInput.sub / 100);
-                    setScreenOcrCrops(next);
-                    setNotice('읽기 영역 좌표를 저장했습니다.');
-                  }}
-                >
-                  저장
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    // 기준 화질을 먼저 1280×720으로 옮기고, 그 화질의 좌표를 기본값으로 되돌린다.
-                    setOcrBaseResolution(BASE_OCR_WIDTH, BASE_OCR_HEIGHT);
-                    resetScreenOcrCrops();
-                    resetOcrBaseResolution();
-                    resetOcrSplit();
-                    setOcrSplitInput({ main: 62, sub: 55 });
-                    setCustomBase(false);
-                    const base = { width: BASE_OCR_WIDTH, height: BASE_OCR_HEIGHT };
-                    setOcrBase(base);
-                    refreshOcrLines(base);
-                    setNotice('1280×720 화질의 좌표를 기본값으로 되돌렸습니다.');
-                  }}
-                >
-                  기본값
-                </Button>
-              </div>
-              <p className="field-hint" style={{ margin: 0 }}>
-                읽기 전에 게임 화면 화질을 위 값과 같게 맞추면 가장 정확합니다. 화질마다 좌표를 따로 저장합니다.
-              </p>
-            </div>
-          ) : null}
+          <p className="field-hint" style={{ margin: 0 }}>
+            디스크 상세 화면이 보이는 사진을 고르면 영역을 자동으로 찾습니다. 찾은 영역은 아래에서 확인·수정할 수 있습니다.
+          </p>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <TutorialButton label="영역 뽑는 법" onClick={() => setTutorialOpen(true)} />
+          </div>
+          <div className="hint-box" style={{ margin: 0 }}>
+            인식 위치는 읽기 화면의 <b>인식 위치 수정</b>에서 드래그로 조정하고 저장합니다. 설정에서는 더 이상 숫자로 직접 입력하지 않습니다.
+          </div>
         </div>
       </Card>
+
 
       <Card title="저장된 데이터" subtitle="이 기기에 저장된 양입니다.">
         <div className="stat-grid">
@@ -709,13 +585,13 @@ export default function SettingsTab({
       <TutorialModal
         open={tutorialOpen}
         onClose={() => setTutorialOpen(false)}
-        title="좌표 뽑는 법"
+        title="영역 뽑는 법"
         image="/tutorial/coordinate-1.jpg"
         steps={[
-          '설정 → 읽기 영역 좌표 → 좌표 입력 펼치기를 누릅니다.',
-          '읽기 화면의 좌표 뽑기로 영역을 그려 숫자 4개를 받습니다.',
+          '읽기 화면의 인식 위치 수정 버튼을 누릅니다.',
+          '읽기 화면의 영역 뽑기로 영역을 그려 숫자 4개를 받습니다.',
           '그 숫자를 해당 영역에 붙여넣습니다.',
-          '화질마다 좌표를 따로 저장합니다.',
+          '화질마다 영역을 따로 저장합니다.',
         ]}
       />
     </div>
