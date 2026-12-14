@@ -1,5 +1,5 @@
 // Auto-generated from zzz.nanoka.cc weapon.json (version 3.4). Do not edit by hand.
-// 엔진 아이콘 파일 이름과 등급(2=B, 3=A, 4=S). 이미지 주소는 nanokaIconUrl()을 쓴다.
+// 엔진 아이콘 파일 이름과 등급(2=B, 3=A, 4=S). 아이콘은 public/img/engine/에 내장되어 있다.
 
 export const ENGINE_ICON_BY_ID: Record<string, string> = {
   '12001': 'Weapon_B_Common_01',
@@ -219,11 +219,14 @@ export const ENGINE_RANK_BY_ID: Record<string, number> = {
   '14166': 4,
 };
 
-export const NANOKA_ICON_BASE = 'https://static.nanoka.cc/assets/zzz';
+export const NANOKA_ICON_BASE = 'img/engine';
+
+/** 아직 아이콘이 공개되지 않은 엔진. 파일이 없으므로 '?'로 보여 준다. */
+const MISSING_ICONS = new Set(['Weapon_S_1661']);
 
 export function engineIconUrl(id: string): string | undefined {
   const icon = ENGINE_ICON_BY_ID[id];
-  return icon ? `${NANOKA_ICON_BASE}/${icon}.webp` : undefined;
+  return icon && !MISSING_ICONS.has(icon) ? `${NANOKA_ICON_BASE}/${icon}.webp` : undefined;
 }
 
 export function engineRank(id: string): number {

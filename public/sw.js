@@ -1,5 +1,5 @@
 /* Diski service worker — 앱 셸 오프라인 캐시 (동일 출처 GET만) */
-const CACHE = 'diski-v6';
+const CACHE = 'diski-v7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -54,7 +54,8 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match('./index.html'));
+        // 오프라인에서 없는 파일은 HTML이 아니라 오류로 돌려준다.
+        .catch(() => new Response('', { status: 504 }));
     }),
   );
 });

@@ -26,29 +26,6 @@ export function otsuThreshold(hist: Uint32Array, total: number): number {
   return threshold;
 }
 
-/**
- * 전체 프레임에서 상세 패널 후보를 계산하기 위한 저해상도 픽셀을 읽는다.
- * OCR을 실행하기 전에만 호출하며, 원본 캔버스를 보관하지 않는다.
- */
-export function readFramePixels(
-  image: CanvasImageSource,
-  width: number,
-  height: number,
-  maxSide = 240,
-): { data: Uint8ClampedArray; width: number; height: number } | null {
-  const scale = Math.min(1, maxSide / Math.max(width, height));
-  const w = Math.max(2, Math.round(width * scale));
-  const h = Math.max(2, Math.round(height * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  ctx.drawImage(image, 0, 0, width, height, 0, 0, w, h);
-  const img = ctx.getImageData(0, 0, w, h);
-  return { data: img.data, width: w, height: h };
-}
-
 /** 적응형(지역 평균) 이진화. 조명이 고르지 않은 화면에 강하다. */
 function adaptiveBinary(src: Uint8ClampedArray, w: number, h: number, windowSize: number, c: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(src.length);
@@ -204,9 +181,13 @@ export function buildOcrPartImages(
       return canvas.toDataURL('image/jpeg', 0.92);
     };
 
-    // Tesseract는 이진화, PaddleOCR은 회색을 먼저 본다.
-    const variants =
-      part.engine === 'tesseract' ? [render(true), render(false)] : [render(false), render(true)];
+    // Tesseract는 이진화, PaddleOCR은 회색이 잘 읽힌다.
+    // 속도 우선(강화확률)에서는 가장 잘 읽히는 한 장만 만든다. 실패하면 보조 조각이 받아 준다.
+    const variants = precise
+      ? part.engine === 'tesseract'
+        ? [render(true), render(false)]
+        : [render(false), render(true)]
+      : [render(part.engine === 'tesseract')];
 
     if (precise) {
       const w = canvas.width;

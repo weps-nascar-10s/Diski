@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Button, Card, Chip, Field, Stat, Toggle } from '../components/ui';
-import DiskOcrDialog, { type OcrMethod } from '../components/DiskOcrDialog';
+import type { OcrMethod } from '../components/DiskOcrDialog';
+// OCR 창은 열 때 불러온다. 첫 화면에 OCR 엔진(1MB)을 함께 싣지 않는다.
+const DiskOcrDialog = lazy(() => import('../components/DiskOcrDialog'));
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, substatLabel } from '../lib/defs';
 import { computeHits } from '../lib/hits';
@@ -160,7 +162,12 @@ export default function DiskEnhanceTab({
       source: 'screen',
     });
     if (!result.ok) return null;
-    if (!result.duplicate) onChange({ myDisks: list });
+    if (result.duplicate) {
+      toast.show('이미 등록된 디스크입니다.');
+      return result.id;
+    }
+    onChange({ myDisks: list });
+    toast.show('디스크를 등록했습니다.');
     return result.id;
   };
 
@@ -207,10 +214,7 @@ export default function DiskEnhanceTab({
           화면 공유로 읽기
         </Button>
         <p className="field-hint" style={{ margin: 0 }}>
-          강화 확률은 화면 공유로 빠르게 읽습니다. (카메라·파일은 쓰지 않습니다.)
-        </p>
-        <p className="field-hint" style={{ margin: 0 }}>
-          속도를 위해 캡처 화질은 한 단계 낮게(최대 2560px) 씁니다. 좌표 부분만 잘라 읽습니다.
+          화면 공유로 빠르게 읽습니다. 카메라와 사진은 이 화면에서 쓰지 않습니다.
         </p>
         <div style={{ marginTop: 10 }}>
           <Toggle
@@ -240,6 +244,8 @@ export default function DiskEnhanceTab({
         )}
       </Card>
 
+      {ocrOpen ? (
+        <Suspense fallback={null}>
       <DiskOcrDialog
         open={ocrOpen}
         slot={slot}
@@ -247,7 +253,6 @@ export default function DiskEnhanceTab({
         showAutoScan
         levelChangeOnly
         mainStatOnly
-        captureMaxWidth={2560}
         methods={['screen']}
         autoScan={autoScan}
         onAutoScanChange={setAutoScan}
@@ -266,6 +271,8 @@ export default function DiskEnhanceTab({
           <ScanAnalysis disk={disk} account={account} allowMaxLevel={sawBelow15} />
         )}
       />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

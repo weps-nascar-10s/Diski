@@ -1,7 +1,8 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Button, Card, Chip, Field, IssueList, Modal, NumberInput, Segment, Stat, Stepper } from '../components/ui';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Card, Chip, EmptyState, Field, IssueList, Modal, NumberInput, Segment, Stat, Stepper } from '../components/ui';
 import { CharacterCatalogPicker, EngineCatalogPicker, SetCatalogPicker } from '../components/CatalogPickers';
-import DiskOcrDialog from '../components/DiskOcrDialog';
+// OCR 창은 열 때 불러온다. 첫 화면에 OCR 엔진(1MB)을 함께 싣지 않는다.
+const DiskOcrDialog = lazy(() => import('../components/DiskOcrDialog'));
 import ConfirmDialog from '../components/ConfirmDialog';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, SUBSTATS, substatLabel, substatMeta, SLOT_MAIN_STATS } from '../lib/defs';
@@ -26,6 +27,7 @@ import {
   type MyDisk,
 } from '../lib/account';
 import { useToast } from '../lib/toast';
+import { saveMyDisk } from '../lib/myDisks';
 import type { DiskState, MainStatId, PresetBuild, SubstatId } from '../lib/types';
 
 const NUM = (v: number, digits = 0) => (Number.isFinite(v) ? v : 0).toLocaleString('ko-KR', { maximumFractionDigits: digits });
@@ -97,6 +99,11 @@ export default function PresetTab({
       return p.name.toLowerCase().includes(q) || (characterById(p.characterId)?.name ?? '').toLowerCase().includes(q);
     })
     .sort((a, b) => b.updatedAt - a.updatedAt);
+
+  // 하위 탭을 바꾸면 화면 맨 위로 올린다. 긴 목록에서 바뀐 화면이 안 보이는 일을 막는다.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [presetView]);
 
   const updateBuild = (patch: Partial<PresetBuild>) => onChange({ draft: { ...build, ...patch } });
   const updateDisk = (slot: number, disk: DiskState) =>
@@ -350,11 +357,15 @@ export default function PresetTab({
 
   return (
     <div className="stack">
-      <div className="row" style={{ marginBottom: 4 }}>
+      <div className="preset-switch" style={{ marginBottom: 6 }}>
         <Segment
+          size="lg"
           value={presetView}
           options={[
-            { value: 'list', label: '프리셋 목록' },
+            {
+              value: 'list',
+              label: `프리셋 목록${account.presets.length > 0 ? ` (${account.presets.length})` : ''}`,
+            },
             { value: 'make', label: '프리셋 제작 및 수정' },
           ]}
           onChange={(v) => setPresetView(v as 'list' | 'make')}
@@ -401,9 +412,23 @@ export default function PresetTab({
           </div>
         ) : null}
         {account.presets.length === 0 ? (
-          <p className="field-hint">아직 저장한 프리셋이 없습니다. '프리셋 만들기' 버튼을 눌러 새 프리셋을 만드세요.</p>
+          <EmptyState title="아직 저장한 프리셋이 없습니다." text="캐릭터·엔진·디스크를 입력하고 저장하면 여기에 쌓입니다.">
+            <Button variant="primary" onClick={() => setPresetView('make')}>
+              프리셋 만들기
+            </Button>
+          </EmptyState>
         ) : visiblePresets.length === 0 ? (
-          <p className="field-hint">조건에 맞는 프리셋이 없습니다.</p>
+          <EmptyState title="조건에 맞는 프리셋이 없습니다." text="검색어나 캐릭터 필터를 바꿔 보세요.">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setPresetQuery('');
+                setPresetChar('전체');
+              }}
+            >
+              필터 지우기
+            </Button>
+          </EmptyState>
         ) : (
           <div className="stack">
             {visiblePresets
@@ -411,30 +436,35 @@ export default function PresetTab({
                 const c = characterById(preset.characterId);
                 const image = c ? getCharacterImage(c.id) : undefined;
                 return (
-                  <div className="list-item" key={preset.id}>
-                    <div className="row" style={{ width: '100%' }}>
+                  <div className="list-item preset-row" key={preset.id}>
+                    <div className="row" style={{ width: '100%', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
                       <div className="pick-thumb small-thumb">{image ? <img src={image} alt="" /> : <span>?</span>}</div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ flex: 1, minWidth: 180 }}>
                         <div className="row-between">
                           <b>{preset.name}</b>
                           {account.activePresetId === preset.id ? <Chip tone="ok">편집 중</Chip> : null}
+                        </div>
+                        <div className="small muted" style={{ marginTop: 2 }}>
+                          {c?.name ?? '캐릭터 없음'} · 디스크 {(preset.build.disks ?? []).filter(Boolean).length}개
                         </div>
                         <div className="small muted">
                           마지막 수정 {new Date(preset.updatedAt).toLocaleString('ko-KR')}
                         </div>
                       </div>
-                      <Button size="sm" variant="ghost" onClick={() => { loadPreset(preset); setPresetView('make'); }}>
-                        불러오기
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => duplicatePreset(preset)}>
-                        복제
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => renamePreset(preset)}>
-                        이름
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => deletePreset(preset)}>
-                        삭제
-                      </Button>
+                      <div className="preset-actions">
+                        <Button size="sm" variant="primary" onClick={() => { loadPreset(preset); setPresetView('make'); }}>
+                          불러오기
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => duplicatePreset(preset)}>
+                          복제
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => renamePreset(preset)}>
+                          이름
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => deletePreset(preset)}>
+                          삭제
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -786,6 +816,8 @@ export default function PresetTab({
           updateDisk(setOpen, normalizeDisk({ ...disk, setId: entry.id }, setOpen));
         }}
       />
+      {ocrSlot != null ? (
+        <Suspense fallback={null}>
       <DiskOcrDialog
         open={ocrSlot != null}
         slot={ocrSlot ?? 1}
@@ -794,27 +826,25 @@ export default function PresetTab({
         forceLevel={15}
         accuracyMode
         onApply={(disk) => updateDisk(disk.slot, { ...disk, level: 15 })}
-        onSaveMyDisk={(disk, extra) =>
-          onChange({
-            myDisks: [
-              ...account.myDisks,
-              {
-                id: newId('disk'),
-                name: extra.name,
-                slot: disk.slot,
-                setId: disk.setId,
-                mainStat: disk.mainStat,
-                level: disk.level,
-                initialLines: disk.initialLines,
-                substats: disk.substats,
-                values: extra.values,
-                source: 'camera',
-                createdAt: Date.now(),
-              },
-            ],
-          })
-        }
+        onSaveMyDisk={(disk, extra) => {
+          // 마이 디스크와 같은 규칙을 쓴다. 세트 필수, 중복이면 기존 항목을 쓴다.
+          const list = [...account.myDisks];
+          const result = saveMyDisk(list, disk, { name: extra.name, values: extra.values, source: 'camera' });
+          if (!result.ok) {
+            toast.show(result.error, 'warn');
+            return null;
+          }
+          if (result.duplicate) {
+            toast.show('이미 등록된 디스크입니다.');
+            return result.id;
+          }
+          onChange({ myDisks: list });
+          toast.show('디스크를 등록했습니다.');
+          return result.id;
+        }}
       />
+        </Suspense>
+      ) : null}
 
       <Modal
         open={saveOpen}

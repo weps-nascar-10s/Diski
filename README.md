@@ -3,15 +3,15 @@
 젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, 
 **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: v0.9.69 (베타)
+최신 버전: v0.9.70 (베타)
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-0.9.69-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.69/Diski-0.9.69-setup.exe |
-| Android (APK) | Diski-0.9.69.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.69/Diski-0.9.69.apk |
+| Windows (EXE) | Diski-0.9.70-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.70/Diski-0.9.70-setup.exe |
+| Android (APK) | Diski-0.9.70.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.70/Diski-0.9.70.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
@@ -21,11 +21,11 @@
 
 Diski는 7개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵니다.
 
-1. **홈** — 사용법, 탭 안내, 용어 설명, OCR 방법, 저장·백업 안내를 한곳에 모았습니다.
+1. **홈** — 사용법, 탭 안내, 용어 설명, 사진 읽기 방법, 저장·백업 안내를 한곳에 모았습니다.
 2. **프리셋** — 내 계정 상태(캐릭터·엔진·디스크 6개)를 입력·저장합니다. 상단에서 **프리셋 목록** / **프리셋 제작 및 수정** 하위 탭을 바꿉니다.
 3. **목표 명중 설정** — 유효 부옵션과 디스크별 목표 명중을 정합니다.
-4. **마이 디스크** — OCR로 읽은 디스크를 모아 두고, 프리셋·목표 명중 설정에 바로 넣습니다.
-5. **강화도우미** — 카메라로 디스크를 읽고, 강화 추천과 마이 디스크 저장을 합니다.
+4. **마이 디스크** — 사진으로 읽은 디스크를 모아 두고, 프리셋·목표 명중 설정에 바로 넣습니다.
+5. **강화도우미** — 화면 공유로 디스크를 읽고, 강화 추천과 마이 디스크 저장을 합니다.
 6. **디스크 비교** — 프리셋의 디스크 하나를 마이 디스크로 바꿔 실제 스탯과 강습전 피해 지수를 비교합니다.
 7. **설정** — 테마·메뉴 위치·자동 저장·백업·초기화를 한곳에서 바꿉니다.
 
@@ -110,7 +110,7 @@ npm test        # 단위 테스트
 - `src/screens/CalculatorTab.tsx` — 목표 명중 3방식
 - `src/screens/PerformanceCompareTab.tsx` — 딜러 디스크 교체 비교, 결과 복사
 - `src/screens/MyDisksTab.tsx` — 마이 디스크 목록·필터
-- `src/components/DiskOcrDialog.tsx` — OCR 입력과 미리보기
+- `src/components/DiskOcrDialog.tsx` — 사진 읽기와 미리보기
 - `src/components/CatalogPickers.tsx` — 캐릭터·엔진·세트 선택
 - `src/lib/account.ts` — 저장소, 세트 판정, 프리셋 변환
 - `src/lib/totalStats.ts` — 총스탯 계산
@@ -118,13 +118,13 @@ npm test        # 단위 테스트
 - `src/lib/damage.ts` — 강공·명파·단조·이상 데미지 공식
 - `src/lib/build.ts` — 캐릭터별 전용 엔진 표
 - `src/lib/data/` — 캐릭터·엔진·세트·엔진 아이콘 데이터
-- `public/ocr/` — 앱에 포함한 OCR 엔진과 영어(숫자) 데이터
+- `public/ocr/` — 앱에 포함한 글자 인식 파일
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v0.9.69** (베타)입니다.
+현재 버전은 **v0.9.70** (베타)입니다.
 GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 
-[v0.9.69 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.69)에 올립니다. 
+[v0.9.70 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.70)에 올립니다. 
 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
 
 ## 제한 사항
@@ -132,5 +132,5 @@ GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해
 - 실제 게임 화면과 실제 기기에서의 카메라·화면 공유 정확도는 이용자 환경에 따라 다릅니다.
 - 카메라와 화면 공유는 브라우저 권한이 필요합니다. 권한이 없으면 이미지 파일이나 글자 붙여넣기를 쓰세요.
 - 디스크 비교의 피해 지수는 같은 스킬 계수·파티 조건에서 디스크 교체 효과만 비교합니다. 적 방어력은 952.8·476.4·1588 중에서 고릅니다.
-- 캐릭터·세트·엔진 이미지는 Enka.Network CDN에서 불러옵니다. 인터넷이 없으면 일부 이미지가 `?`로 보입니다. 세실리아 아이콘은 앱에 포함되어 있습니다.
+- 캐릭터·세트·엔진 이미지와 모든 데이터는 앱에 들어 있습니다. 인터넷 없이 동작합니다.
 - 일부 캐릭터의 전용 엔진은 게임 데이터에 아이콘이 없어 `?`로 보일 수 있습니다.

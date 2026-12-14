@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Button, Card, Chip, EmptyState, Field, IssueList, Modal } from '../components/ui';
 import ConfirmDialog from '../components/ConfirmDialog';
-import DiskOcrDialog from '../components/DiskOcrDialog';
+// OCR 창은 열 때 불러온다. 첫 화면에 OCR 엔진(1MB)을 함께 싣지 않는다.
+const DiskOcrDialog = lazy(() => import('../components/DiskOcrDialog'));
 import DiskPreviewEditor from '../components/DiskPreviewEditor';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, substatLabel } from '../lib/defs';
@@ -466,6 +467,8 @@ export default function MyDisksTab({
         onClose={() => setDeleteTarget(null)}
       />
 
+      {ocrOpen ? (
+        <Suspense fallback={null}>
       <DiskOcrDialog
         open={ocrOpen}
         slot={1}
@@ -479,6 +482,8 @@ export default function MyDisksTab({
         onGoCompare={(diskId) => onNavigate?.('compare', diskId)}
         onNextDisk={() => setOcrOpen(true)}
       />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

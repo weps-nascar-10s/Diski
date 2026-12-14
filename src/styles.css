@@ -1012,6 +1012,53 @@ textarea.input {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
 }
 
+/* 크게 보이는 하위 탭 (프리셋 목록 / 제작 및 수정) */
+.segment-lg {
+  padding: 4px;
+  gap: 5px;
+}
+
+.segment-lg .seg-btn {
+  font-size: 15.5px;
+  font-weight: 600;
+  padding: 11px 18px;
+  min-height: 46px;
+  letter-spacing: -0.01em;
+}
+
+.segment-lg .seg-btn.active {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+}
+
+.preset-switch {
+  display: flex;
+  width: 100%;
+}
+
+.preset-switch .segment {
+  flex: 1;
+}
+
+.preset-switch .seg-btn {
+  flex: 1;
+}
+
+@media (max-width: 720px) {
+  .segment-lg .seg-btn {
+    font-size: 14.5px;
+    padding: 10px 10px;
+    min-height: 44px;
+  }
+}
+
+/* 프리셋 한 줄: 좁은 화면에서는 단추가 아래로 내려간다 */
+.preset-row .preset-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
 .toggle-row {
   display: flex;
   align-items: center;

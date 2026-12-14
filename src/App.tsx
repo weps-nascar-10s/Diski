@@ -272,7 +272,16 @@ export default function App() {
             ☰
           </button>
         ) : null}
-        <a className="brand" href="#/" aria-label="Diski">
+        <a
+          className="brand"
+          href="#/"
+          aria-label="Diski 홈으로"
+          onClick={(event) => {
+            event.preventDefault();
+            setTab('home');
+            setNavOpen(false);
+          }}
+        >
           <span className="brand-mark" aria-hidden="true">
             <img src="./icon-64.png" alt="" width={28} height={28} style={{ borderRadius: 6, display: 'block' }} />
           </span>
@@ -387,7 +396,6 @@ export default function App() {
             onChange={patch}
             onReplace={replaceAccount}
             onReload={reloadAccount}
-            onNavigate={(next) => setTab(next)}
             autoSave={autoSave}
             onAutoSaveChange={setAutoSaveValue}
             menuPosition={menuPosition}
@@ -417,7 +425,7 @@ export default function App() {
           <div className="restore-card" role="dialog" aria-modal="true" aria-label="지난 화면 복원">
             <h2>지난 화면을 이어서 볼까요?</h2>
             <p>
-              마지막으로 보던 화면은 <b>{restoreLabel}</b>입니다. 새로고침에서는 기억하지 않습니다.
+              마지막으로 보던 화면은 <b>{restoreLabel}</b>입니다.
             </p>
             <div className="restore-actions">
               <Button variant="ghost" onClick={startFromHome}>

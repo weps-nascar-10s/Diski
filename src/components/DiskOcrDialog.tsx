@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Field, Modal, Toggle } from './ui';
 import DiskPreviewEditor from './DiskPreviewEditor';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
-import { substatLabel, substatMeta } from '../lib/defs';
+import { mainStatLabel, substatLabel, substatMeta } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
 import { buildOcrPartImages, type OcrPartImage } from '../lib/imagePrep';
 import {
@@ -40,10 +40,10 @@ type CreateWorker = (lang: string, oem?: number, options?: Record<string, unknow
 export type OcrMethod = 'choice' | 'camera' | 'file' | 'screen';
 type RecognitionSource = 'camera' | 'screen';
 const LEVEL_OPTIONS = [0, 3, 6, 9, 12, 15];
-/** 기본 캡처 가로 한도. 게임 화면이 4K여도 이 폭을 넘지 않는다. */
-const CAPTURE_MAX_WIDTH = 3840;
-/** 강화확률은 속도 우선이라 한 단계 낮은 화질로 캡처한다. */
-const CAPTURE_MAX_WIDTH_FAST = 2560;
+/** 정확도 우선(프리셋·마이 디스크) 캡처 한도. 원본보다 조금 크게 잡아 여유를 둔다. */
+const CAPTURE_MAX_WIDTH = 4096;
+/** 강화확률은 원본 화질 그대로 쓴다(4K 화면까지). */
+const CAPTURE_MAX_WIDTH_FAST = 3840;
 
 function nearestLevel(value: number): number {
   return LEVEL_OPTIONS.reduce(
@@ -56,7 +56,7 @@ let sharedWorker: OcrWorker | null = null;
 let workerPromise: Promise<OcrWorker> | null = null;
 let workerGeneration = 0;
 
-/** 앱에 들어 있는 OCR 파일을 먼저 쓰고, 실패하면 CDN을 쓴다. */
+/** 앱에 들어 있는 OCR 파일만 쓴다. 네트워크를 쓰지 않는다. */
 async function createWorkerInstance(): Promise<OcrWorker> {
   const localBase = new URL('./ocr/', document.baseURI);
   const langPath = localBase.href.replace(/\/$/, '');
@@ -74,18 +74,12 @@ async function createWorkerInstance(): Promise<OcrWorker> {
       default?: { createWorker?: CreateWorker };
     };
     const fn = mod.createWorker ?? mod.default?.createWorker;
-    if (!fn) throw new Error('앱 내부 OCR 모듈을 읽지 못했습니다.');
+    if (!fn) throw new Error('앱의 읽기 파일을 찾지 못했습니다.');
     // 숫자만 읽으므로 영어 모델이면 충분하다. 한글 모델 6.7MB를 받지 않는다.
     worker = await fn('eng', 1, options);
-  } catch {
-    const cdn = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
-    const mod = (await import(/* @vite-ignore */ cdn)) as {
-      createWorker?: CreateWorker;
-      default?: { createWorker?: CreateWorker };
-    };
-    const fn = mod.createWorker ?? mod.default?.createWorker;
-    if (!fn) throw new Error('OCR 엔진을 불러오지 못했습니다.');
-    worker = await fn('eng');
+  } catch (error) {
+    // 예전에는 CDN에서 받아 왔지만, 이제는 앱 파일만 쓴다.
+    throw new Error(`앱의 읽기 파일을 읽지 못했습니다. 앱을 다시 설치해 주세요. (${(error as Error).message})`);
   }
   try {
     await worker.setParameters?.({
@@ -93,8 +87,8 @@ async function createWorkerInstance(): Promise<OcrWorker> {
       tessedit_ocr_engine_mode: '1',
       preserve_interword_spaces: '1',
       user_defined_dpi: '1200',
-      // 한국어·숫자·%·+만 허용해 잡음을 줄인다.
-      tessedit_char_whitelist: '0123456789.%+ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz가-힣· ',
+      // 숫자·부호만 허용해 잡음을 줄인다.
+      tessedit_char_whitelist: '0123456789.%+ ',
     });
   } catch {
     // 버전에 따라 지원하지 않을 수 있다.
@@ -110,7 +104,7 @@ async function getWorker(): Promise<OcrWorker> {
       .then(async (worker) => {
         if (workerGeneration !== generation) {
           await worker.terminate().catch(() => undefined);
-          throw new Error('OCR 엔진 준비가 취소되었습니다.');
+          throw new Error('읽기 준비를 취소했습니다.');
         }
         sharedWorker = worker;
         return worker;
@@ -142,13 +136,16 @@ async function resetWorker(): Promise<void> {
  * 프레임을 캡처한다. 좌표 부분만 잘라 읽으므로 원본 화질 그대로 쓰는 편이 정확하다.
  * 너무 큰 화면(4K 초과)만 maxWidth로 줄인다.
  */
+let captureCanvas: HTMLCanvasElement | null = null;
+
 function frameFromVideo(video: HTMLVideoElement, maxWidth = CAPTURE_MAX_WIDTH): string {
   const sourceW = video.videoWidth || 1280;
   const sourceH = video.videoHeight || 720;
   const scale = Math.min(1, maxWidth / Math.max(1, sourceW));
   const w = Math.max(1, Math.round(sourceW * scale));
   const h = Math.max(1, Math.round(sourceH * scale));
-  const canvas = document.createElement('canvas');
+  // 자동 인식은 1초마다 캡처한다. 캔버스를 다시 만들지 않고 재사용한다.
+  const canvas = (captureCanvas ??= document.createElement('canvas'));
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
@@ -404,13 +401,13 @@ export default function DiskOcrDialog({
    */
   captureMaxWidth?: number;
 }) {
-  // 강화확률은 정확도 대신 속도를 고르므로 캡처 화질도 한 단계 낮춘다.
-  // 휴대폰은 큰 사진을 만들면 느려지므로 같은 낮은 화질을 쓴다.
+  // 강화확률은 원본 화질 그대로 캡처한다(3840). 프리셋·마이 디스크는 한 단계 위(4096)까지 연다.
+  // 휴대폰은 큰 사진을 만들면 느려지므로 2560으로 줄인다.
   const smallScreen =
     typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
   const frameWidth =
     captureMaxWidth ??
-    (mainStatOnly || smallScreen ? CAPTURE_MAX_WIDTH_FAST : CAPTURE_MAX_WIDTH);
+    (smallScreen ? 2560 : mainStatOnly ? CAPTURE_MAX_WIDTH_FAST : CAPTURE_MAX_WIDTH);
   const [method, setMethod] = useState<OcrMethod>('choice');
   const [text, setText] = useState('');
   const [rec, setRec] = useState<RecognizedDisk | null>(null);
@@ -617,7 +614,8 @@ export default function DiskOcrDialog({
         }
       }
       if (!busyRef.current) captureRef.current(true);
-    }, 1000);
+      // 강화확률은 화면 변화 감지가 늦으면 결과도 늦다. 짧게 본다.
+    }, 700);
     return () => window.clearInterval(id);
   }, [open, showAutoScan, levelChangeOnly, method, camOn, autoScan]);
 
@@ -771,7 +769,7 @@ export default function DiskOcrDialog({
       countIssue
         ? `${countIssue}${retryHint}`
         : recognized.detected
-          ? `인식 완료 · 신뢰도 ${Math.round(newConfidence * 100)}%.${changeHint}${levelHint}${
+          ? `읽었습니다.${changeHint}${levelHint}${
               assumedThreeLine
                 ? ` 강화 ${totalRolls}회라 3옵으로 봤습니다. 4옵이면 첫 부옵션 줄 수를 4줄로 바꾸세요.`
                 : ''
@@ -887,12 +885,36 @@ export default function DiskOcrDialog({
 
       // 두 엔진을 동시에 돌린다. 영역이 작아서 금방 끝난다.
       // 보조 조각은 첫 읽기가 실패했을 때만 돌린다.
-      const tasks = partImages
-        .filter((part) => !part.backup)
-        .map((part) => (part.engine === 'tesseract' ? readNumberWithTess(part) : readNameWithPaddle(part)));
-      const settled = await raceTimeout(Promise.allSettled(tasks), limit);
-      if (runSeqRef.current !== runId) return false;
-      if (settled === TIMEOUT) return failSlow();
+      const primaryParts = partImages.filter((part) => !part.backup);
+      const readPart = (part: OcrPartImage) =>
+        part.engine === 'tesseract' ? readNumberWithTess(part) : readNameWithPaddle(part);
+      // 레벨이 올라 같은 디스크를 다시 읽을 때는 이름이 바뀌지 않는다.
+      // 그때는 숫자만 먼저 읽고, 번호가 같으면 이름은 지난 결과를 쓴다. (빠른 읽기)
+      const mayReuseNames = auto && !force && !!preview && preview.substats.length === 4;
+      let reusedNames = false;
+      if (mayReuseNames) {
+        const numberTasks = primaryParts.filter((part) => part.engine === 'tesseract').map(readPart);
+        const settled = await raceTimeout(Promise.allSettled(numberTasks), limit);
+        if (runSeqRef.current !== runId) return false;
+        if (settled === TIMEOUT) return failSlow();
+        const slotText = (tessTexts.get('slot:full') ?? []).find((text) => /\d/.test(text)) ?? '';
+        const digits = /\d{1,2}/.exec(slotText.replace(/[^\d]/g, ' '));
+        const slotNumber = digits ? Number(digits[0]) : null;
+        if (preview && slotNumber === preview.slot) {
+          const setEffect = DISC_SET_EFFECTS.find((s) => s.id === preview.setId);
+          if (setEffect) addText(paddleTexts, 'setName:full', setEffect.name);
+          addText(paddleTexts, 'mainName:name', mainStatLabel(preview.mainStat));
+          preview.substats.forEach((sub, index) =>
+            addText(paddleTexts, `sub${index + 1}:name`, substatLabel(sub.id)),
+          );
+          reusedNames = true;
+        }
+      }
+      if (!reusedNames) {
+        const settled = await raceTimeout(Promise.allSettled(primaryParts.map(readPart)), limit);
+        if (runSeqRef.current !== runId) return false;
+        if (settled === TIMEOUT) return failSlow();
+      }
 
       const firstOf = (list: string[]) => list[0] ?? '';
       /** 이름 후보 중 옵션 이름을 가장 잘 읽은 것을 고른다. */
@@ -978,14 +1000,16 @@ export default function DiskOcrDialog({
 
       // 이름을 잘못 읽었을 수 있으면 왼쪽 조각에서 '+N'만 다시 읽는다.
       // '+1'은 '9.6%'보다 짧아서 Tesseract가 더 안정적으로 읽는다.
-      const rollNeeds = subReadings.filter((row) => {
-        if (!row.name || row.statId == null) return false;
-        if (row.rollHint != null && row.score >= 0.8) {
-          const check = alignSubstatValue(row.statId, readNumberPart(row.value), row.rollHint);
-          return !row.value || !check.valid || check.corrected;
-        }
-        return true;
-      });
+      const rollNeeds = reusedNames
+        ? []
+        : subReadings.filter((row) => {
+            if (!row.name || row.statId == null) return false;
+            if (row.rollHint != null && row.score >= 0.8) {
+              const check = alignSubstatValue(row.statId, readNumberPart(row.value), row.rollHint);
+              return !row.value || !check.valid || check.corrected;
+            }
+            return true;
+          });
       if (rollNeeds.length) {
         await runBackup(rollNeeds.map((row) => `${row.cropId}:rolls`));
         if (runSeqRef.current !== runId) return false;
@@ -1051,7 +1075,7 @@ export default function DiskOcrDialog({
       let sample: number[] | null = null;
       if (isLevelAuto) {
         const now = Date.now();
-        if (now - lastAutoAtRef.current < 1500) return;
+        if (now - lastAutoAtRef.current < 1000) return;
         sample = frameSample(video);
         const prev = lastAutoSampleRef.current;
         if (prev && prev.length === sample.length) {
@@ -1450,7 +1474,7 @@ export default function DiskOcrDialog({
         {method === 'choice' ? (
           <>
             <p className="field-hint" style={{ margin: 0 }}>
-              디스크 상세 화면을 어떻게 읽을까요? 글자는 기기 안에서만 읽습니다.
+              디스크 상세 화면을 어떻게 읽을까요? <b>사진은 이 기기 안에서만 읽고, 서버로 보내지 않습니다.</b>
             </p>
             <ReadMethodGrid
               methods={methods}
@@ -1470,6 +1494,9 @@ export default function DiskOcrDialog({
             />
             <p className="field-hint" style={{ margin: 0 }}>
               카메라를 고정하면 더 잘 읽습니다.
+            </p>
+            <p className="field-hint" style={{ margin: 0 }}>
+              인식 영역이 맞지 않으면 설정 → 읽기 영역 좌표에서 직접 바꿀 수 있습니다.
             </p>
           </>
         ) : (
@@ -1552,10 +1579,7 @@ export default function DiskOcrDialog({
                   왼쪽 라이브 · 오른쪽 촬영 사진. 번호는 [1]에서 자동으로 읽습니다.
                 </p>
                 <p className="field-hint" style={{ margin: 0 }}>
-                  게임 화면을 기준 해상도 {ocrBase.width}×{ocrBase.height}로 맞추고 읽으면 가장 정확합니다.
-                </p>
-                <p className="field-hint" style={{ margin: 0 }}>
-                  캡처는 최대 {frameWidth}px 폭의 원본 화질로 하고, 좌표 부분만 잘라 읽습니다.
+                  <b>읽기 전에 게임 화면을 {ocrBase.width}×{ocrBase.height}에 맞추세요.</b> 가장 정확합니다.
                 </p>
                 {showAutoScan ? (
                   <Toggle
@@ -1689,11 +1713,8 @@ export default function DiskOcrDialog({
                   {isElectron ? ' 선택한 게임 창만 캡처합니다.' : ''}
                 </p>
                 <p className="field-hint" style={{ margin: 0 }}>
-                  읽기 전에 게임 화면을 고른 화질 {ocrBase.width}×{ocrBase.height}로 맞추세요. 다른 화질도 설정에서
-              고르면 그 화질의 좌표로 읽습니다.
-                </p>
-                <p className="field-hint" style={{ margin: 0 }}>
-                  캡처는 최대 {frameWidth}px 폭의 원본 화질로 하고, 좌표 부분만 잘라 읽습니다.
+                  <b>읽기 전에 게임 화면을 {ocrBase.width}×{ocrBase.height}에 맞추세요.</b> 다른 화질은 설정 → 읽기
+                  영역 좌표에서 고르세요.
                 </p>
                 {showAutoScan ? (
                   <Toggle
@@ -1720,6 +1741,8 @@ export default function DiskOcrDialog({
           }}
         />
 
+        {/* 좌표 뽑기는 화면을 읽는 단계에서만 보여 준다. 방식 선택 화면에서는 숨긴다. */}
+        {method !== 'choice' ? (
         <div className="stack" style={{ gap: 6, alignSelf: 'flex-end', opacity: 0.55 }}>
           <div className="row-between">
             <Button
@@ -1757,7 +1780,7 @@ export default function DiskOcrDialog({
           {pickMode ? (
             <p className="field-hint" style={{ margin: 0 }}>
               라이브 화면 위에서 드래그하면 좌표가 아래에 쌓입니다. 지금 화질은 {ocrBase.width}×{ocrBase.height}이고,
-              뽑은 좌표도 이 화질 기준입니다. 화질마다 좌표를 따로 저장하므로, 다른 화질이면 설정 → OCR 인식 좌표에서
+              뽑은 좌표도 이 화질 기준입니다. 화질마다 좌표를 따로 저장하므로, 다른 화질이면 설정 → 읽기 영역 좌표에서
               그 화질을 먼저 고르세요.
             </p>
           ) : null}
@@ -1781,6 +1804,7 @@ export default function DiskOcrDialog({
             </div>
           ) : null}
         </div>
+        ) : null}
         {message ? <div className="hint-box">{message}</div> : null}
         {retryHint ? <div className="warn-box" role="alert">{retryHint}</div> : null}
 
@@ -1800,7 +1824,7 @@ export default function DiskOcrDialog({
               </div>
               {rec ? (
                 <Chip tone={countIssue || rec.needsReview ? 'warn' : 'ok'}>
-                  {countIssue || rec.needsReview ? '확인 필요' : `신뢰도 ${Math.round(rec.confidence.overall * 100)}%`}
+                  {countIssue || rec.needsReview ? '확인 필요' : '읽음'}
                 </Chip>
               ) : (
                 <Chip>읽기 전</Chip>
@@ -1857,11 +1881,6 @@ export default function DiskOcrDialog({
             {rec ? (
               <p className="field-hint" style={{ margin: 0 }}>
                 사진과 다르면 값을 고치세요. 고친 값은 자동 인식이 덮어쓰지 않습니다.
-              </p>
-            ) : null}
-            {rec ? (
-              <p className="small muted" style={{ margin: 0 }}>
-                이름은 PaddleOCR, 숫자는 Tesseract가 동시에 읽습니다. 수치는 실제 롤 값으로 보정합니다.
               </p>
             ) : null}
             {rec && myDiskActions && !levelWasRead ? (

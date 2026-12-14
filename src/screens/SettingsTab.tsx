@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, Modal, Segment, Stat, Toggle } from '../components/ui';
 import { createAccount, normalizeAccount, type Account } from '../lib/account';
-import { SCHEMA_VERSION } from '../lib/defs';
 import {
   BASE_OCR_WIDTH,
   BASE_OCR_HEIGHT,
@@ -21,7 +20,6 @@ import {
   setScreenOcrCrops,
   type OcrCrop,
 } from '../lib/ocrLayout';
-import { describeOcrDivision } from '../lib/ocrSplit';
 import { MENU_POSITION_OPTIONS, type MenuPosition } from '../lib/uiPrefs';
 import { APP_VERSION } from '../lib/version';
 import type { Settings } from '../lib/types';
@@ -76,7 +74,6 @@ export default function SettingsTab({
   onChange,
   onReplace,
   onReload,
-  onNavigate,
   autoSave,
   onAutoSaveChange,
   menuPosition,
@@ -86,7 +83,6 @@ export default function SettingsTab({
   onChange: (patch: Partial<Account>) => void;
   onReplace: (next: Account) => void;
   onReload: () => void;
-  onNavigate: (tab: 'enhance') => void;
   autoSave: boolean;
   onAutoSaveChange: (value: boolean) => void;
   menuPosition: MenuPosition;
@@ -164,7 +160,7 @@ export default function SettingsTab({
       const text = await file.text();
       const parsed = JSON.parse(text) as { app?: unknown; version?: unknown };
       if (parsed?.app !== 'diski') {
-        setNotice('Diski 백업 파일이 아닙니다(app 필드 확인).');
+        setNotice('Diski 백업 파일이 아닙니다.');
         return;
       }
       if (typeof parsed.version !== 'number') {
@@ -327,21 +323,13 @@ export default function SettingsTab({
         </Field>
       </Card>
 
-      <Card title="디스크 읽기" subtitle="읽기 방식과 자동 인식은 강화 확률에서 바꿉니다.">
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <Button size="sm" onClick={() => onNavigate('enhance')}>
-            강화도우미로 가기
-          </Button>
+      <Card title="사진 읽기" subtitle="사진은 이 기기 안에서만 읽습니다.">
+        <div className="hint-box" style={{ margin: 0 }}>
+          <b>사진을 서버로 보내지 않습니다.</b> 인터넷이 없어도 읽습니다.
         </div>
       </Card>
 
-      <Card title="OCR 엔진" subtitle="기기 안에서만 읽습니다.">
-        <p className="field-hint" style={{ margin: 0 }}>
-          PaddleOCR + Tesseract · 이미지는 서버로 보내지 않습니다.
-        </p>
-      </Card>
-
-      <Card title="OCR 인식 좌표" subtitle="인식 위치를 바꿉니다. 접어서 작게 둘 수 있습니다.">
+      <Card title="읽기 영역 좌표" subtitle="인식 영역을 직접 지정할 수 있습니다. 필요할 때만 펼쳐 쓰세요.">
         <div className="stack">
           <Button
             size="sm"
@@ -363,8 +351,8 @@ export default function SettingsTab({
           {ocrCoordsOpen ? (
             <div className="stack" style={{ gap: 8 }}>
               <div className="hint-box" style={{ margin: 0 }}>
-                좌표 뽑기 버튼이 보여 준 <b>123,456,789,101</b>을 영역마다 그대로 붙여넣으세요. 숫자 순서는{' '}
-                <b>x, y, w, h</b>입니다. 앞에 붙은 <b>1:</b> 같은 번호는 무시합니다.
+                읽기 화면의 <b>좌표 뽑기</b>로 영역을 그리면 숫자 4개가 나옵니다. 그 숫자를 영역마다 붙여넣으세요.
+                순서는 <b>x, y, w, h</b>입니다. 잘 모르면 그대로 두세요. 기본값으로도 읽습니다.
               </div>
               <Field
                 label="화질 (해상도)"
@@ -430,7 +418,7 @@ export default function SettingsTab({
               </Field>
               <Field
                 label="이름 / 수치 나누는 위치"
-                hint="한 줄을 왼쪽 이름(PaddleOCR)과 오른쪽 수치(Tesseract)로 나눕니다. 라이브 화면의 세로 점선이 경계입니다."
+                hint="한 줄을 왼쪽 이름과 오른쪽 수치로 나눕니다. 읽기 화면의 세로 점선이 경계입니다."
               >
                 <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span className="small">주옵션 이름</span>
@@ -459,18 +447,6 @@ export default function SettingsTab({
                   <span className="small muted">%</span>
                 </div>
               </Field>
-              <div className="stack" style={{ gap: 3 }}>
-                <span className="small muted">읽기 분담 (저장한 값 기준 · 기준 해상도 px)</span>
-                {describeOcrDivision().map((row) => (
-                  <div key={row.area} className="row-between" style={{ gap: 8, alignItems: 'baseline' }}>
-                    <span className="small">{row.area}</span>
-                    <span className="small muted" style={{ textAlign: 'right' }}>
-                      {row.role}
-                    </span>
-                  </div>
-                ))}
-                <span className="small muted">+N 읽기와 수치 재시도는 실패한 줄에서만 돕니다.</span>
-              </div>
               {ocrCropLines.map((line, i) => {
                 const parsed = parseCropPx(line.text);
                 return (
@@ -515,7 +491,7 @@ export default function SettingsTab({
                     setOcrBaseResolution(ocrBase.width, ocrBase.height);
                     setOcrSplit(ocrSplitInput.main / 100, ocrSplitInput.sub / 100);
                     setScreenOcrCrops(next);
-                    setNotice('OCR 인식 좌표를 저장했습니다.');
+                    setNotice('읽기 영역 좌표를 저장했습니다.');
                   }}
                 >
                   저장
@@ -541,21 +517,19 @@ export default function SettingsTab({
                 </Button>
               </div>
               <p className="field-hint" style={{ margin: 0 }}>
-                해상도를 바꾸면 저장된 좌표의 px 표시가 다시 계산됩니다. 화면 비율이 같으면 인식 위치는 그대로입니다.
-                읽기 전에 게임 화면을 기준 해상도에 맞추면 가장 정확합니다.
+                읽기 전에 게임 화면 화질을 위 값과 같게 맞추면 가장 정확합니다. 화질마다 좌표를 따로 저장합니다.
               </p>
             </div>
           ) : null}
         </div>
       </Card>
 
-      <Card title="저장소" subtitle="브라우저 localStorage 사용량입니다.">
+      <Card title="저장된 데이터" subtitle="이 기기에 저장된 양입니다.">
         <div className="stat-grid">
           <Stat label="프리셋" value={account.presets.length} />
           <Stat label="마이 디스크" value={account.myDisks.length} />
           <Stat label="유효 옵션 묶음" value={account.validBundles.length} />
-          <Stat label="데이터 크기" value={bytes(storageBytes)} sub="JSON 기준" />
-          <Stat label="스키마 버전" value={SCHEMA_VERSION} />
+          <Stat label="데이터 크기" value={bytes(storageBytes)} />
           <Stat label="앱 버전" value={<span className="tiny">v{APP_VERSION}</span>} />
           <Stat
             label="마지막 백업"
@@ -578,7 +552,7 @@ export default function SettingsTab({
           return stale ? (
             <div className="banner" style={{ marginTop: 8 }}>
               <b>백업이 오래됐습니다.</b> 마지막 백업:{' '}
-              {lastBackupAt ? fmtDateTime(lastBackupAt) : '없음'}. 전체 백업 JSON을 내보내세요.
+              {lastBackupAt ? fmtDateTime(lastBackupAt) : '없음'}. 백업 파일을 내보내세요.
             </div>
           ) : null;
         })()}
@@ -588,10 +562,10 @@ export default function SettingsTab({
         <div className="stack">
           <div className="btn-row">
             <Button variant="primary" onClick={exportBackup}>
-              전체 백업 JSON
+              백업 파일로 내보내기
             </Button>
             <Button variant="ghost" onClick={() => importRef.current?.click()}>
-              전체 백업 복원
+              백업 파일에서 가져오기
             </Button>
             <input
               ref={importRef}
@@ -684,10 +658,6 @@ export default function SettingsTab({
               <span>유효 옵션 묶음</span>
               <span>{restorePreview.data.validBundles.length}</span>
             </div>
-            <div className="kv">
-              <span>스키마</span>
-              <span>{SCHEMA_VERSION}</span>
-            </div>
             <div className="banner">
               <span>⚠</span>
               <div>복원은 즉시 실행되며 현재 데이터를 덮어씁니다. 먼저 전체 백업을 내보내는 것을 권장합니다.</div>
@@ -719,7 +689,7 @@ export default function SettingsTab({
             </strong>
           </p>
           <p className="small muted">
-            되돌리기 스냅샷이 1회 저장됩니다. 새로고침 후에도 되돌릴 수 있지만, 이후 다른 초기화를 실행하면 스냅샷이 덮어써집니다.
+            방금 초기화를 한 번 되돌릴 수 있습니다. 다른 초기화를 또 실행하면 되돌릴 수 없습니다.
           </p>
           <Field label="확인을 위해 ‘초기화’를 입력하세요">
             <input

@@ -369,14 +369,19 @@ export function Segment<T extends string | number>({
   options,
   onChange,
   ariaLabel,
+  size = 'md',
+  className = '',
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
   ariaLabel?: string;
+  /** lg는 화면에서 크게 보여 주는 하위 탭에 쓴다. */
+  size?: 'md' | 'lg';
+  className?: string;
 }) {
   return (
-    <div className="segment" role="group" aria-label={ariaLabel}>
+    <div className={`segment segment-${size} ${className}`.trim()} role="group" aria-label={ariaLabel}>
       {options.map((o) => (
         <button
           key={String(o.value)}
