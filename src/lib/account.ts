@@ -343,7 +343,12 @@ export function saveAccount(account: Account): void {
 export function saveSettings(settings: Settings): void {
   try {
     const raw = localStorage.getItem(ACCOUNT_KEY);
-    if (!raw) return;
+    if (!raw) {
+      // 계정 키가 아직 없으면 설정만 담은 기본 계정을 만들어 둔다.
+      const base = createAccount();
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ ...base, settings }));
+      return;
+    }
     const base = JSON.parse(raw) as Partial<Account>;
     const next = { ...base, settings };
     localStorage.setItem(ACCOUNT_KEY, JSON.stringify(next));

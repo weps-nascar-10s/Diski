@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, Modal, Segment, Stat, Toggle } from '../components/ui';
+import { TutorialButton, TutorialModal } from '../components/TutorialModal';
 import { createAccount, normalizeAccount, type Account } from '../lib/account';
 import {
   BASE_OCR_WIDTH,
@@ -90,6 +91,7 @@ export default function SettingsTab({
 }) {
   const [restorePreview, setRestorePreview] = useState<{ data: Account; fileName: string } | null>(null);
   const [ocrCoordsOpen, setOcrCoordsOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [ocrBase, setOcrBase] = useState(() => getOcrBaseResolution());
   const [customBase, setCustomBase] = useState(false);
   const [customSize, setCustomSize] = useState(() => getOcrBaseResolution());
@@ -312,7 +314,7 @@ export default function SettingsTab({
         </div>
       </Card>
 
-      <Card title="메뉴 위치" subtitle="메뉴 버튼을 놓을 곳을 고릅니다. 기본값은 왼쪽 위입니다.">
+      <Card title="메뉴 위치" subtitle="큰 화면(컴퓨터)에서 메뉴를 놓을 곳입니다. 휴대폰에서는 아래 탭 바를 씁니다.">
         <Field label="메뉴 버튼 위치" hint="오른쪽 위는 오른쪽에서, 아래 중앙은 아래에서 탭 목록이 열립니다.">
           <Segment
             value={menuPosition}
@@ -348,6 +350,9 @@ export default function SettingsTab({
           >
             {ocrCoordsOpen ? '좌표 입력 접기' : '좌표 입력 펼치기'}
           </Button>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <TutorialButton label="좌표 뽑는 법" onClick={() => setTutorialOpen(true)} />
+          </div>
           {ocrCoordsOpen ? (
             <div className="stack" style={{ gap: 8 }}>
               <div className="hint-box" style={{ margin: 0 }}>
@@ -701,6 +706,18 @@ export default function SettingsTab({
           </Field>
         </div>
       </Modal>
+      <TutorialModal
+        open={tutorialOpen}
+        onClose={() => setTutorialOpen(false)}
+        title="좌표 뽑는 법"
+        image="/tutorial/coordinate-1.jpg"
+        steps={[
+          '설정 → 읽기 영역 좌표 → 좌표 입력 펼치기를 누릅니다.',
+          '읽기 화면의 좌표 뽑기로 영역을 그려 숫자 4개를 받습니다.',
+          '그 숫자를 해당 영역에 붙여넣습니다.',
+          '화질마다 좌표를 따로 저장합니다.',
+        ]}
+      />
     </div>
   );
 }

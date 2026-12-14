@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Button, Card, Chip, Field, Stat, Toggle } from '../components/ui';
+import { TutorialButton, TutorialModal } from '../components/TutorialModal';
 import type { OcrMethod } from '../components/DiskOcrDialog';
 // OCR 창은 열 때 불러온다. 첫 화면에 OCR 엔진(1MB)을 함께 싣지 않는다.
 const DiskOcrDialog = lazy(() => import('../components/DiskOcrDialog'));
@@ -15,6 +16,9 @@ import type { DiskState, SubstatId } from '../lib/types';
 
 /** 마지막 강화 판단은 앱을 닫아도 남긴다. */
 const ENHANCE_LAST_KEY = 'diski.enhanceLast.v1';
+
+const isNativePlatform =
+  typeof window !== 'undefined' && !!(window as any).Capacitor?.isNativePlatform?.();
 
 function readLastEnhance(): { disk: DiskState; below15: boolean } | null {
   try {
@@ -145,7 +149,8 @@ export default function DiskEnhanceTab({
   // 읽을 번호는 OCR이 디스크 이름 옆 [1]에서 읽는다. 여기 값은 읽지 못했을 때만 쓴다.
   const slot = 1;
   const [autoScan, setAutoScan] = useState(true);
-  const [startMethod, setStartMethod] = useState<StartMethod>('camera');
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [startMethod, setStartMethod] = useState<StartMethod>(isNativePlatform ? 'file' : 'screen');
   const remembered = useState(readLastEnhance)[0];
   const [lastDisk, setLastDisk] = useState<DiskState | null>(remembered?.disk ?? null);
   const [sawBelow15, setSawBelow15] = useState(remembered?.below15 ?? false);
@@ -207,15 +212,28 @@ export default function DiskEnhanceTab({
   return (
     <div className="stack">
       <div className="hint-box" style={{ margin: 0 }}>
-        <b>권장 환경: 컴퓨터 exe 또는 웹</b> · 강화 확률은 화면 공유로 빠르게 읽습니다. 안드로이드 APK에서는 지원하지 않습니다.
+        {isNativePlatform ? (
+          <>
+            <b>APK에서는 사용이 어려울 수 있습니다.</b> · 화면 공유가 지원되지 않아 사진·파일로 읽어야 합니다.
+          </>
+        ) : (
+          <>
+            <b>권장 환경: 컴퓨터 exe 또는 웹</b> · 강화 확률은 화면 공유로 빠르게 읽습니다.
+          </>
+        )}
       </div>
       <Card title="디스크 읽기" subtitle="디스크 상세를 비추고 읽기를 누르세요.">
-        <Button variant="primary" onClick={() => openRead('screen')}>
-          화면 공유로 읽기
+        <Button variant="primary" onClick={() => openRead(isNativePlatform ? 'file' : 'screen')}>
+          {isNativePlatform ? '사진·파일로 읽기' : '화면 공유로 읽기'}
         </Button>
         <p className="field-hint" style={{ margin: 0 }}>
-          화면 공유로 빠르게 읽습니다. 카메라와 사진은 이 화면에서 쓰지 않습니다.
+          {isNativePlatform
+            ? '사진이나 스크린샷을 고르면 읽습니다.'
+            : '화면 공유로 빠르게 읽습니다. 카메라와 사진은 이 화면에서 쓰지 않습니다.'}
         </p>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <TutorialButton label="강화 확률 읽는 법" onClick={() => setTutorialOpen(true)} />
+        </div>
         <div style={{ marginTop: 10 }}>
           <Toggle
             checked={autoScan}
@@ -253,7 +271,7 @@ export default function DiskEnhanceTab({
         showAutoScan
         levelChangeOnly
         mainStatOnly
-        methods={['screen']}
+        methods={isNativePlatform ? ['camera', 'file'] : ['screen']}
         autoScan={autoScan}
         onAutoScanChange={setAutoScan}
         onClose={() => setOcrOpen(false)}
@@ -273,6 +291,18 @@ export default function DiskEnhanceTab({
       />
         </Suspense>
       ) : null}
+      <TutorialModal
+        open={tutorialOpen}
+        onClose={() => setTutorialOpen(false)}
+        title="강화 확률 읽는 법"
+        image="/tutorial/enhance-1.jpg"
+        steps={[
+          '강화도우미 탭에서 디스크 읽기를 누릅니다.',
+          'APK에서는 사진·파일로, EXE/웹에서는 화면 공유로 읽습니다.',
+          '읽은 디스크로 다음 강화 결과와 명중 확률을 확인합니다.',
+          '레벨이 오르면 자동 인식으로 새 부옵션을 바로 확인할 수 있습니다.',
+        ]}
+      />
     </div>
   );
 }

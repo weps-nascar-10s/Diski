@@ -477,13 +477,11 @@ export function adjustCropForUiScale(
   originY = 0,
 ): OcrCrop {
   const scale = Number.isFinite(uiScale) && uiScale > 0 ? uiScale : 1;
-  return {
-    ...crop,
-    x: originX + crop.x * scale,
-    y: originY + crop.y * scale,
-    w: crop.w * scale,
-    h: crop.h * scale,
-  };
+  const x = Math.max(0, Math.min(1, originX + crop.x * scale));
+  const y = Math.max(0, Math.min(1, originY + crop.y * scale));
+  const w = Math.max(0.01, Math.min(1 - x, crop.w * scale));
+  const h = Math.max(0.01, Math.min(1 - y, crop.h * scale));
+  return { ...crop, x, y, w, h };
 }
 
 export function cropPixels(

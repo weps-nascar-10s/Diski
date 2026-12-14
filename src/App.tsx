@@ -7,6 +7,8 @@ import DiskEnhanceTab from './screens/DiskEnhanceTab';
 import PerformanceCompareTab, { type CompareViewState } from './screens/PerformanceCompareTab';
 import SimulationTab from './screens/SimulationTab';
 import SettingsTab from './screens/SettingsTab';
+import HistoryTab from './screens/HistoryTab';
+import HelpTab from './screens/HelpTab';
 import { Button } from './components/ui';
 import { loadAccount, saveAccount, saveSettings, type Account } from './lib/account';
 import { loadMenuPosition, saveMenuPosition, type MenuPosition } from './lib/uiPrefs';
@@ -19,9 +21,11 @@ import {
   CompareIcon,
   SettingsIcon,
   DiceIcon,
+  HistoryIcon,
+  HelpIcon,
 } from './components/TabIcons';
 
-type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'sim' | 'compare' | 'settings';
+type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'sim' | 'compare' | 'history' | 'help' | 'settings';
 
 /** 탭마다 다른 색을 줘서 지금 어디에 있는지 한눈에 보이게 한다. */
 const TAB_ACCENT: Record<TabId, string> = {
@@ -32,6 +36,8 @@ const TAB_ACCENT: Record<TabId, string> = {
   enhance: '#f0b357',
   sim: '#38bdf8',
   compare: '#f472b6',
+  history: '#e879f9',
+  help: '#38bdf8',
   settings: '#94a3b8',
 };
 
@@ -41,8 +47,8 @@ const isNativePlatform =
 
 const SIMPLE_TABS = new Set<TabId>(
   isNativePlatform
-    ? ['home', 'preset', 'calc', 'disks', 'compare', 'settings']
-    : ['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'settings'],
+    ? ['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'help', 'settings']
+    : ['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'help', 'settings'],
 );
 
 const TABS: {
@@ -58,8 +64,11 @@ const TABS: {
         { id: 'preset', label: '프리셋', Icon: PresetIcon },
         { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
         { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
+        { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
         { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
         { id: 'compare', label: '피해 비교', Icon: CompareIcon },
+        { id: 'history', label: '기록/통계', Icon: HistoryIcon },
+        { id: 'help', label: '도움말', Icon: HelpIcon },
         { id: 'settings', label: '설정', Icon: SettingsIcon },
       ]
     : [
@@ -70,6 +79,8 @@ const TABS: {
         { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
         { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
         { id: 'compare', label: '피해 비교', Icon: CompareIcon },
+        { id: 'history', label: '기록/통계', Icon: HistoryIcon },
+        { id: 'help', label: '도움말', Icon: HelpIcon },
         { id: 'settings', label: '설정', Icon: SettingsIcon },
       ]
 );
@@ -280,20 +291,7 @@ export default function App() {
 
   return (
     <div className={`app ${menuPosition === 'bottom' ? 'menu-bottom' : ''}`}>
-      {navOpen && (
-        <button
-          type="button"
-          className={`nav-backdrop ${menuPosition === 'bottom' ? 'bottom' : ''}`}
-          aria-label="메뉴 닫기"
-          onClick={() => setNavOpen(false)}
-        />
-      )}
       <header className="topbar">
-        {menuPosition === 'left' ? (
-          <button className="icon-btn menu-btn" onClick={() => setNavOpen(true)} aria-label="메뉴 열기" title="메뉴">
-            ☰
-          </button>
-        ) : null}
         <a
           className="brand"
           href="#/"
@@ -327,16 +325,6 @@ export default function App() {
               <span className="knob" />
             </span>
           </button>
-          {menuPosition === 'right' ? (
-            <button
-              className="icon-btn menu-btn menu-btn-right"
-              onClick={() => setNavOpen(true)}
-              aria-label="메뉴 열기"
-              title="메뉴"
-            >
-              ☰
-            </button>
-          ) : null}
         </div>
       </header>
 
@@ -382,6 +370,7 @@ export default function App() {
         {tab === 'home' ? (
           <HomeTab
             account={account}
+            onChange={patch}
             onNavigate={(next) => setTab(next as TabId)}
           />
         ) : null}
@@ -425,6 +414,8 @@ export default function App() {
             onStateChange={setCompareState}
           />
         ) : null}
+        {tab === 'history' ? <HistoryTab account={account} /> : null}
+        {tab === 'help' ? <HelpTab account={account} onNavigate={(next) => setTab(next as TabId)} /> : null}
         {tab === 'settings' ? (
           <SettingsTab
             account={account}
@@ -443,17 +434,47 @@ export default function App() {
       </main>
       </div>
 
-      {menuPosition === 'bottom' ? (
-        <button
-          type="button"
-          className={`menu-fab ${navOpen ? 'open' : ''}`}
-          onClick={() => setNavOpen((open) => !open)}
-          aria-label="메뉴 열기"
-          title="메뉴"
-        >
-          ☰
-        </button>
-      ) : null}
+      <nav className="bottom-nav" aria-label="주 메뉴">
+        {(() => {
+          const visible = account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS;
+          const primary = visible.slice(0, 5);
+          const hasMore = visible.length > 5;
+          return (
+            <>
+              {primary.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`bottom-nav-btn ${tab === item.id ? 'active' : ''}`}
+                  style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
+                  onClick={() => {
+                    setTab(item.id);
+                    setNavOpen(false);
+                  }}
+                  aria-current={tab === item.id ? 'page' : undefined}
+                >
+                  <span className="nav-ico" aria-hidden="true">
+                    <item.Icon />
+                  </span>
+                  <span>{item.label}</span>
+                  {item.beta ? <span className="beta-tag">BETA</span> : null}
+                </button>
+              ))}
+              {hasMore ? (
+                <button
+                  type="button"
+                  className={`bottom-nav-btn ${navOpen ? 'active' : ''}`}
+                  onClick={() => setNavOpen((open) => !open)}
+                  aria-label="더 많은 메뉴"
+                >
+                  <span className="nav-ico" aria-hidden="true">☰</span>
+                  <span>더보기</span>
+                </button>
+              ) : null}
+            </>
+          );
+        })()}
+      </nav>
 
       {restorePrompt ? (
         <div className="restore-backdrop" role="presentation">

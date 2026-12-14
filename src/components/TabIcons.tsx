@@ -114,3 +114,23 @@ export function CompareIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function HistoryIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...line}>
+      <path d="M4 19h16" />
+      <path d="M6 16V9M11 16V5M16 16v-4" />
+      <path d="M4 5h4l2-2h4l2 2h4" opacity="0.4" />
+    </svg>
+  );
+}
+
+export function HelpIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...line}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.2a2.5 2.5 0 0 1 4.3 1.7c0 1.6-2.3 2.3-2.3 3.6" />
+      <circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

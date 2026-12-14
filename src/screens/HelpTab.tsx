@@ -1,0 +1,192 @@
+import { useState } from 'react';
+import { Button } from '../components/ui';
+
+const SECTIONS: { title: string; body: string[]; image?: string }[] = [
+  {
+    title: '탭 안내',
+    body: [
+      '홈 — 사용법, 빠른 시작, 용어 설명.',
+      '프리셋 — 캐릭터·엔진·디스크 6개를 한 묶음으로 저장.',
+      '명중 계산 — 유효 부옵션과 목표 명중 설정.',
+      '마이 디스크 — 사진으로 읽은 디스크 모음.',
+      '강화 확률 — 다음 강화 결과를 미리 확인.',
+      '디스크 시뮬 — 랜덤 뽑기와 강화 연습 (BETA).',
+      '피해 비교 — 디스크 교체 전후 비교.',
+      '기록/통계 — 저장된 디스크와 프리셋 통계.',
+      '설정 — 테마, 메뉴 위치, 자동 저장, 백업.',
+    ],
+  },
+  {
+    title: '디스크 읽기 방법',
+    image: '/tutorial/camera-1.jpg',
+    body: [
+      '1. 마이 디스크 탭에서 디스크 읽기를 누릅니다.',
+      '2. 카메라 촬영, 이미지 파일, 화면 공유 중 하나를 고릅니다.',
+      '3. APK(안드로이드)에서는 사진·파일 읽기만 사용합니다.',
+      '4. 카메라/이미지 업로드는 전체 사진을 분석합니다 (정확도 우선).',
+      '5. 화면 공유는 빠른 좌표 기반 읽기를 사용합니다 (EXE/웹 추천).',
+      '6. 인식하지 못한 값은 확인 필요로 표시되며 직접 고칠 수 있습니다.',
+    ],
+  },
+  {
+    title: '저장과 백업',
+    body: [
+      '브라우저 저장소(localStorage)에 자동 저장됩니다.',
+      '자동 저장을 끄면 저장 버튼을 눌러야 남습니다.',
+      '설정 탭에서 전체 백업 JSON 내보내기/가져오기를 사용하세요.',
+      '사이트 데이터를 지우면 저장된 값도 지워집니다. 중요한 값은 백업하세요.',
+    ],
+  },
+  {
+    title: '프리셋 만들기',
+    image: '/tutorial/preset-1.jpg',
+    body: [
+      '프리셋 탭 → 제작 및 수정에서 캐릭터·엔진을 고릅니다.',
+      '디스크 1~6번 세트와 주옵션·부옵션·강화 횟수를 입력합니다.',
+      '저장 버튼으로 프리셋을 저장합니다.',
+      '목록 탭에서 불러오기·복제·이름 변경·삭제가 가능합니다.',
+    ],
+  },
+  {
+    title: '명중 계산',
+    image: '/tutorial/calc-1.jpg',
+    body: [
+      '목표 명중 설정 탭에서 유효 부옵션을 칩으로 고릅니다.',
+      '명중 = 0레벨 유효 부옵 줄 수 + 유효 부옵 강화 횟수.',
+      '목표 3방식: 현재 명중 +1 / 디스크별 목표 / 전체 합계 목표.',
+      '디스크 카드마다 남은 명중·필요 강화 횟수가 표시됩니다.',
+    ],
+  },
+  {
+    title: '마이 디스크',
+    image: '/tutorial/mydisks-1.jpg',
+    body: [
+      '사진으로 읽은 디스크가 모입니다.',
+      '디스크 번호·세트·이름·주옵션으로 필터합니다.',
+      '프리셋에 넣기로 같은 번호 칸에 바로 넣습니다.',
+      '디스크 비교의 B 디스크로도 고를 수 있습니다.',
+    ],
+  },
+  {
+    title: '디스크 비교',
+    image: '/tutorial/compare-1.jpg',
+    body: [
+      '딜러 4직군 프리셋을 고릅니다.',
+      '프리셋의 디스크 하나를 마이 디스크로 바꿉니다.',
+      '실제 전투 스탯과 강습전 피해 지수를 비교합니다.',
+      '결과 복사로 A/B 스탯과 피해 지수를 한 번에 복사합니다.',
+    ],
+  },
+  {
+    title: '용어',
+    body: [
+      '프리셋 — 캐릭터·엔진·디스크 6개를 한 묶음으로 저장한 것.',
+      '세트 — 같은 세트 2개 또는 4개를 끼면 발동하는 효과.',
+      '주옵션 — 디스크의 가장 큰 능력치.',
+      '부옵션 — 디스크에 붙는 추가 능력치. 한 줄당 0~5회 강화.',
+      '명중 — 유효 부옵션 줄 수 + 유효 부옵션 강화 횟수.',
+      '유효 부옵션 — 캐릭터에게 쓸모 있는 부옵션.',
+    ],
+  },
+  {
+    title: '다운로드',
+    body: [
+      '웹: https://weps-nascar-10s.github.io/Diski/',
+      'Windows (EXE): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.8/Diski-0.9.8-setup.exe',
+      'Android (APK): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.8/Diski-0.9.8.apk',
+      '모든 빌드 파일: https://github.com/weps-nascar-10s/Diski/releases',
+    ],
+  },
+  {
+    title: '좌표 뽑기',
+    image: '/tutorial/coordinate-1.jpg',
+    body: [
+      '설정 → 읽기 영역 좌표 → 좌표 입력 펼치기를 누릅니다.',
+      '읽기 화면의 좌표 뽑기로 영역을 그려 숫자 4개를 받습니다.',
+      '그 숫자를 해당 영역에 붙여넣습니다.',
+      '화질마다 좌표를 따로 저장합니다.',
+    ],
+  },
+  {
+    title: '문제 해결',
+    body: [
+      '카메라 미리보기는 기기 화면 비율에 맞춰 보여 주기 때문에 가장자리가 잘릴 수 있습니다.',
+      '읽으려는 숫자가 화면 안쪽에 들어오게 맞추고, 그래도 잘리면 이미지 파일이나 화면 공유를 쓰세요.',
+      '권한이 없으면 이미지 파일이나 글자 붙여넣기를 사용하세요.',
+    ],
+  },
+];
+
+export default function HelpTab({
+  account: _account,
+  onNavigate,
+}: {
+  account: any;
+  onNavigate: (tab: string) => void;
+}) {
+  const [open, setOpen] = useState<number | null>(0);
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">도움말 / 튜토리얼</h2>
+            <p className="card-sub">Diski 사용법과 자주 묻는 내용입니다.</p>
+          </div>
+        </div>
+        <div className="card-body">
+          <div className="stack">
+            {SECTIONS.map((s, i) => (
+              <details
+                key={s.title}
+                className="disclosure"
+                open={open === i}
+                onToggle={(e) => {
+                  if ((e.target as HTMLDetailsElement).open) setOpen(i);
+                  else if (open === i) setOpen(null);
+                }}
+              >
+                <summary>{s.title}</summary>
+                <div className="disclosure-body">
+                  {s.image ? (
+                    <div style={{ marginBottom: 8, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
+                      <img
+                        src={s.image}
+                        alt={s.title}
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                          const next = (e.currentTarget as HTMLImageElement).nextElementSibling as HTMLElement | null;
+                          if (next) next.style.display = 'block';
+                        }}
+                        style={{ width: '100%', height: 'auto', display: 'block' }}
+                      />
+                      <div style={{ display: 'none', padding: 12, textAlign: 'center', color: 'var(--text-dim)', fontSize: 12 }}>
+                        사진 준비 중: {s.image}
+                      </div>
+                    </div>
+                  ) : null}
+                  <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+                    {s.body.map((line, idx) => (
+                      <li key={idx} className="small">
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </details>
+            ))}
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <Button variant="primary" onClick={() => onNavigate('disks')}>
+              디스크 읽기로 이동
+            </Button>
+            <Button variant="ghost" onClick={() => onNavigate('home')}>
+              홈으로
+            </Button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

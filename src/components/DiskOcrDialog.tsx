@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Field, Modal, Toggle } from './ui';
+import { TutorialButton, TutorialModal } from './TutorialModal';
 import DiskPreviewEditor from './DiskPreviewEditor';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, substatLabel, substatMeta } from '../lib/defs';
@@ -26,7 +27,7 @@ import {
   valueReadEnough,
   recognizeSplitFallback,
 } from '../lib/ocrSplit';
-import { substatCountIssue } from '../lib/recognition';
+import { recognizeText, substatCountIssue } from '../lib/recognition';
 import { inferInitialLines, maxRolls } from '../lib/hits';
 import type { RecognizedDisk } from '../lib/recognition';
 import type { DiskState, SubstatId } from '../lib/types';
@@ -303,7 +304,10 @@ export function ReadMethodGrid({
             <Icon />
           </span>
           <span className="ocr-method-copy">
-            <b>{title}</b>
+            <b>
+              {title}
+              {id === 'screen' && !isNativePlatform ? <span className="ocr-recommended">추천</span> : null}
+            </b>
             <span>{desc}</span>
           </span>
         </button>
@@ -340,6 +344,9 @@ function CropOverlay({ crops }: { crops: OcrCrop[] }) {
     </div>
   );
 }
+
+const isNativePlatform =
+  typeof window !== 'undefined' && !!(window as any).Capacitor?.isNativePlatform?.();
 
 export default function DiskOcrDialog({
   open,
@@ -409,6 +416,7 @@ export default function DiskOcrDialog({
     captureMaxWidth ??
     (smallScreen ? 2560 : mainStatOnly ? CAPTURE_MAX_WIDTH_FAST : CAPTURE_MAX_WIDTH);
   const [method, setMethod] = useState<OcrMethod>('choice');
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [text, setText] = useState('');
   const [rec, setRec] = useState<RecognizedDisk | null>(null);
   const [preview, setPreview] = useState<DiskState | null>(null);
@@ -555,7 +563,7 @@ export default function DiskOcrDialog({
       stopLive();
       return;
     }
-    setMethod(initialMethod ?? 'choice');
+    setMethod((isNativePlatform && initialMethod === 'screen' ? 'file' : initialMethod) ?? 'choice');
     setText('');
     setRec(null);
     setPreview(null);
@@ -787,6 +795,7 @@ export default function DiskOcrDialog({
     force = false,
     precise = accuracyMode,
     auto = false,
+    wholeImage = false,
   ): Promise<boolean> => {
     if (busyRef.current) return false;
     busyRef.current = true;
@@ -799,6 +808,57 @@ export default function DiskOcrDialog({
     setLastSource(source);
     setMessage(precise ? '정밀하게 다시 읽는 중…' : '읽는 중…');
     try {
+      // 카메라·이미지 업로드는 좌표 크롭 없이 전체 화면을 OCR한다.
+      // 느리지만 UI 배율/좌표가 달라도 놓치는 글자가 적다.
+      if (wholeImage || source !== 'screen') {
+        const TIMEOUT = '__ocr_timeout__' as const;
+        const raceTimeout = async <T,>(promise: Promise<T>, ms: number): Promise<T | typeof TIMEOUT> => {
+          let timer: number | undefined;
+          const timeout = new Promise<typeof TIMEOUT>((resolve) => {
+            timer = window.setTimeout(() => resolve(TIMEOUT), ms);
+          });
+          try {
+            return await Promise.race([promise, timeout]);
+          } finally {
+            if (timer !== undefined) window.clearTimeout(timer);
+          }
+        };
+        const limit = precise ? 20000 : enginesWereReady ? 6000 : 20000;
+        const failSlow = async (): Promise<never> => {
+          setEngineReady(false);
+          await Promise.allSettled([destroyPaddleOcr(), resetWorker()]);
+          throw new Error(
+            `읽기가 너무 느립니다(${Math.round(limit / 1000)}초 초과). 엔진을 다시 시작했습니다. 다시 읽어 주세요.`,
+          );
+        };
+        const worker = await getWorker();
+        await worker.setParameters?.({
+          tessedit_pageseg_mode: '3',
+          tessedit_char_whitelist: '0123456789.%+ ',
+          preserve_interword_spaces: '1',
+          user_defined_dpi: '1200',
+        });
+        const paddlePromise = paddleOcrRead(dataUrl);
+        const tessPromise = worker.recognize(dataUrl).then((result) => result.data?.text ?? '');
+        const settled = await raceTimeout(Promise.all([paddlePromise, tessPromise]), limit);
+        if (runSeqRef.current !== runId) return false;
+        if (settled === TIMEOUT) return failSlow();
+        const [paddleReading, tessText] = settled as [Awaited<ReturnType<typeof paddleOcrRead>>, string];
+        const combined = [paddleReading?.text ?? '', tessText].filter(Boolean).join('\n');
+        if (!combined.trim()) throw new Error('읽을 글자를 찾지 못했습니다.');
+        const recognized = recognizeText(combined, {
+          source,
+          fallbackDisk: null,
+          layoutScore: 0.75,
+          layoutDetected: true,
+          ignoreMainValue: mainStatOnly || forceLevel != null,
+        });
+        setText(combined);
+        if (precise || enginesWereReady) setEngineReady(true);
+        applyRecognition(recognized, force, auto);
+        return true;
+      }
+
       const image = await loadImage(dataUrl);
       const built = buildOcrPartImages(image, image.naturalWidth, image.naturalHeight, precise);
       if (built.length === 0) throw new Error('인식할 이미지를 만들지 못했습니다.');
@@ -1122,7 +1182,7 @@ export default function DiskOcrDialog({
       const image = await loadImage(dataUrl);
       const source: RecognitionSource = image.naturalWidth / Math.max(1, image.naturalHeight) >= 1.4 ? 'screen' : 'camera';
       setMethod('file');
-      await runImage(dataUrl, source, true, accuracyMode);
+      await runImage(dataUrl, source, true, accuracyMode, false, true);
     } catch (e) {
       setMessage((e as Error).message);
     }
@@ -1404,6 +1464,7 @@ export default function DiskOcrDialog({
   }, [open, isElectron]);
 
   return (
+    <>
     <Modal
       open={open}
       title={
@@ -1476,8 +1537,15 @@ export default function DiskOcrDialog({
             <p className="field-hint" style={{ margin: 0 }}>
               디스크 상세 화면을 어떻게 읽을까요? <b>사진은 이 기기 안에서만 읽고, 서버로 보내지 않습니다.</b>
             </p>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <TutorialButton label="사진 찍는 법" onClick={() => setTutorialOpen(true)} />
+            </div>
             <ReadMethodGrid
-              methods={methods}
+              methods={
+                isNativePlatform
+                  ? (methods ?? ['camera', 'file', 'screen']).filter((m) => m !== 'screen')
+                  : methods
+              }
               onPick={(id) => {
                 preloadEngines();
                 if (id === 'camera') {
@@ -1945,5 +2013,18 @@ export default function DiskOcrDialog({
 
       </div>
     </Modal>
+    <TutorialModal
+      open={tutorialOpen}
+      onClose={() => setTutorialOpen(false)}
+      title="사진 찍는 법"
+      image="/tutorial/camera-1.jpg"
+      steps={[
+        '게임 화면에서 디스크 상세가 보이게 맞춥니다.',
+        '카메라로 화면 전체를 비추어 찍습니다. 가장자리가 잘리지 않게 합니다.',
+        '사진은 이 기기 안에서만 읽고, 서버로 보내지 않습니다.',
+        '인식하지 못한 값은 확인 필요로 표시되며 직접 고칠 수 있습니다.',
+      ]}
+    />
+    </>
   );
 }

@@ -604,6 +604,7 @@ export function recognizeText(
     fallbackDisk?: DiskState | null;
     layoutScore?: number;
     layoutDetected?: boolean;
+    ignoreMainValue?: boolean;
   },
 ): RecognizedDisk {
   // fallbackDisk.mainStat를 파서에 넘기면 화면에서 읽은 주옵션과 다를 때
@@ -613,7 +614,7 @@ export function recognizeText(
     mainStat: null,
     existing: opts.existing ?? [],
   });
-  return recognizeParsed(parsed, { ...opts, text });
+  return recognizeParsed(parsed, { ...opts, text, ignoreMainValue: opts.ignoreMainValue });
 }
 
 /** 인식 이력에 넣을지 판단한다. 같은 fingerprint는 새 이력으로 만들지 않는다. */
