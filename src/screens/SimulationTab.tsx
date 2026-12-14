@@ -39,7 +39,8 @@ export default function SimulationTab({ initialValid }: { initialValid?: Substat
     rngRef.current = rng;
     const setup =
       slot === 'random'
-        ? randomSetup(rng, startLevel)
+        ? // 슬롯만 무작위로 뽑는다. 줄 수는 위에서 고른 값을 지킨다.
+          { ...randomSetup(rng, startLevel), initialLines: lines }
         : {
             slot,
             mainStat: mainStat === 'random' ? pickRandom(rng, SLOT_MAIN_STATS[slot]) : mainStat,
