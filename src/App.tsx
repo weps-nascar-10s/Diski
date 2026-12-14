@@ -5,6 +5,7 @@ import CalculatorTab from './screens/CalculatorTab';
 import MyDisksTab from './screens/MyDisksTab';
 import DiskEnhanceTab from './screens/DiskEnhanceTab';
 import PerformanceCompareTab, { type CompareViewState } from './screens/PerformanceCompareTab';
+import SimulationTab from './screens/SimulationTab';
 import SettingsTab from './screens/SettingsTab';
 import { Button } from './components/ui';
 import { loadAccount, saveAccount, saveSettings, type Account } from './lib/account';
@@ -17,9 +18,22 @@ import {
   EnhanceIcon,
   CompareIcon,
   SettingsIcon,
+  DiceIcon,
 } from './components/TabIcons';
 
-type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'compare' | 'settings';
+type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'sim' | 'compare' | 'settings';
+
+/** 탭마다 다른 색을 줘서 지금 어디에 있는지 한눈에 보이게 한다. */
+const TAB_ACCENT: Record<TabId, string> = {
+  home: '#4bd6a0',
+  preset: '#6ea8fe',
+  calc: '#a78bfa',
+  disks: '#2dd4bf',
+  enhance: '#f0b357',
+  sim: '#38bdf8',
+  compare: '#f472b6',
+  settings: '#94a3b8',
+};
 
 // APK(네이티브) 환경에서는 강화 확률 탭을 숨긴다.
 const isNativePlatform =
@@ -31,13 +45,20 @@ const SIMPLE_TABS = new Set<TabId>(
     : ['home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'settings'],
 );
 
-const TABS: { id: TabId; label: string; Icon: React.ComponentType<{ className?: string }> }[] = (
+const TABS: {
+  id: TabId;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  /** 새 기능 표시. 메뉴에서 연하게 보여 준다. */
+  beta?: boolean;
+}[] = (
   isNativePlatform
     ? [
         { id: 'home', label: '홈', Icon: HomeIcon },
         { id: 'preset', label: '프리셋', Icon: PresetIcon },
         { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
         { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
+        { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
         { id: 'compare', label: '피해 비교', Icon: CompareIcon },
         { id: 'settings', label: '설정', Icon: SettingsIcon },
       ]
@@ -47,6 +68,7 @@ const TABS: { id: TabId; label: string; Icon: React.ComponentType<{ className?: 
         { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
         { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
         { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
+        { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
         { id: 'compare', label: '피해 비교', Icon: CompareIcon },
         { id: 'settings', label: '설정', Icon: SettingsIcon },
       ]
@@ -338,6 +360,7 @@ export default function App() {
             <button
               key={item.id}
               className={`nav-item ${tab === item.id ? 'active' : ''}`}
+              style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
               onClick={() => {
                 setTab(item.id);
                 setNavOpen(false);
@@ -347,11 +370,15 @@ export default function App() {
                 <item.Icon />
               </span>
               <span>{item.label}</span>
+              {item.beta ? <span className="beta-tag">BETA</span> : null}
             </button>
           ))}
         </nav>
 
-        <main className="main solo-main">
+        <main
+          className={`main solo-main tab-${tab}`}
+          style={{ ['--page-accent' as string]: TAB_ACCENT[tab] }}
+        >
         {tab === 'home' ? (
           <HomeTab
             account={account}
@@ -382,6 +409,14 @@ export default function App() {
           />
         ) : null}
         {tab === 'enhance' ? <DiskEnhanceTab account={account} onChange={patch} /> : null}
+        {tab === 'sim' ? (
+          <SimulationTab
+            initialValid={
+              account.presets.find((p) => p.id === account.activePresetId)?.valid ??
+              account.presets[0]?.valid
+            }
+          />
+        ) : null}
         {tab === 'compare' ? (
           <PerformanceCompareTab
             account={account}

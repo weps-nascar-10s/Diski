@@ -6063,3 +6063,235 @@ textarea.input {
   text-align: right;
   font-size: 12px;
 }
+
+/* ===== v0.9.71: 메뉴 불투명화 · 탭별 색 · 디스크 시뮬레이션 ===== */
+
+/* 메뉴(탭 목록)는 뒤 화면이 비치지 않게 한다. */
+.sidebar,
+.sidebar.bottom-sheet {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+
+/* 탭마다 다른 색: 지금 어디에 있는지 한눈에 보이게 한다. */
+.nav-item .nav-ico {
+  color: color-mix(in srgb, var(--nav-accent, var(--accent)) 62%, var(--text-dim));
+}
+
+.nav-item:hover .nav-ico {
+  color: var(--nav-accent, var(--accent));
+}
+
+.nav-item.active {
+  border-color: color-mix(in srgb, var(--nav-accent, var(--accent)) 44%, var(--border));
+  background: color-mix(in srgb, var(--nav-accent, var(--accent)) 15%, var(--surface-2));
+}
+
+.nav-item.active .nav-ico {
+  color: var(--nav-accent, var(--accent));
+}
+
+/* 준비 중 기능 표시. 연한 글씨로 작게 쓴다. */
+.beta-tag {
+  margin-left: 6px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.62;
+  vertical-align: middle;
+}
+
+.page-head h1 .beta-tag {
+  font-size: 11px;
+}
+
+/* 화면·카드마다 현재 탭 색을 하나만 쓴다. */
+.page-head h1 {
+  position: relative;
+  padding-bottom: 8px;
+}
+
+.page-head h1::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 44px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--page-accent, var(--accent));
+}
+
+.card-title::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 9px;
+  border-radius: 2px;
+  background: var(--page-accent, var(--accent));
+  vertical-align: 2px;
+}
+
+/* ── 디스크 시뮬레이션 ─────────────────────────────────────────── */
+
+.sim-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--page-accent, var(--accent)) 30%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--page-accent, var(--accent)) 7%, var(--surface-2));
+}
+
+.sim-main-label {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.sim-main b {
+  font-size: 15px;
+}
+
+.sim-main-value {
+  margin-left: auto;
+  color: var(--page-accent, var(--accent));
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.sim-main-max {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.sim-subs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.sim-sub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.sim-sub.is-valid {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 8%, var(--surface-2));
+}
+
+.sim-sub-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-sub-name em {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--border));
+  border-radius: 999px;
+  color: var(--ok);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.sim-sub-rolls {
+  display: flex;
+  gap: 3px;
+}
+
+.sim-sub-rolls i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-dim) 30%, transparent);
+}
+
+.sim-sub-rolls i.on {
+  background: var(--page-accent, var(--accent));
+}
+
+.sim-sub-value {
+  min-width: 54px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+
+.sim-log {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 230px;
+  margin-top: 10px;
+  overflow: auto;
+}
+
+.sim-log-row {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+}
+
+.sim-log-row b {
+  min-width: 34px;
+  color: var(--page-accent, var(--accent));
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 강화 단계 막대 */
+.sim-track {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.sim-track span {
+  padding: 5px 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sim-track span.on {
+  border-color: color-mix(in srgb, var(--page-accent, var(--accent)) 55%, var(--border));
+  background: color-mix(in srgb, var(--page-accent, var(--accent)) 18%, var(--surface-2));
+  color: var(--text);
+}

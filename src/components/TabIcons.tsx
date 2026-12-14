@@ -82,6 +82,19 @@ export function SettingsIcon({ className }: IconProps) {
   );
 }
 
+export function DiceIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...line}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="3.4" />
+      <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="15.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="8.5" cy="15.5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function CompareIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...line}>
