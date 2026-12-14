@@ -1,4 +1,4 @@
-# Diski v0.9.81 — Evaluation Brief for AI Review
+# Diski v0.9.82 — Evaluation Brief for AI Review
 
 > This document is the single source of truth for evaluating Diski version 0.9.81.
 > It contains the download links, the full feature description, the technical
@@ -6,18 +6,18 @@
 
 ---
 
-## 1. Download links (v0.9.81 only)
+## 1. Download links (v0.9.82 only)
 
 | Platform | File | Link |
 |---|---|---|
-| Windows (EXE installer) | `Diski-0.9.81-setup.exe` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.81/Diski-0.9.81-setup.exe |
-| Android (APK) | `Diski-0.9.81.apk` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.81/Diski-0.9.81.apk |
+| Windows (EXE installer) | `Diski-0.9.82-setup.exe` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.82/Diski-0.9.82-setup.exe |
+| Android (APK) | `Diski-0.9.82.apk` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.82/Diski-0.9.82.apk |
 | Web (all platforms) | (hosted) | https://weps-nascar-10s.github.io/Diski/ |
-| Source (tag) | `v0.9.81` | https://github.com/weps-nascar-10s/Diski/tree/v0.9.81 |
-| All assets | release page | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.81 |
+| Source (tag) | `v0.9.82` | https://github.com/weps-nascar-10s/Diski/tree/v0.9.82 |
+| All assets | release page | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.82 |
 
 > Note: The release workflow builds the EXE (Windows) and APK (Android) from the
-> `v0.9.81` tag. The web build is deployed to GitHub Pages from `main`. The
+> `v0.9.82` tag. The web build is deployed to GitHub Pages from `main`. The
 > SHA-256 checksums are provided in the release notes because the binaries are
 > not code-signed.
 
@@ -74,7 +74,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
   the result into bounding boxes; the app matches set name / slot number /
   level / main option / sub-options and proposes 8 crops. The user accepts or
   rejects.
-- **Sticker-style region editor (v0.9.81)**: on the captured image, 8 region
+- **Sticker-style region editor (v0.9.82)**: on the captured image, 8 region
   boxes are shown as draggable/resizable stickers. Drag inside to move, drag
   the bottom-right corner to resize. Press "저장 (save)" to store the
   normalized regions into the profile for the current resolution.
@@ -120,7 +120,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
   중") when the photo is missing:
   1. 사진 찍는 법 (how to take the photo)
   2. OCR 읽는 법 (how OCR reads)
-  3. 인식 위치 수정 (region editing, v0.9.81)
+  3. 인식 위치 수정 (region editing, v0.9.82)
   4. 자동 영역 찾기 (auto-detect)
   5. EXE/웹 화면 공유 (screen share)
   6. 문제 해결 (troubleshooting)
@@ -169,7 +169,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
 - **Tests**: Vitest, 118 tests across 12 files.
 - **Build**: `npm run build` (tsc -b && vite build).
 
-Key files (v0.9.81):
+Key files (v0.9.82):
 - `src/App.tsx` — tabs, mobile bottom nav, more-sheet.
 - `src/components/DiskOcrDialog.tsx` — OCR dialog, region editor, tutorial
   button.
@@ -183,7 +183,7 @@ Key files (v0.9.81):
 
 ---
 
-## 5. Recent change log (v0.9.81)
+## 5. Recent change log (v0.9.82)
 
 1. Added sticker-style region editor on the captured image (drag to move,
    corner drag to resize, save to profile).
@@ -222,4 +222,4 @@ Key files (v0.9.81):
 
 ---
 
-*Generated for AI evaluation of Diski v0.9.81.*
+*Generated for AI evaluation of Diski v0.9.82.*
