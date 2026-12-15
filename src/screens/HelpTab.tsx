@@ -13,7 +13,7 @@ const SECTIONS: { title: string; body: string[]; image?: string }[] = [
       '디스크 시뮬 — 랜덤 뽑기와 강화 연습 (BETA).',
       '피해 비교 — 디스크 교체 전후 비교.',
       '기록/통계 — 저장된 디스크와 프리셋 통계.',
-      '설정 — 테마, 메뉴 위치, 자동 저장, 백업.',
+      '설정 — 테마, 자동 저장, 백업.',
     ],
   },
   {
@@ -92,8 +92,8 @@ const SECTIONS: { title: string; body: string[]; image?: string }[] = [
     title: '다운로드',
     body: [
       '웹: https://weps-nascar-10s.github.io/Diski/',
-      'Windows (EXE): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.82/Diski-0.9.82-setup.exe',
-      'Android (APK): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.82/Diski-0.9.82.apk',
+      'Windows (EXE): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.83/Diski-0.9.83-setup.exe',
+      'Android (APK): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.83/Diski-0.9.83.apk',
       '모든 빌드 파일: https://github.com/weps-nascar-10s/Diski/releases',
     ],
   },

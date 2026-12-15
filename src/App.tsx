@@ -11,7 +11,6 @@ import HistoryTab from './screens/HistoryTab';
 import HelpTab from './screens/HelpTab';
 import { Button } from './components/ui';
 import { loadAccount, saveAccount, saveSettings, type Account } from './lib/account';
-import { loadMenuPosition, saveMenuPosition, type MenuPosition } from './lib/uiPrefs';
 import {
   HomeIcon,
   PresetIcon,
@@ -116,12 +115,10 @@ function loadLastView(): LastView | null {
 export default function App() {
   const [account, setAccount] = useState<Account>(loadAccount);
   const [tab, setTab] = useState<TabId>('home');
-  const [navOpen, setNavOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreSheetRef = useRef<HTMLDivElement | null>(null);
   const moreTouchStartY = useRef<number | null>(null);
   const [autoSave, setAutoSave] = useState<boolean>(loadAutoSave);
-  const [menuPosition, setMenuPosition] = useState<MenuPosition>(loadMenuPosition);
   const [compareDiskId, setCompareDiskId] = useState<string | null>(null);
   const [compareState, setCompareState] = useState<CompareViewState | null>(null);
   const [restorePrompt, setRestorePrompt] = useState<LastView | null>(null);
@@ -182,17 +179,6 @@ export default function App() {
     if (tab !== 'compare') setCompareDiskId(null);
   }, [tab]);
 
-  // 메뉴가 열려 있을 때 메뉴 위에서 드래그해도 뒤 화면이 따라 움직이지 않게 막는다.
-  useEffect(() => {
-    if (!navOpen) return;
-    if (!window.matchMedia('(max-width: 1023px)').matches) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [navOpen]);
-
   // 더보기 시트가 열리면 배경 스크롤을 막고 첫 항목에 포커스를 준다.
   useEffect(() => {
     if (!moreOpen) return;
@@ -217,10 +203,6 @@ export default function App() {
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
-      if (event.key === 'Escape') {
-        setNavOpen(false);
-        return;
-      }
       const index = Number(event.key);
       if (!Number.isInteger(index) || index < 1 || index > 9) return;
       const visible = account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS;
@@ -228,7 +210,6 @@ export default function App() {
       if (!next) return;
       event.preventDefault();
       setTab(next.id);
-      setNavOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -252,13 +233,6 @@ export default function App() {
 
   const reloadAccount = () => {
     setAccount(loadAccount());
-    setMenuPosition(loadMenuPosition());
-  };
-
-  const changeMenuPosition = (next: MenuPosition) => {
-    setMenuPosition(next);
-    saveMenuPosition(next);
-    setNavOpen(false);
   };
 
   const restoreLastView = () => {
@@ -288,8 +262,10 @@ export default function App() {
     ? TABS.find((item) => item.id === restorePrompt.tab)?.label ?? '이전 화면'
     : '';
 
+  const visibleTabs = account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS;
+
   return (
-    <div className={`app ${menuPosition === 'bottom' ? 'menu-bottom' : ''}`}>
+    <div className="app">
       <a className="skip-link" href="#main-content">본문으로 건너뛰기</a>
       <header className="topbar">
         <a
@@ -299,7 +275,6 @@ export default function App() {
           onClick={(event) => {
             event.preventDefault();
             setTab('home');
-            setNavOpen(false);
           }}
         >
           <span className="brand-mark" aria-hidden="true">
@@ -309,6 +284,24 @@ export default function App() {
             <b>Diski</b>
           </span>
         </a>
+        <nav className="topnav" aria-label="주 메뉴">
+          {visibleTabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`topnav-item ${tab === item.id ? 'active' : ''}`}
+              style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
+              aria-current={tab === item.id ? 'page' : undefined}
+              onClick={() => setTab(item.id)}
+            >
+              <span className="nav-ico" aria-hidden="true">
+                <item.Icon />
+              </span>
+              <span>{item.label}</span>
+              {item.beta ? <span className="beta-tag">BETA</span> : null}
+            </button>
+          ))}
+        </nav>
         <div className="topbar-right">
           <button
             type="button"
@@ -335,34 +328,6 @@ export default function App() {
       ) : null}
 
       <div className="layout">
-        <nav
-          className={`sidebar ${menuPosition === 'right' ? 'right' : ''} ${
-            menuPosition === 'bottom' ? 'bottom-sheet' : ''
-          } ${navOpen ? 'open' : ''}`}
-          aria-label="주 메뉴"
-        >
-          <div className="nav-head">
-            <b>Diski</b>
-          </div>
-          {(account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS).map((item) => (
-            <button
-              key={item.id}
-              className={`nav-item ${tab === item.id ? 'active' : ''}`}
-              style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
-              onClick={() => {
-                setTab(item.id);
-                setNavOpen(false);
-              }}
-            >
-              <span className="nav-ico" aria-hidden="true">
-                <item.Icon />
-              </span>
-              <span>{item.label}</span>
-              {item.beta ? <span className="beta-tag">BETA</span> : null}
-            </button>
-          ))}
-        </nav>
-
         <main
           id="main-content"
           className={`main solo-main tab-${tab}`}
@@ -425,8 +390,6 @@ export default function App() {
             onReload={reloadAccount}
             autoSave={autoSave}
             onAutoSaveChange={setAutoSaveValue}
-            menuPosition={menuPosition}
-            onMenuPositionChange={changeMenuPosition}
           />
         ) : null}
         <p className="footer-note">
@@ -437,9 +400,8 @@ export default function App() {
 
       <nav className="bottom-nav" aria-label="주 메뉴">
         {(() => {
-          const visible = account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS;
-          const primary = visible.slice(0, 5);
-          const hasMore = visible.length > 5;
+          const primary = visibleTabs.slice(0, 5);
+          const hasMore = visibleTabs.length > 5;
           return (
             <>
               {primary.map((item) => (
@@ -448,10 +410,7 @@ export default function App() {
                   type="button"
                   className={`bottom-nav-btn ${tab === item.id ? 'active' : ''}`}
                   style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
-                  onClick={() => {
-                    setTab(item.id);
-                    setNavOpen(false);
-                  }}
+                  onClick={() => setTab(item.id)}
                   aria-current={tab === item.id ? 'page' : undefined}
                 >
                   <span className="nav-ico" aria-hidden="true">
@@ -544,10 +503,7 @@ export default function App() {
               </button>
             </div>
             <div className="more-grid">
-              {(account.settings.simpleMode
-                ? TABS.filter((item) => SIMPLE_TABS.has(item.id))
-                : TABS
-              )
+              {visibleTabs
                 .slice(5)
                 .map((item) => (
                   <button

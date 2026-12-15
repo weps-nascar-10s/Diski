@@ -6814,3 +6814,143 @@ html[data-platform='web'] .hub-hero {
 html[data-platform='web'] .hub-title {
   font-size: clamp(30px, 4.6vw, 42px);
 }
+
+/* ===== v0.9.83: 상단 메뉴 (사이드바 제거) ===== */
+.topnav {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .sidebar {
+    display: none !important;
+  }
+
+  /* 위줄: 로고·자동 저장, 아래줄: 메뉴 탭 */
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'brand right'
+      'nav nav';
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    grid-area: brand;
+    align-items: center;
+    height: 56px;
+    padding: 0 20px 0 24px;
+    flex: none;
+  }
+
+  .topbar-right {
+    grid-area: right;
+    justify-self: end;
+    flex: none;
+    margin-right: 24px;
+  }
+
+  .topnav {
+    grid-area: nav;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    height: 48px;
+    padding: 0 max(24px, calc((100% - 1200px) / 2));
+    border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .topnav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .topnav-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 13.5px;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .topnav-item:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .topnav-item.active {
+    color: var(--text);
+    border-color: color-mix(in srgb, var(--nav-accent, var(--accent)) 40%, transparent);
+    background: color-mix(in srgb, var(--nav-accent, var(--accent)) 16%, transparent);
+  }
+
+  .topnav-item .nav-ico {
+    width: 18px;
+    height: 18px;
+    color: var(--text-dim);
+  }
+
+  .topnav-item .nav-ico svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .topnav-item:hover .nav-ico,
+  .topnav-item.active .nav-ico {
+    color: var(--nav-accent, var(--accent));
+  }
+
+  .topnav-item .beta-tag {
+    margin-left: 1px;
+    font-size: 8px;
+  }
+
+  .layout {
+    padding-top: 106px;
+    max-width: none;
+  }
+
+  .main {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 26px 24px 64px;
+  }
+}
+
+/* 모바일 하단 탭 바: 지금 탭 표시를 위쪽 막대로 보여 준다. */
+@media (max-width: 1023px) {
+  .bottom-nav-btn.active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 22px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--nav-accent, var(--accent));
+    transform: translateX(-50%);
+  }
+}

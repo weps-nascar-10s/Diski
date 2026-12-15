@@ -22,7 +22,6 @@ import {
   setScreenOcrCrops,
   type OcrCrop,
 } from '../lib/ocrLayout';
-import { MENU_POSITION_OPTIONS, type MenuPosition } from '../lib/uiPrefs';
 import { APP_VERSION } from '../lib/version';
 import type { Settings } from '../lib/types';
 
@@ -78,8 +77,6 @@ export default function SettingsTab({
   onReload,
   autoSave,
   onAutoSaveChange,
-  menuPosition,
-  onMenuPositionChange,
 }: {
   account: Account;
   onChange: (patch: Partial<Account>) => void;
@@ -87,8 +84,6 @@ export default function SettingsTab({
   onReload: () => void;
   autoSave: boolean;
   onAutoSaveChange: (value: boolean) => void;
-  menuPosition: MenuPosition;
-  onMenuPositionChange: (value: MenuPosition) => void;
 }) {
   const [restorePreview, setRestorePreview] = useState<{ data: Account; fileName: string } | null>(null);
   const [ocrCoordsOpen, setOcrCoordsOpen] = useState(false);
@@ -354,17 +349,6 @@ export default function SettingsTab({
             onChange={(value) => patchSettings({ chartAnimate: value })}
           />
         </div>
-      </Card>
-
-      <Card title="메뉴 위치" subtitle="큰 화면(컴퓨터)에서 메뉴를 놓을 곳입니다. 휴대폰에서는 아래 탭 바를 씁니다.">
-        <Field label="메뉴 버튼 위치" hint="오른쪽 위는 오른쪽에서, 아래 중앙은 아래에서 탭 목록이 열립니다.">
-          <Segment
-            value={menuPosition}
-            options={MENU_POSITION_OPTIONS}
-            onChange={onMenuPositionChange}
-            ariaLabel="메뉴 버튼 위치"
-          />
-        </Field>
       </Card>
 
       <Card title="사진 읽기" subtitle="사진은 이 기기 안에서만 읽습니다.">

@@ -1,23 +1,23 @@
-# Diski v0.9.82 — Evaluation Brief for AI Review
+# Diski v0.9.83 — Evaluation Brief for AI Review
 
-> This document is the single source of truth for evaluating Diski version 0.9.82.
+> This document is the single source of truth for evaluating Diski version 0.9.83.
 > It contains the download links, the full feature description, the technical
-> architecture, and the recent change log. Only version 0.9.82 is in scope.
+> architecture, and the recent change log. Only version 0.9.83 is in scope.
 
 ---
 
-## 1. Download links (v0.9.82 only)
+## 1. Download links (v0.9.83 only)
 
 | Platform | File | Link |
 |---|---|---|
-| Windows (EXE installer) | `Diski-0.9.82-setup.exe` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.82/Diski-0.9.82-setup.exe |
-| Android (APK) | `Diski-0.9.82.apk` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.82/Diski-0.9.82.apk |
+| Windows (EXE installer) | `Diski-0.9.83-setup.exe` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.83/Diski-0.9.83-setup.exe |
+| Android (APK) | `Diski-0.9.83.apk` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.83/Diski-0.9.83.apk |
 | Web (all platforms) | (hosted) | https://weps-nascar-10s.github.io/Diski/ |
-| Source (tag) | `v0.9.82` | https://github.com/weps-nascar-10s/Diski/tree/v0.9.82 |
-| All assets | release page | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.82 |
+| Source (tag) | `v0.9.83` | https://github.com/weps-nascar-10s/Diski/tree/v0.9.83 |
+| All assets | release page | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.83 |
 
 > Note: The release workflow builds the EXE (Windows) and APK (Android) from the
-> `v0.9.82` tag. The web build is deployed to GitHub Pages from `main`. The
+> `v0.9.83` tag. The web build is deployed to GitHub Pages from `main`. The
 > SHA-256 checksums are provided in the release notes because the binaries are
 > not code-signed.
 
@@ -74,7 +74,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
   the result into bounding boxes; the app matches set name / slot number /
   level / main option / sub-options and proposes 8 crops. The user accepts or
   rejects.
-- **Sticker-style region editor (v0.9.82)**: on the captured image, 8 region
+- **Sticker-style region editor (v0.9.83)**: on the captured image, 8 region
   boxes are shown as draggable/resizable stickers. Drag inside to move, drag
   the bottom-right corner to resize. Press "저장 (save)" to store the
   normalized regions into the profile for the current resolution.
@@ -107,7 +107,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
 - **Usage**: simple mode toggle, auto-save toggle.
 - **Display**: theme (default/white/black/green), decimal places, font size,
   reduced motion, chart animation.
-- **Menu position**: top-left / top-right / bottom-center (desktop).
+- **Menu**: fixed (desktop top tab bar, mobile bottom tab bar).
 - **Photo reading**: local only, no server upload.
 - **Reading regions**: auto-detect button + tutorial; visual edit hint.
 - **Data**: storage size, version, backup status, export/import, reset.
@@ -120,7 +120,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
   중") when the photo is missing:
   1. 사진 찍는 법 (how to take the photo)
   2. OCR 읽는 법 (how OCR reads)
-  3. 인식 위치 수정 (region editing, v0.9.82)
+  3. 인식 위치 수정 (region editing, v0.9.83)
   4. 자동 영역 찾기 (auto-detect)
   5. EXE/웹 화면 공유 (screen share)
   6. 문제 해결 (troubleshooting)
@@ -136,7 +136,11 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
 - Works offline for reading already-cached content.
 
 ### 3.12 Mobile UX
-- Bottom tab bar with 5 tabs + "더보기 (more)".
+- **Desktop**: fixed top header. Row 1 has the logo and the auto-save toggle.
+  Row 2 is a horizontal tab bar with all tabs (icon + label, active tab in an
+  accent pill). Content is centered with max width 1200px.
+- **Mobile**: bottom tab bar with 5 tabs + "더보기 (more)"; the active tab has
+  an accent bar on top.
 - "더보기" opens a modern bottom sheet (grid, blur, swipe-to-close, focus
   trap).
 - Skip link for keyboard users.
@@ -150,7 +154,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
 5. 강화도우미 (Enhance helper) — screen-share read + enhance advice.
 6. 디스크 시뮬 (Disk sim, BETA) — random/level-start enhancement sim.
 7. 디스크 비교 (Disk compare) — swap damage delta.
-8. 설정 (Settings) — theme, menu position, auto-save, backup, reset.
+8. 설정 (Settings) — theme, auto-save, backup, reset.
 
 ---
 
@@ -169,7 +173,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
 - **Tests**: Vitest, 118 tests across 12 files.
 - **Build**: `npm run build` (tsc -b && vite build).
 
-Key files (v0.9.82):
+Key files (v0.9.83):
 - `src/App.tsx` — tabs, mobile bottom nav, more-sheet.
 - `src/components/DiskOcrDialog.tsx` — OCR dialog, region editor, tutorial
   button.
@@ -183,8 +187,16 @@ Key files (v0.9.82):
 
 ---
 
-## 5. Recent change log (v0.9.82)
+## 5. Recent change log (v0.9.83)
 
+1. Desktop menu moved from the left sidebar to a fixed top header: row 1 has
+   the logo and auto-save toggle, row 2 has the horizontal tab bar.
+2. Removed the "메뉴 위치" (menu position) setting and the sidebar code.
+3. Content column is centered with max width 1200px.
+4. Mobile bottom tab bar: active tab now shows an accent bar on top.
+5. Bumped version to 0.9.83 across all version files.
+
+### v0.9.82
 1. Added sticker-style region editor on the captured image (drag to move,
    corner drag to resize, save to profile).
 2. Renamed "좌표 뽑기" to "인식 위치 수정".
@@ -194,7 +206,7 @@ Key files (v0.9.82):
 5. Enlarged OCR dialog window (modal-wide 1100px / 95dvh).
 6. Updated HelpTab tutorial entry to "인식 위치 수정".
 7. Updated help text "좌표" → "영역".
-8. Bumped version to 0.9.82 across all version files.
+8. Bumped version to 0.9.83 across all version files.
 9. Bumped service-worker cache to `diski-v10`.
 
 ---
@@ -222,4 +234,4 @@ Key files (v0.9.82):
 
 ---
 
-*Generated for AI evaluation of Diski v0.9.82.*
+*Generated for AI evaluation of Diski v0.9.83.*
