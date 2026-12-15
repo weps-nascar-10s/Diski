@@ -8283,7 +8283,7 @@ html[data-motion='reduced'] .dial-knob::after {
 .dial-ticks {
   position: fixed;
   top: calc(50% - 280px);
-  right: 40px;
+  right: 10px;
   width: 50px;
   height: 560px;
   z-index: 43;
