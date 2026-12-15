@@ -7,8 +7,8 @@ export interface DialTab {
   beta?: boolean;
 }
 
-/** 한 바퀴(360°)에 탭 10개가 지나가도록 한 칸을 36°로 둔다. */
-const STEP_DEG = 36;
+/** 한 바퀴(360°)에 탭 24개가 지나가도록 한 칸을 15°로 둔다. */
+const STEP_DEG = 15;
 /** 손가락 회전을 이 비율로 줄여 탭이 너무 민감하게 넘어가지 않게 한다. */
 const SENSITIVITY = 0.65;
 /** 이보다 적게 돌리면 누른 것으로 보고 전체 메뉴를 연다. */
@@ -92,7 +92,7 @@ export default function DialNav({
 
   const vibrate = () => {
     try {
-      navigator.vibrate?.(8);
+      navigator.vibrate?.(12);
     } catch {
       // 진동이 없는 기기에서는 그냥 넘어간다.
     }

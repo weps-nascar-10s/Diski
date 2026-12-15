@@ -8184,11 +8184,11 @@ html[data-motion='reduced'] .dial-knob::after {
 
 /* 화면 오른쪽 끝에 붙은 "(" 모양 반원 다이얼 */
 .dial-rail {
-  top: calc(50% - 66px);
-  right: 0;
+  top: calc(50% - 100px);
+  right: -12px;
   bottom: auto;
   width: 54px;
-  height: 132px;
+  height: 200px;
   border-radius: 54px 0 0 54px;
   transform: none;
 }
@@ -8258,7 +8258,7 @@ html[data-motion='reduced'] .dial-knob::after {
 }
 
 .dial-hud {
-  right: calc(68px + env(safe-area-inset-right));
+  right: calc(66px + env(safe-area-inset-right));
 }
 
 :root[data-theme='lightgreen'] .dial-knob {
@@ -8271,10 +8271,10 @@ html[data-motion='reduced'] .dial-knob::after {
 /* ===================================================================== */
 
 .dial-rail {
-  top: calc(50% - 140px);
-  right: 0;
+  top: calc(50% - 200px);
+  right: -12px;
   width: 50px;
-  height: 280px;
+  height: 400px;
   border-radius: 100% 0 0 100% / 50% 0 0 50%;
 }
 
@@ -8337,7 +8337,7 @@ html[data-motion='reduced'] .dial-knob::after {
 }
 
 .dial-hud {
-  right: calc(64px + env(safe-area-inset-right));
+  right: calc(62px + env(safe-area-inset-right));
 }
 
 :root[data-theme='lightgreen'] .dial-knob {
