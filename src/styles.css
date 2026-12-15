@@ -8399,6 +8399,18 @@ html[data-motion='reduced'] .dial-knob::after {
   user-select: none;
   cursor: grab;
 }
+.dial-wrap .dial-rail,
+.dial-wrap .dial-ticks,
+.dial-wrap .dial-hud {
+  transition: opacity 0.2s ease-out;
+}
+.dial-wrap.hidden .dial-rail {
+  opacity: 0.18;
+}
+.dial-wrap.hidden .dial-ticks,
+.dial-wrap.hidden .dial-hud {
+  opacity: 0;
+}
 .dial-wrap.dragging {
   transition: none;
   cursor: grabbing;

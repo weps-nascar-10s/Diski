@@ -10,7 +10,7 @@ export interface DialTab {
 /** 반원(180°)을 탭 수-1 만큼 나눠 눈금 간격을 정한다. */
 const stepDegFor = (count: number) => (count > 1 ? 180 / (count - 1) : 180);
 /** 손가락 회전을 이 비율로 바꿔 탭이 바뀌는 속도를 정한다. */
-const SENSITIVITY = 1.3;
+const SENSITIVITY = 1.1;
 /** 이보다 적게 돌리면 누른 것으로 보고 전체 메뉴를 연다. */
 const TAP_DEG = 6;
 /** 표시점이 반원 곡선 안쪽을 따라 움직이는 비율. */
@@ -48,11 +48,13 @@ export default function DialNav({
 }) {
   const [dragging, setDragging] = useState(false);
   const [hudVisible, setHudVisible] = useState(true);
+  const [dialVisible, setDialVisible] = useState(true);
   const [preview, setPreview] = useState(0);
   const [rotation, setRotation] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const drag = useRef<{ lastAngle: number | null; accum: number; index: number } | null>(null);
   const draggingRef = useRef(false);
+  const hideTimerRef = useRef<number | null>(null);
   const rotationRef = useRef(0);
   const centerRef = useRef({ x: 0, y: 0 });
 
@@ -64,6 +66,21 @@ export default function DialNav({
   const clampRotation = (value: number) => Math.max(minRotation, Math.min(maxRotation, value));
 
   const clampIndex = (value: number) => Math.max(0, Math.min(tabs.length - 1, value));
+
+  const clearHideTimer = () => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  };
+  const scheduleHide = () => {
+    clearHideTimer();
+    hideTimerRef.current = window.setTimeout(() => setDialVisible(false), 2500);
+  };
+  const revealDial = () => {
+    setDialVisible(true);
+    scheduleHide();
+  };
   const indexFromRotation = (value: number) => clampIndex(Math.round((90 - value) / stepDeg));
 
   useEffect(() => {
@@ -84,6 +101,12 @@ export default function DialNav({
   }, [activeIndex, previewIndex]);
   const previewTab = tabs[previewIndex] ?? activeTab;
   const dialAccent = accents[previewTab?.id ?? active] || 'var(--accent)';
+
+  useEffect(() => {
+    revealDial();
+    return () => clearHideTimer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -127,6 +150,7 @@ export default function DialNav({
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    revealDial();
     const rect = event.currentTarget.getBoundingClientRect();
     centerRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -184,14 +208,17 @@ export default function DialNav({
       rotationRef.current = rest;
       setRotation(rest);
       if (select) setSheetOpen(true);
+      scheduleHide();
       return;
     }
     if (!select) {
       setPreview(activeIndex);
       const rest = clampRotation(90 - activeIndex * stepDeg);
-      rotationRef.current = rest;
+            rotationRef.current = rest;
       setRotation(rest);
+      scheduleHide();
       return;
+
     }
     const picked = tabs[previewIndex];
     if (picked) {
@@ -200,6 +227,7 @@ export default function DialNav({
     const rest = clampRotation(90 - previewIndex * stepDeg);
     rotationRef.current = rest;
     setRotation(rest);
+    scheduleHide();
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -244,7 +272,7 @@ export default function DialNav({
   return (
     <>
       <div
-        className={`dial-wrap ${dragging ? 'dragging' : ''}`}
+        className={`dial-wrap ${dragging ? 'dragging' : ''} ${dialVisible ? '' : 'hidden'}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={() => finishDrag(true)}
