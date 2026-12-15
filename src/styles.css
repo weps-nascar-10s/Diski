@@ -8272,10 +8272,21 @@ html[data-motion='reduced'] .dial-knob::after {
 
 .dial-rail {
   top: calc(50% - 210px);
-  right: -20px;
+  right: -46px;
   width: 50px;
   height: 420px;
   border-radius: 100% 0 0 100% / 50% 0 0 50%;
+}
+
+.dial-ticks {
+  position: fixed;
+  top: calc(50% - 210px);
+  right: 40px;
+  width: 50px;
+  height: 420px;
+  z-index: 43;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 .dial-knob {
@@ -8345,24 +8356,23 @@ html[data-motion='reduced'] .dial-knob::after {
   box-shadow: -6px 0 18px rgba(35, 65, 40, 0.16), inset 0 0 0 1px rgba(109, 168, 98, 0.35);
 }
 
-/* 눈금: 탭마다 하나씩, 시계처럼 */ 
+/* 눈금: 탭마다 하나씩, 시계처럼. 선택된 칸은 빨간 대시로 표시. */
 .dial-tick {
   position: absolute;
   left: var(--dot-x, 22%);
   top: var(--dot-y, 50%);
   z-index: 3;
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--nav-accent, var(--accent)) 70%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nav-accent, var(--accent)) 18%, transparent);
+  width: 28px;
+  height: 3px;
+  margin: -1.5px 0 0 -14px;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--nav-accent, var(--accent)) 90%, transparent);
   pointer-events: none;
 }
 .dial-tick.active {
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  background: var(--nav-accent, var(--accent));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-accent, var(--accent)) 30%, transparent);
+  width: 36px;
+  height: 4px;
+  margin: -2px 0 0 -18px;
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
 }

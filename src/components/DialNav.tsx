@@ -98,7 +98,7 @@ export default function DialNav({
 
   const vibrate = () => {
     try {
-      navigator.vibrate?.(12);
+      navigator.vibrate?.(6);
     } catch {
       // 진동이 없는 기기에서는 그냥 넘어간다.
     }
@@ -191,7 +191,7 @@ export default function DialNav({
   const dotY = 50 * (1 + DOT_INSET * Math.sin(dotRad));
 
   const ticks = tabs.map((tab, index) => {
-    const tickRotation = 90 - index * stepDeg;
+    const tickRotation = 90 - index * stepDeg + rotation;
     const tickRad = ((180 + tickRotation) * Math.PI) / 180;
     return {
       index,
@@ -219,6 +219,19 @@ export default function DialNav({
         onPointerCancel={() => finishDrag(false)}
         onKeyDown={onKeyDown}
       >
+        <span
+          className="dial-knob"
+          style={{
+            ['--dial-accent' as string]: dialAccent,
+          }}
+          aria-hidden="true"
+        >
+          <span className="dial-knob-rotor" />
+          <span className="dial-knob-ico">{previewTab ? <previewTab.Icon /> : null}</span>
+        </span>
+      </div>
+
+      <div className="dial-ticks" aria-hidden="true">
         {ticks.map((tick) => (
           <span
             key={`tick-${tick.index}`}
@@ -228,26 +241,8 @@ export default function DialNav({
               ['--dot-y' as string]: `${tick.top.toFixed(2)}%`,
               ['--nav-accent' as string]: accents[tick.tab?.id ?? active],
             }}
-            aria-hidden="true"
           />
         ))}
-        <span
-          className="dial-knob"
-          style={{
-            ['--dial-accent' as string]: dialAccent,
-          }}
-          aria-hidden="true"
-        >
-          <span className="dial-knob-rotor" />
-          <span
-            className="dial-knob-marker"
-            style={{
-              ['--dot-x' as string]: `${dotX.toFixed(2)}%`,
-              ['--dot-y' as string]: `${dotY.toFixed(2)}%`,
-            }}
-          />
-          <span className="dial-knob-ico">{previewTab ? <previewTab.Icon /> : null}</span>
-        </span>
       </div>
 
       <div className="dial-hud show" aria-hidden={false}>
