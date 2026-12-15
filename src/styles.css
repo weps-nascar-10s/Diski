@@ -8184,11 +8184,11 @@ html[data-motion='reduced'] .dial-knob::after {
 
 /* 화면 오른쪽 끝에 붙은 "(" 모양 반원 다이얼 */
 .dial-rail {
-  top: calc(50% - 54px);
+  top: calc(50% - 66px);
   right: 0;
   bottom: auto;
   width: 54px;
-  height: 108px;
+  height: 132px;
   border-radius: 54px 0 0 54px;
   transform: none;
 }
@@ -8271,10 +8271,10 @@ html[data-motion='reduced'] .dial-knob::after {
 /* ===================================================================== */
 
 .dial-rail {
-  top: calc(50% - 110px);
+  top: calc(50% - 140px);
   right: 0;
   width: 50px;
-  height: 220px;
+  height: 280px;
   border-radius: 100% 0 0 100% / 50% 0 0 50%;
 }
 
