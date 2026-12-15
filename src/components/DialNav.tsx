@@ -7,13 +7,29 @@ export interface DialTab {
   beta?: boolean;
 }
 
-const ITEM_H = 48;
-const WINDOW_H = 240;
+/** 한 바퀴(360°)에 탭 10개가 지나가도록 한 칸을 36°로 둔다. */
+const STEP_DEG = 36;
+/** 이보다 적게 돌리면 누른 것으로 보고 전체 메뉴를 연다. */
+const TAP_DEG = 8;
+/** 손가락이 너무 중심에 가까우면 각도가 튀므로 기준점을 잡지 않는다. */
+const MIN_RADIUS = 6;
+
+function normalizeAngle(delta: number): number {
+  let d = delta % 360;
+  if (d > 180) d -= 360;
+  if (d <= -180) d += 360;
+  return d;
+}
+
+function wrapIndex(index: number, length: number): number {
+  if (length <= 0) return 0;
+  return ((index % length) + length) % length;
+}
 
 /**
- * 오른쪽 가장자리 다이얼 탭 이동.
- * 가장자리를 위아래로 드래그하면 탭이 차례로 바뀌고, 놓을 때 그 탭으로 이동한다.
- * 가장자리를 한 번 누르면 전체 메뉴가 열린다.
+ * 오른쪽 가장자리의 동그란 원형 다이얼.
+ * 다이얼을 원을 그리듯 돌리면 탭이 차례로 바뀌고, 놓을 때 그 탭으로 이동한다.
+ * 한 번 누르면 전체 메뉴가 열린다.
  */
 export default function DialNav({
   tabs,
@@ -28,12 +44,17 @@ export default function DialNav({
 }) {
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState(0);
-  const [shift, setShift] = useState(0);
+  const [rotation, setRotation] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const drag = useRef<{ y: number; index: number; moved: boolean } | null>(null);
+  const drag = useRef<{ lastAngle: number | null; accum: number; index: number } | null>(null);
+  const rotationRef = useRef(0);
+  const centerRef = useRef({ x: 0, y: 0 });
 
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === active));
   const activeTab = tabs[activeIndex] ?? tabs[0];
+  const previewIndex = Math.max(0, Math.min(tabs.length - 1, preview));
+  const previewTab = tabs[previewIndex] ?? activeTab;
+  const dialAccent = accents[previewTab?.id ?? active] || 'var(--accent)';
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -49,49 +70,81 @@ export default function DialNav({
     };
   }, [sheetOpen]);
 
-  const clampIndex = (index: number) => Math.min(tabs.length - 1, Math.max(0, index));
-  const indexFromDelta = (start: number, dy: number) => clampIndex(start + Math.round(-dy / ITEM_H));
+  const pointFromCenter = (clientX: number, clientY: number) => {
+    const dx = clientX - centerRef.current.x;
+    const dy = clientY - centerRef.current.y;
+    return {
+      angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+      radius: Math.hypot(dx, dy),
+    };
+  };
+
+  const previewFromAccum = (start: number, accum: number) =>
+    wrapIndex(start + Math.round(accum / STEP_DEG), tabs.length);
+
+  const vibrate = () => {
+    try {
+      navigator.vibrate?.(8);
+    } catch {
+      // 진동이 없는 기기에서는 그냥 넘어간다.
+    }
+  };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    centerRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    drag.current = { y: event.clientY, index: activeIndex, moved: false };
+    const point = pointFromCenter(event.clientX, event.clientY);
+    drag.current = {
+      lastAngle: point.radius >= MIN_RADIUS ? point.angle : null,
+      accum: 0,
+      index: activeIndex,
+    };
     setPreview(activeIndex);
-    setShift(0);
     setDragging(true);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const state = drag.current;
     if (!state) return;
-    const dy = event.clientY - state.y;
-    if (!state.moved && Math.abs(dy) < 7) return;
-    state.moved = true;
-    setShift(Math.max(-120, Math.min(120, dy)));
-    const next = indexFromDelta(state.index, dy);
+    const point = pointFromCenter(event.clientX, event.clientY);
+    if (point.radius < MIN_RADIUS) {
+      state.lastAngle = null;
+      return;
+    }
+    if (state.lastAngle == null) {
+      state.lastAngle = point.angle;
+      return;
+    }
+    const delta = normalizeAngle(point.angle - state.lastAngle);
+    state.lastAngle = point.angle;
+    state.accum += delta;
+    rotationRef.current += delta;
+    setRotation(rotationRef.current);
+
+    const next = previewFromAccum(state.index, state.accum);
     setPreview((current) => {
-      if (current !== next) {
-        try {
-          navigator.vibrate?.(8);
-        } catch {
-          // 진동이 없는 기기에서는 그냥 넘어간다.
-        }
-      }
+      if (current !== next) vibrate();
       return next;
     });
   };
 
-  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+  const finishDrag = (select: boolean) => {
     const state = drag.current;
     drag.current = null;
     setDragging(false);
-    setShift(0);
     if (!state) return;
-    if (!state.moved) {
-      setSheetOpen(true);
+    if (Math.abs(state.accum) < TAP_DEG) {
+      setPreview(activeIndex);
+      if (select) setSheetOpen(true);
       return;
     }
-    const picked = tabs[indexFromDelta(state.index, event.clientY - state.y)];
+    if (!select) {
+      setPreview(activeIndex);
+      return;
+    }
+    const picked = tabs[previewFromAccum(state.index, state.accum)];
     if (picked) onSelect(picked.id);
   };
 
@@ -101,10 +154,16 @@ export default function DialNav({
       setSheetOpen(true);
       return;
     }
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    let step = 0;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') step = 1;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') step = -1;
+    if (step === 0) return;
     event.preventDefault();
-    const next = tabs[clampIndex(activeIndex + (event.key === 'ArrowDown' ? 1 : -1))];
-    if (next) onSelect(next.id);
+    const next = tabs[wrapIndex(activeIndex + step, tabs.length)];
+    if (!next) return;
+    rotationRef.current += step * STEP_DEG;
+    setRotation(rotationRef.current);
+    onSelect(next.id);
   };
 
   return (
@@ -113,54 +172,42 @@ export default function DialNav({
         className={`dial-rail ${dragging ? 'dragging' : ''}`}
         role="slider"
         tabIndex={0}
-        aria-label="탭 이동 다이얼. 위아래로 드래그하거나 화살표 키로 탭을 바꿉니다."
+        aria-label="원형 다이얼. 시계 방향이나 반시계 방향으로 돌려 탭을 바꿉니다. 한 번 누르면 전체 메뉴가 열립니다."
         aria-valuemin={1}
         aria-valuemax={tabs.length}
         aria-valuenow={activeIndex + 1}
         aria-valuetext={activeTab?.label}
+        style={{ ['--dial-accent' as string]: accents[active] || 'var(--accent)' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerUp={() => finishDrag(true)}
+        onPointerCancel={() => finishDrag(false)}
         onKeyDown={onKeyDown}
       >
         <span
           className="dial-knob"
           style={{
-            ['--dial-accent' as string]: accents[active] || 'var(--accent)',
-            ['--dial-shift' as string]: `${shift}px`,
+            ['--dial-angle' as string]: `${rotation}deg`,
+            ['--dial-accent' as string]: dialAccent,
           }}
           aria-hidden="true"
         >
-          <span className="dial-knob-ico">{activeTab ? <activeTab.Icon /> : null}</span>
-          <span className="dial-knob-grip">
-            <i />
-            <i />
-            <i />
-          </span>
+          <span className="dial-knob-rotor" />
+          <span className="dial-knob-ico">{previewTab ? <previewTab.Icon /> : null}</span>
         </span>
       </div>
 
       <div className={`dial-hud ${dragging ? 'show' : ''}`} aria-hidden={!dragging}>
-        <div className="dial-hud-window">
-          <div
-            className="dial-hud-track"
-            style={{ transform: `translateY(${(WINDOW_H - ITEM_H) / 2 - preview * ITEM_H}px)` }}
-          >
-            {tabs.map((tab, index) => (
-              <div
-                key={tab.id}
-                className={`dial-hud-item ${index === preview ? 'on' : ''}`}
-                style={{ ['--nav-accent' as string]: accents[tab.id] }}
-              >
-                <span className="dial-hud-ico" aria-hidden="true">
-                  <tab.Icon />
-                </span>
-                <span>{tab.label}</span>
-                {tab.beta ? <span className="beta-tag">BETA</span> : null}
-              </div>
-            ))}
-          </div>
+        <div className="dial-bubble">
+          <span className="dial-bubble-ico" aria-hidden="true" style={{ ['--nav-accent' as string]: accents[previewTab?.id ?? active] }}>
+            {previewTab ? <previewTab.Icon /> : null}
+          </span>
+          <span className="dial-bubble-text">
+            <b>{previewTab?.label}</b>
+            <small>
+              {tabs.length ? `${previewIndex + 1} / ${tabs.length}` : ''}
+            </small>
+          </span>
         </div>
       </div>
 

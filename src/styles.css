@@ -7997,3 +7997,203 @@ html[data-motion='reduced'] .dial-knob::after {
 :root[data-motion='reduced'] .theme-card {
   transition: none;
 }
+
+/* ===================================================================== */
+/* v0.9.86: 오른쪽 원형 다이얼 (돌려서 탭 이동)                            */
+/* ===================================================================== */
+
+.app.menu-dial .main {
+  padding-right: 88px;
+}
+
+@media (min-width: 1024px) {
+  .app.menu-dial .main {
+    padding-right: 100px;
+  }
+}
+
+/* 세로 레일 대신 손가락으로 돌리는 원형 다이얼 */
+.dial-rail {
+  position: fixed;
+  top: 50%;
+  right: max(6px, env(safe-area-inset-right));
+  bottom: auto;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 44;
+}
+
+.dial-rail::before {
+  display: none;
+  content: none;
+}
+
+.dial-rail:focus-visible::before {
+  display: none;
+}
+
+.dial-rail:focus-visible .dial-knob {
+  outline: 2px solid var(--dial-accent, var(--accent));
+  outline-offset: 3px;
+}
+
+.dial-rail.dragging {
+  cursor: grabbing;
+}
+
+.dial-knob {
+  position: absolute;
+  inset: 4px;
+  top: 4px;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: auto;
+  height: auto;
+  padding: 0;
+  gap: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface-3) 92%, var(--accent));
+  border: 1px solid color-mix(in srgb, var(--dial-accent, var(--accent)) 55%, var(--border));
+  color: var(--dial-accent, var(--accent));
+  box-shadow: 0 8px 22px rgba(20, 45, 25, 0.22), 0 0 0 4px color-mix(in srgb, var(--surface) 70%, transparent);
+  transform: none;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  cursor: inherit;
+}
+
+.dial-knob::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid var(--dial-accent, var(--accent));
+  opacity: 0;
+  pointer-events: none;
+  animation: dialPulse 2.8s ease-in-out infinite;
+}
+
+.dial-rail.dragging .dial-knob {
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--dial-accent, var(--accent)) 38%, transparent), 0 0 0 4px color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.dial-rail.dragging .dial-knob::after {
+  display: none;
+}
+
+/* 돌아가는 바깥 테두리와 위쪽 표시점 */
+.dial-knob-rotor {
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--dial-accent, var(--accent)) 55%, transparent);
+  transform: rotate(var(--dial-angle, 0deg));
+  pointer-events: none;
+}
+
+.dial-knob-rotor::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--dial-accent, var(--accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dial-accent, var(--accent)) 24%, transparent);
+}
+
+.dial-knob-ico {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--dial-accent, var(--accent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.dial-knob-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* 돌리는 동안 옆에 뜨는 이름표 */
+.dial-hud {
+  right: calc(86px + env(safe-area-inset-right));
+  top: 50%;
+  width: auto;
+  z-index: 46;
+  pointer-events: none;
+}
+
+.dial-bubble {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 148px;
+  max-width: min(210px, calc(100vw - 130px));
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface-3) 92%, var(--bg));
+  box-shadow: 0 18px 44px rgba(20, 45, 25, 0.2);
+}
+
+.dial-bubble-ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nav-accent, var(--accent)) 16%, var(--surface-2));
+  color: var(--nav-accent, var(--accent));
+}
+
+.dial-bubble-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.dial-bubble-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.dial-bubble-text b {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dial-bubble-text small {
+  color: var(--text-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme='lightgreen'] .dial-knob {
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(35, 65, 40, 0.16), 0 0 0 4px rgba(246, 250, 243, 0.86);
+}
+
+:root[data-theme='lightgreen'] .dial-bubble {
+  background: #ffffff;
+  box-shadow: 0 18px 44px rgba(35, 65, 40, 0.16);
+}
