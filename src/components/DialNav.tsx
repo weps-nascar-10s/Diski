@@ -144,6 +144,11 @@ export default function DialNav({
       state.lastAngle = null;
       return;
     }
+    // 당기기 전에는 돌리지 않는다.
+    if (nextPull < 12) {
+      state.lastAngle = point.angle;
+      return;
+    }
     if (state.lastAngle == null) {
       state.lastAngle = point.angle;
       return;
@@ -293,19 +298,12 @@ export default function DialNav({
         ))}
       </div>
 
-      <div className="dial-hud show" aria-hidden={false}>
-        <div className="dial-bubble">
-          <span className="dial-bubble-ico" aria-hidden="true" style={{ ['--nav-accent' as string]: accents[previewTab?.id ?? active] }}>
-            {previewTab ? <previewTab.Icon /> : null}
-          </span>
-          <span className="dial-bubble-text">
-            <b>{previewTab?.label}</b>
-            <small>
-              {tabs.length ? `${previewIndex + 1} / ${tabs.length}` : ''}
-            </small>
-          </span>
+      {dragging ? (
+        <div className="dial-pull-label" aria-hidden="true">
+          <b>{previewTab?.label}</b>
+          <small>{tabs.length ? `${previewIndex + 1} / ${tabs.length}` : ''}</small>
         </div>
-      </div>
+      ) : null}
       </div>
 
       {sheetOpen ? (

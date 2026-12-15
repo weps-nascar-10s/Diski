@@ -8406,3 +8406,25 @@ html[data-motion='reduced'] .dial-knob::after {
 .dial-wrap.dragging .dial-tick {
   transition: none;
 }
+
+/* 당길 때 안쪽에 나타나는 탭 이름 */
+.dial-pull-label {
+  position: fixed;
+  top: calc(50% - 20px);
+  right: 130px;
+  z-index: 45;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface, #fff) 92%, var(--accent));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  text-align: right;
+  pointer-events: none;
+}
+.dial-pull-label b {
+  display: block;
+  font-size: 14px;
+}
+.dial-pull-label small {
+  color: var(--text-muted, #666);
+  font-size: 11px;
+}
