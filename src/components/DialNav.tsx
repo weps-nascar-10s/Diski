@@ -47,13 +47,11 @@ export default function DialNav({
   onSelect: (id: string) => void;
 }) {
   const [dragging, setDragging] = useState(false);
-  const [pull, setPull] = useState(0);
+  const [hudVisible, setHudVisible] = useState(true);
   const [preview, setPreview] = useState(0);
   const [rotation, setRotation] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const drag = useRef<{ lastAngle: number | null; accum: number; index: number } | null>(null);
-  const pullStartX = useRef(0);
-  const centerStartX = useRef(0);
   const draggingRef = useRef(false);
   const rotationRef = useRef(0);
   const centerRef = useRef({ x: 0, y: 0 });
@@ -78,6 +76,12 @@ export default function DialNav({
   }, [activeIndex, stepDeg]);
   const activeTab = tabs[activeIndex] ?? tabs[0];
   const previewIndex = Math.max(0, Math.min(tabs.length - 1, preview));
+
+  useEffect(() => {
+    setHudVisible(true);
+    const id = window.setTimeout(() => setHudVisible(false), 2200);
+    return () => window.clearTimeout(id);
+  }, [activeIndex, previewIndex]);
   const previewTab = tabs[previewIndex] ?? activeTab;
   const dialAccent = accents[previewTab?.id ?? active] || 'var(--accent)';
 
@@ -118,9 +122,6 @@ export default function DialNav({
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
     centerRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    centerStartX.current = rect.left + rect.width / 2;
-    pullStartX.current = event.clientX;
-    setPull(0);
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const point = pointFromCenter(event.clientX, event.clientY);
     drag.current = {
@@ -136,17 +137,9 @@ export default function DialNav({
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const state = drag.current;
     if (!state) return;
-    const nextPull = Math.max(0, Math.min(60, pullStartX.current - event.clientX));
-    setPull(nextPull);
-    centerRef.current.x = centerStartX.current - nextPull;
     const point = pointFromCenter(event.clientX, event.clientY);
     if (point.radius < MIN_RADIUS) {
       state.lastAngle = null;
-      return;
-    }
-    // 당기기 전에는 돌리지 않는다.
-    if (nextPull < 12) {
-      state.lastAngle = point.angle;
       return;
     }
     if (state.lastAngle == null) {
@@ -177,7 +170,6 @@ export default function DialNav({
     drag.current = null;
     draggingRef.current = false;
     setDragging(false);
-    setPull(0);
     if (!state) return;
     if (Math.abs(state.accum) < TAP_DEG) {
       setPreview(activeIndex);
@@ -246,7 +238,6 @@ export default function DialNav({
     <>
       <div
         className={`dial-wrap ${dragging ? 'dragging' : ''}`}
-        style={{ transform: `translateX(${60 - pull}px)` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={() => finishDrag(true)}
@@ -298,10 +289,19 @@ export default function DialNav({
         ))}
       </div>
 
-      {dragging ? (
-        <div className="dial-pull-label" aria-hidden="true">
-          <b>{previewTab?.label}</b>
-          <small>{tabs.length ? `${previewIndex + 1} / ${tabs.length}` : ''}</small>
+      {hudVisible ? (
+        <div className="dial-hud show" aria-hidden={false}>
+          <div className="dial-bubble">
+            <span className="dial-bubble-ico" aria-hidden="true" style={{ ['--nav-accent' as string]: accents[previewTab?.id ?? active] }}>
+              {previewTab ? <previewTab.Icon /> : null}
+            </span>
+            <span className="dial-bubble-text">
+              <b>{previewTab?.label}</b>
+              <small>
+                {tabs.length ? `${previewIndex + 1} / ${tabs.length}` : ''}
+              </small>
+            </span>
+          </div>
         </div>
       ) : null}
       </div>
