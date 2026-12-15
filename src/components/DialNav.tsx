@@ -9,8 +9,8 @@ export interface DialTab {
 
 /** 반원(180°)을 탭 수-1 만큼 나눠 눈금 간격을 정한다. */
 const stepDegFor = (count: number) => (count > 1 ? 180 / (count - 1) : 180);
-/** 손가락 회전을 이 비율로 줄여 탭이 너무 민감하게 넘어가지 않게 한다. */
-const SENSITIVITY = 0.4;
+/** 손가락 회전을 이 비율로 바꿔 탭이 바뀌는 속도를 정한다. */
+const SENSITIVITY = 1.0;
 /** 이보다 적게 돌리면 누른 것으로 보고 전체 메뉴를 연다. */
 const TAP_DEG = 6;
 /** 표시점이 반원 곡선 안쪽을 따라 움직이는 비율. */
@@ -57,6 +57,10 @@ export default function DialNav({
 
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === active));
   const stepDeg = stepDegFor(tabs.length);
+  // 1번 눈금이 중앙에 오면 더 내려갈 수 없고, 12번 눈금이 중앙에 오면 더 올라갈 수 없다.
+  const minRotation = 90 - (tabs.length - 1) * stepDeg;
+  const maxRotation = 90;
+  const clampRotation = (value: number) => Math.max(minRotation, Math.min(maxRotation, value));
 
   const clampIndex = (value: number) => Math.max(0, Math.min(tabs.length - 1, value));
   const indexFromRotation = (value: number) => clampIndex(Math.round((90 - value) / stepDeg));
@@ -64,7 +68,7 @@ export default function DialNav({
   useEffect(() => {
     // 드래그 중에는 회전값을 active에 맞춰 덮어쓰지 않는다.
     if (draggingRef.current) return;
-    const rest = 90 - activeIndex * stepDeg;
+    const rest = clampRotation(90 - activeIndex * stepDeg);
     rotationRef.current = rest;
     setRotation(rest);
     setPreview(activeIndex);
@@ -137,11 +141,14 @@ export default function DialNav({
     }
     const delta = normalizeAngle(point.angle - state.lastAngle) * SENSITIVITY;
     state.lastAngle = point.angle;
-    state.accum += delta;
-    rotationRef.current += delta;
-    setRotation(rotationRef.current);
+    const prevRotation = rotationRef.current;
+    const nextRotation = clampRotation(prevRotation + delta);
+    const actual = nextRotation - prevRotation;
+    state.accum += actual;
+    rotationRef.current = nextRotation;
+    setRotation(nextRotation);
 
-    const next = previewFromRotation(rotationRef.current);
+    const next = previewFromRotation(nextRotation);
     if (preview !== next) {
       vibrate();
       // 드래그 중 가리키는 탭을 즉시 화면에 보여준다.
@@ -186,7 +193,7 @@ export default function DialNav({
     const nextIndex = clampIndex(activeIndex + step);
     const next = tabs[nextIndex];
     if (!next) return;
-    const rest = 90 - nextIndex * stepDeg;
+    const rest = clampRotation(90 - nextIndex * stepDeg);
     rotationRef.current = rest;
     setRotation(rest);
     vibrate();
