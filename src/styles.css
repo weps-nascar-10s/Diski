@@ -8273,7 +8273,7 @@ html[data-motion='reduced'] .dial-knob::after {
 
 .dial-rail {
   top: calc(50% - 280px);
-  right: -46px;
+  right: -20px;
   width: 50px;
   height: 560px;
   border-radius: 100% 0 0 100% / 50% 0 0 50%;
@@ -8391,7 +8391,7 @@ html[data-motion='reduced'] .dial-knob::after {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 120px;
+  width: 60px;
   z-index: 41;
   pointer-events: auto;
   transition: transform 0.18s ease-out;
