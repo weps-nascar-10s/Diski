@@ -51,6 +51,7 @@ export default function DialNav({
   const [rotation, setRotation] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const drag = useRef<{ lastAngle: number | null; accum: number; index: number } | null>(null);
+  const draggingRef = useRef(false);
   const rotationRef = useRef(0);
   const centerRef = useRef({ x: 0, y: 0 });
 
@@ -61,6 +62,8 @@ export default function DialNav({
   const indexFromRotation = (value: number) => clampIndex(Math.round((90 - value) / stepDeg));
 
   useEffect(() => {
+    // 드래그 중에는 회전값을 active에 맞춰 덮어쓰지 않는다.
+    if (draggingRef.current) return;
     const rest = 90 - activeIndex * stepDeg;
     rotationRef.current = rest;
     setRotation(rest);
@@ -115,6 +118,7 @@ export default function DialNav({
       accum: 0,
       index: activeIndex,
     };
+    draggingRef.current = true;
     setPreview(activeIndex);
     setDragging(true);
   };
@@ -138,15 +142,19 @@ export default function DialNav({
     setRotation(rotationRef.current);
 
     const next = previewFromRotation(rotationRef.current);
-    setPreview((current) => {
-      if (current !== next) vibrate();
-      return next;
-    });
+    if (preview !== next) {
+      vibrate();
+      // 드래그 중 가리키는 탭을 즉시 화면에 보여준다.
+      const picked = tabs[next];
+      if (picked) onSelect(picked.id);
+    }
+    setPreview(next);
   };
 
   const finishDrag = (select: boolean) => {
     const state = drag.current;
     drag.current = null;
+    draggingRef.current = false;
     setDragging(false);
     if (!state) return;
     if (Math.abs(state.accum) < TAP_DEG) {
@@ -160,7 +168,6 @@ export default function DialNav({
     }
     const picked = tabs[previewIndex];
     if (picked) {
-      vibrate();
       onSelect(picked.id);
     }
   };
