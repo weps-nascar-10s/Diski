@@ -6815,18 +6815,18 @@ html[data-platform='web'] .hub-title {
   font-size: clamp(30px, 4.6vw, 42px);
 }
 
-/* ===== v0.9.83: 상단 메뉴 (사이드바 제거) ===== */
-.topnav {
+/* ===== v0.9.84: 플랫폼별 메뉴 접근 방식 + 기본 애니메이션 ===== */
+
+/* 해당 모드에서만 보이는 메뉴 부품 */
+.topnav,
+.hovernav,
+.dial-rail {
   display: none;
 }
 
+/* ---------- 위쪽 탭 바 (topbar) ---------- */
 @media (min-width: 1024px) {
-  .sidebar {
-    display: none !important;
-  }
-
-  /* 위줄: 로고·자동 저장, 아래줄: 메뉴 탭 */
-  .topbar {
+  .app.menu-topbar .topbar {
     position: fixed;
     top: 0;
     left: 0;
@@ -6846,7 +6846,7 @@ html[data-platform='web'] .hub-title {
     border-bottom: 1px solid var(--border);
   }
 
-  .brand {
+  .app.menu-topbar .brand {
     grid-area: brand;
     align-items: center;
     height: 56px;
@@ -6854,14 +6854,14 @@ html[data-platform='web'] .hub-title {
     flex: none;
   }
 
-  .topbar-right {
+  .app.menu-topbar .topbar-right {
     grid-area: right;
     justify-self: end;
     flex: none;
     margin-right: 24px;
   }
 
-  .topnav {
+  .app.menu-topbar .topnav {
     grid-area: nav;
     display: flex;
     align-items: center;
@@ -6874,83 +6874,838 @@ html[data-platform='web'] .hub-title {
     scrollbar-width: none;
   }
 
-  .topnav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .topnav-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    height: 36px;
-    padding: 0 12px;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--text-dim);
-    font-size: 13.5px;
-    font-weight: 650;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-  }
-
-  .topnav-item:hover {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-
-  .topnav-item.active {
-    color: var(--text);
-    border-color: color-mix(in srgb, var(--nav-accent, var(--accent)) 40%, transparent);
-    background: color-mix(in srgb, var(--nav-accent, var(--accent)) 16%, transparent);
-  }
-
-  .topnav-item .nav-ico {
-    width: 18px;
-    height: 18px;
-    color: var(--text-dim);
-  }
-
-  .topnav-item .nav-ico svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .topnav-item:hover .nav-ico,
-  .topnav-item.active .nav-ico {
-    color: var(--nav-accent, var(--accent));
-  }
-
-  .topnav-item .beta-tag {
-    margin-left: 1px;
-    font-size: 8px;
-  }
-
-  .layout {
+  .app.menu-topbar .layout {
     padding-top: 106px;
     max-width: none;
   }
+}
 
-  .main {
+.topnav::-webkit-scrollbar {
+  display: none;
+}
+
+.topnav-item,
+.hovernav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.topnav-item:hover,
+.hovernav-item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.topnav-item:active,
+.hovernav-item:active {
+  transform: scale(0.97);
+}
+
+.topnav-item.active,
+.hovernav-item.active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--nav-accent, var(--accent)) 40%, transparent);
+  background: color-mix(in srgb, var(--nav-accent, var(--accent)) 16%, transparent);
+}
+
+.topnav-item .nav-ico,
+.hovernav-item .nav-ico {
+  width: 18px;
+  height: 18px;
+  color: var(--text-dim);
+  transition: color 0.16s ease;
+}
+
+.topnav-item .nav-ico svg,
+.hovernav-item .nav-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.topnav-item:hover .nav-ico,
+.topnav-item.active .nav-ico,
+.hovernav-item:hover .nav-ico,
+.hovernav-item.active .nav-ico {
+  color: var(--nav-accent, var(--accent));
+}
+
+.topnav-item .beta-tag,
+.hovernav-item .beta-tag {
+  margin-left: 1px;
+  font-size: 8px;
+}
+
+/* ---------- 마우스 올리면 펼쳐지는 메뉴 (hover, 웹) ---------- */
+@media (min-width: 1024px) {
+  .app.menu-hover .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    height: 64px;
+    padding: 0 24px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .app.menu-hover .brand {
+    flex: none;
+  }
+
+  .app.menu-hover .hovernav {
+    display: block;
+    position: relative;
+    align-self: stretch;
+  }
+
+  .app.menu-hover .hovernav-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 100%;
+  }
+
+  .app.menu-hover .layout {
+    padding-top: 64px;
+    max-width: none;
+  }
+}
+
+.hovernav-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  margin-left: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.hovernav-more:hover,
+.hovernav.open .hovernav-more {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+}
+
+.hovernav-caret {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1;
+  transition: transform 0.18s ease;
+}
+
+.hovernav.open .hovernav-caret {
+  transform: rotate(180deg);
+}
+
+.menudrop {
+  position: absolute;
+  top: 100%;
+  left: -14px;
+  width: min(480px, 78vw);
+  padding-top: 8px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-8px);
+  transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.18s;
+}
+
+.hovernav.open .menudrop {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+}
+
+.menudrop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--surface-3) 90%, var(--bg));
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.menudrop-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.menudrop-item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.menudrop-item.active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--nav-accent, var(--accent)) 38%, transparent);
+  background: color-mix(in srgb, var(--nav-accent, var(--accent)) 15%, transparent);
+}
+
+.menudrop-ico {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--nav-accent, var(--accent));
+}
+
+.menudrop-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.menudrop-item .beta-tag {
+  margin-left: auto;
+  font-size: 8px;
+}
+
+/* ---------- 사이드바 / 드로어 ---------- */
+.app.menu-drawer .menu-btn {
+  display: inline-flex;
+}
+
+@media (min-width: 1024px) {
+  .app.menu-sidebar .menu-btn {
+    display: none;
+  }
+
+  .app.menu-drawer .topbar {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+.app.menu-drawer .sidebar,
+.app.menu-sidebar .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+  width: min(304px, 84vw);
+  height: 100dvh;
+  margin: 0;
+  padding: 14px 12px calc(20px + env(safe-area-inset-bottom));
+  padding-top: max(14px, env(safe-area-inset-top));
+  border-right: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 94%, var(--bg));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 24px 0 60px rgba(0, 0, 0, 0.5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 70;
+  transform: translateX(-104%);
+  visibility: hidden;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.28s;
+}
+
+.app.menu-drawer .sidebar.open,
+.app.menu-sidebar .sidebar.open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+}
+
+@media (min-width: 1024px) {
+  .app.menu-sidebar .sidebar {
+    position: sticky;
+    top: 56px;
+    left: auto;
+    bottom: auto;
+    width: 236px;
+    height: calc(100dvh - 56px);
+    border-right: 1px solid var(--border);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 60%, transparent), transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    transform: none;
+    visibility: visible;
+    transition: none;
+    z-index: 1;
+  }
+
+  .app.menu-sidebar .drawer-close {
+    display: none;
+  }
+
+  .app.menu-sidebar .topbar {
+    height: 56px;
+    padding: 0 24px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .app.menu-sidebar .layout {
+    padding-top: 56px;
+    max-width: none;
+  }
+}
+
+.drawer-close {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.app .nav-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  animation: backdropIn 0.22s ease both;
+  touch-action: none;
+}
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- 하단 탭 (bottom) ---------- */
+.app.menu-bottom .bottom-nav {
+  display: flex;
+  justify-content: center;
+}
+
+.app.menu-bottom .main {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  .app.menu-topbar .bottom-nav,
+  .app.menu-hover .bottom-nav {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .app.menu-topbar .bottom-nav,
+  .app.menu-hover .bottom-nav {
+    display: flex;
+  }
+}
+
+/* ---------- 오른쪽 다이얼 (dial, APK) ---------- */
+.app.menu-dial .dial-rail {
+  display: block;
+}
+
+.app.menu-dial .main {
+  padding-right: 44px;
+}
+
+@media (min-width: 1024px) {
+  .app.menu-dial .main {
+    padding-right: 64px;
+  }
+}
+
+.dial-rail {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 36px;
+  z-index: 44;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: ns-resize;
+  outline: none;
+}
+
+.dial-rail::before {
+  content: '';
+  position: absolute;
+  top: 10%;
+  bottom: 10%;
+  right: 0;
+  width: 18px;
+  border-radius: 18px 0 0 18px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 16%, transparent));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  border-right: 0;
+}
+
+.dial-rail:focus-visible::before {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.dial-knob {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 38px;
+  padding: 9px 0;
+  border-radius: 16px 0 0 16px;
+  background: color-mix(in srgb, var(--surface-3) 92%, var(--accent));
+  border: 1px solid color-mix(in srgb, var(--dial-accent, var(--accent)) 55%, var(--border));
+  border-right: 0;
+  color: var(--dial-accent, var(--accent));
+  box-shadow: -8px 0 22px rgba(0, 0, 0, 0.35);
+  transform: translateY(calc(-50% + var(--dial-shift, 0px)));
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease;
+}
+
+.dial-knob::after {
+  content: '';
+  position: absolute;
+  inset: -4px -4px -4px 0;
+  border-radius: 20px 0 0 20px;
+  border: 1px solid var(--dial-accent, var(--accent));
+  opacity: 0;
+  pointer-events: none;
+  animation: dialPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes dialPulse {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+}
+
+.dial-rail.dragging .dial-knob {
+  transition: none;
+  box-shadow: -10px 0 28px color-mix(in srgb, var(--dial-accent, var(--accent)) 45%, transparent);
+}
+
+.dial-rail.dragging .dial-knob::after {
+  display: none;
+}
+
+.dial-knob-ico {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+
+.dial-knob-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.dial-knob-grip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dial-knob-grip i {
+  display: block;
+  width: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.dial-hud {
+  position: fixed;
+  right: 54px;
+  top: 50%;
+  width: 172px;
+  z-index: 46;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(10px, -50%);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s;
+}
+
+.dial-hud.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, -50%);
+  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+}
+
+.dial-hud-window {
+  position: relative;
+  height: 240px;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface-3) 90%, var(--bg));
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
+}
+
+.dial-hud-track {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.dial-hud-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 16px;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 650;
+  transition: color 0.14s ease;
+}
+
+.dial-hud-item.on {
+  color: var(--text);
+}
+
+.dial-hud-ico {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.dial-hud-ico svg {
+  width: 18px;
+  height: 18px;
+  color: var(--nav-accent, var(--accent));
+}
+
+.dial-hud-item .beta-tag {
+  margin-left: auto;
+  font-size: 8px;
+}
+
+.more-grid.dial-sheet-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ---------- 설정: 메뉴 접근 방식 고르기 ---------- */
+.menu-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-mode-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+.menu-mode-item:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+}
+
+.menu-mode-item:active {
+  transform: scale(0.99);
+}
+
+.menu-mode-item.active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.menu-mode-radio {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  transition: border-color 0.16s ease;
+}
+
+.menu-mode-item.active .menu-mode-radio {
+  border-color: var(--accent);
+}
+
+.menu-mode-item.active .menu-mode-radio::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: radioIn 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes radioIn {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.menu-mode-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.menu-mode-text b {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.menu-mode-text small {
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ---------- 기본 애니메이션: 화면 전환 ---------- */
+.tab-view {
+  animation: tabIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.tab-view.dir-next {
+  animation-name: tabSlideNext;
+}
+
+.tab-view.dir-prev {
+  animation-name: tabSlidePrev;
+}
+
+@keyframes tabIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tabSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tabSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tabFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* APK: 옆으로 밀리는 화면 전환 (안드로이드 앱 느낌) */
+html[data-platform='native'] .tab-view {
+  animation-duration: 0.26s;
+}
+
+/* EXE: 짧은 페이드 (데스크톱 앱 느낌) */
+html[data-platform='electron'] .tab-view,
+html[data-platform='electron'] .tab-view.dir-next,
+html[data-platform='electron'] .tab-view.dir-prev {
+  animation-name: tabFade;
+  animation-duration: 0.16s;
+}
+
+/* 웹: 부드러운 페이드 */
+html[data-platform='web'] .tab-view,
+html[data-platform='web'] .tab-view.dir-next,
+html[data-platform='web'] .tab-view.dir-prev {
+  animation-name: tabIn;
+  animation-duration: 0.2s;
+}
+
+/* 하단 탭 반응 */
+.bottom-nav-btn .nav-ico {
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.16s ease;
+}
+
+.bottom-nav-btn:active .nav-ico {
+  transform: scale(0.86);
+}
+
+.bottom-nav-btn.active .nav-ico {
+  color: var(--nav-accent, var(--accent));
+}
+
+.bottom-nav-btn.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 22px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--nav-accent, var(--accent));
+  transform: translateX(-50%);
+  animation: navBarIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes navBarIn {
+  from {
+    transform: translateX(-50%) scaleX(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(-50%) scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* APK: 누를 때 살짝 눌리는 느낌 */
+html[data-platform='native'] .menu-btn:active,
+html[data-platform='native'] .more-item:active {
+  transform: scale(0.96);
+}
+
+/* 감속 모션 설정 + 시스템 설정 존중 */
+html[data-motion='reduced'] .tab-view,
+html[data-motion='reduced'] .dial-hud,
+html[data-motion='reduced'] .dial-knob,
+html[data-motion='reduced'] .dial-knob::after,
+html[data-motion='reduced'] .menudrop,
+html[data-motion='reduced'] .sidebar,
+html[data-motion='reduced'] .nav-backdrop,
+html[data-motion='reduced'] .bottom-nav-btn::before,
+html[data-motion='reduced'] .bottom-nav-btn .nav-ico,
+html[data-motion='reduced'] .menu-mode-radio::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+html[data-motion='reduced'] .dial-knob::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-view,
+  .dial-hud,
+  .dial-knob,
+  .dial-knob::after,
+  .menudrop,
+  .sidebar,
+  .nav-backdrop,
+  .bottom-nav-btn::before,
+  .bottom-nav-btn .nav-ico,
+  .menu-mode-radio::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .dial-knob::after {
+    display: none;
+  }
+}
+
+/* 데스크톱 모드: 내용 폭 맞춤 */
+@media (min-width: 1024px) {
+  .app.menu-topbar .main,
+  .app.menu-hover .main,
+  .app.menu-sidebar .main {
     width: 100%;
     max-width: 1200px;
     margin: 0 auto;
     padding: 26px 24px 64px;
-  }
-}
-
-/* 모바일 하단 탭 바: 지금 탭 표시를 위쪽 막대로 보여 준다. */
-@media (max-width: 1023px) {
-  .bottom-nav-btn.active::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 50%;
-    width: 22px;
-    height: 3px;
-    border-radius: 0 0 3px 3px;
-    background: var(--nav-accent, var(--accent));
-    transform: translateX(-50%);
   }
 }

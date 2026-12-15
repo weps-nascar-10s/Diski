@@ -22,6 +22,7 @@ import {
   setScreenOcrCrops,
   type OcrCrop,
 } from '../lib/ocrLayout';
+import { MENU_MODE_OPTIONS, type MenuMode, type Platform } from '../lib/menuMode';
 import { APP_VERSION } from '../lib/version';
 import type { Settings } from '../lib/types';
 
@@ -77,6 +78,9 @@ export default function SettingsTab({
   onReload,
   autoSave,
   onAutoSaveChange,
+  platform,
+  menuMode,
+  onMenuModeChange,
 }: {
   account: Account;
   onChange: (patch: Partial<Account>) => void;
@@ -84,6 +88,9 @@ export default function SettingsTab({
   onReload: () => void;
   autoSave: boolean;
   onAutoSaveChange: (value: boolean) => void;
+  platform: Platform;
+  menuMode: MenuMode;
+  onMenuModeChange: (next: MenuMode) => void;
 }) {
   const [restorePreview, setRestorePreview] = useState<{ data: Account; fileName: string } | null>(null);
   const [ocrCoordsOpen, setOcrCoordsOpen] = useState(false);
@@ -296,6 +303,30 @@ export default function SettingsTab({
             checked={autoSave}
             onChange={onAutoSaveChange}
           />
+        </div>
+      </Card>
+
+      <Card title="메뉴 접근 방식" subtitle="메뉴를 여는 방법을 고릅니다. 기기마다 고를 수 있는 방법이 다릅니다.">
+        <div className="menu-mode-list" role="radiogroup" aria-label="메뉴 접근 방식">
+          {MENU_MODE_OPTIONS[platform].map((option) => {
+            const checked = menuMode === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={checked}
+                className={`menu-mode-item ${checked ? 'active' : ''}`}
+                onClick={() => onMenuModeChange(option.value)}
+              >
+                <span className="menu-mode-radio" aria-hidden="true" />
+                <span className="menu-mode-text">
+                  <b>{option.label}</b>
+                  <small>{option.hint}</small>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </Card>
 

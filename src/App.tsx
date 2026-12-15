@@ -10,6 +10,8 @@ import SettingsTab from './screens/SettingsTab';
 import HistoryTab from './screens/HistoryTab';
 import HelpTab from './screens/HelpTab';
 import { Button } from './components/ui';
+import DialNav from './components/DialNav';
+import { detectPlatform, loadMenuMode, saveMenuMode, type MenuMode, type Platform } from './lib/menuMode';
 import { loadAccount, saveAccount, saveSettings, type Account } from './lib/account';
 import {
   HomeIcon,
@@ -116,6 +118,12 @@ export default function App() {
   const [account, setAccount] = useState<Account>(loadAccount);
   const [tab, setTab] = useState<TabId>('home');
   const [moreOpen, setMoreOpen] = useState(false);
+  const [platform] = useState<Platform>(() => detectPlatform());
+  const [menuMode, setMenuMode] = useState<MenuMode>(() => loadMenuMode(detectPlatform()));
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const [hoverPinned, setHoverPinned] = useState(false);
+  const hoverTimer = useRef<number | null>(null);
   const moreSheetRef = useRef<HTMLDivElement | null>(null);
   const moreTouchStartY = useRef<number | null>(null);
   const [autoSave, setAutoSave] = useState<boolean>(loadAutoSave);
@@ -124,6 +132,13 @@ export default function App() {
   const [restorePrompt, setRestorePrompt] = useState<LastView | null>(null);
   const [restoreChecked, setRestoreChecked] = useState(false);
   const mountedRef = useRef(false);
+  const lastTabRef = useRef<TabId>(tab);
+  const tabDirRef = useRef(1);
+  if (lastTabRef.current !== tab) {
+    tabDirRef.current =
+      TABS.findIndex((item) => item.id === tab) >= TABS.findIndex((item) => item.id === lastTabRef.current) ? 1 : -1;
+    lastTabRef.current = tab;
+  }
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
@@ -196,7 +211,50 @@ export default function App() {
     };
   }, [moreOpen]);
 
-  // 숫자 키로 탭을 바꾸고 Esc로 메뉴를 닫는다. 입력 중에는 동작하지 않는다.
+  // 드로어가 열리면 배경 스크롤을 막고 Esc로 닫는다.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [drawerOpen]);
+
+  // 호버 메뉴를 눌러서 고정한 상태에서는 바깥을 누르거나 Esc를 누르면 닫는다.
+  useEffect(() => {
+    if (!hoverPinned) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('.hovernav')) {
+        setHoverPinned(false);
+        setHoverOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setHoverPinned(false);
+        setHoverOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [hoverPinned]);
+
+  useEffect(() => () => {
+    if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
+  }, []);
+
+  // 숫자 키로 탭을 바꾼다. 입력 중에는 동작하지 않는다.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -225,6 +283,37 @@ export default function App() {
   };
 
   const toggleAutoSave = () => setAutoSaveValue(!autoSave);
+
+  const selectTab = (next: TabId) => {
+    setTab(next);
+    setDrawerOpen(false);
+    setHoverPinned(false);
+    setHoverOpen(false);
+  };
+
+  const changeMenuMode = (next: MenuMode) => {
+    setMenuMode(next);
+    saveMenuMode(platform, next);
+    setDrawerOpen(false);
+    setHoverPinned(false);
+    setHoverOpen(false);
+  };
+
+  const openHover = () => {
+    if (hoverTimer.current) {
+      window.clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+    setHoverOpen(true);
+  };
+
+  const closeHoverSoon = (delay = 160) => {
+    if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => {
+      hoverTimer.current = null;
+      if (!hoverPinned) setHoverOpen(false);
+    }, delay);
+  };
 
   const replaceAccount = (next: Account) => {
     setAccount(next);
@@ -263,11 +352,49 @@ export default function App() {
     : '';
 
   const visibleTabs = account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS;
+  const primaryTabs = visibleTabs.slice(0, 5);
+  const showTopnav = menuMode === 'topbar';
+  const showHovernav = menuMode === 'hover';
+  const showBottom = menuMode === 'bottom' || menuMode === 'topbar' || menuMode === 'hover';
+  const showDial = menuMode === 'dial';
+  const showSideNav = menuMode === 'sidebar' || menuMode === 'drawer';
+
+  const renderNavItems = (cls: string) =>
+    visibleTabs.map((item) => (
+      <button
+        key={item.id}
+        type="button"
+        className={`${cls} ${tab === item.id ? 'active' : ''}`}
+        style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
+        aria-current={tab === item.id ? 'page' : undefined}
+        onClick={() => selectTab(item.id)}
+      >
+        <span className="nav-ico" aria-hidden="true">
+          <item.Icon />
+        </span>
+        <span>{item.label}</span>
+        {item.beta ? <span className="beta-tag">BETA</span> : null}
+      </button>
+    ));
 
   return (
-    <div className="app">
+    <div className={`app menu-${menuMode} platform-${platform}`}>
       <a className="skip-link" href="#main-content">본문으로 건너뛰기</a>
       <header className="topbar">
+        {showSideNav ? (
+          <button
+            type="button"
+            className="menu-btn icon-btn"
+            aria-label="메뉴 열기"
+            aria-expanded={drawerOpen}
+            aria-controls="app-menu"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        ) : null}
         <a
           className="brand"
           href="#/"
@@ -284,24 +411,85 @@ export default function App() {
             <b>Diski</b>
           </span>
         </a>
-        <nav className="topnav" aria-label="주 메뉴">
-          {visibleTabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`topnav-item ${tab === item.id ? 'active' : ''}`}
-              style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
-              aria-current={tab === item.id ? 'page' : undefined}
-              onClick={() => setTab(item.id)}
-            >
-              <span className="nav-ico" aria-hidden="true">
-                <item.Icon />
-              </span>
-              <span>{item.label}</span>
-              {item.beta ? <span className="beta-tag">BETA</span> : null}
-            </button>
-          ))}
-        </nav>
+        {showTopnav ? (
+          <nav className="topnav" aria-label="주 메뉴">
+            {renderNavItems('topnav-item')}
+          </nav>
+        ) : null}
+        {showHovernav ? (
+          <nav
+            className={`hovernav ${hoverOpen ? 'open' : ''}`}
+            aria-label="주 메뉴"
+            onMouseEnter={openHover}
+            onMouseLeave={() => {
+              if (!hoverPinned) closeHoverSoon();
+            }}
+            onFocus={openHover}
+            onBlur={(event) => {
+              const next = event.relatedTarget as Node | null;
+              if (!event.currentTarget.contains(next) && !hoverPinned) closeHoverSoon(220);
+            }}
+          >
+            <div className="hovernav-row">
+              {primaryTabs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`hovernav-item ${tab === item.id ? 'active' : ''}`}
+                  style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
+                  aria-current={tab === item.id ? 'page' : undefined}
+                  onClick={() => selectTab(item.id)}
+                >
+                  <span className="nav-ico" aria-hidden="true">
+                    <item.Icon />
+                  </span>
+                  <span>{item.label}</span>
+                  {item.beta ? <span className="beta-tag">BETA</span> : null}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="hovernav-more"
+                aria-expanded={hoverOpen}
+                aria-haspopup="true"
+                onClick={() => {
+                  if (hoverPinned && hoverOpen) {
+                    setHoverPinned(false);
+                    setHoverOpen(false);
+                  } else {
+                    setHoverPinned(true);
+                    openHover();
+                  }
+                }}
+              >
+                <span>전체 메뉴</span>
+                <span className="hovernav-caret" aria-hidden="true">
+                  ▾
+                </span>
+              </button>
+            </div>
+            <div className="menudrop" role="menu" aria-label="전체 메뉴">
+              <div className="menudrop-grid">
+                {visibleTabs.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    className={`menudrop-item ${tab === item.id ? 'active' : ''}`}
+                    style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
+                    onClick={() => selectTab(item.id)}
+                  >
+                    <span className="menudrop-ico" aria-hidden="true">
+                      <item.Icon />
+                    </span>
+                    <span className="menudrop-label">{item.label}</span>
+                    {item.beta ? <span className="beta-tag">BETA</span> : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </nav>
+        ) : null}
         <div className="topbar-right">
           <button
             type="button"
@@ -328,11 +516,35 @@ export default function App() {
       ) : null}
 
       <div className="layout">
+        {showSideNav ? (
+          <>
+            <nav
+              id="app-menu"
+              className={`sidebar ${menuMode === 'drawer' ? 'drawer' : ''} ${drawerOpen ? 'open' : ''}`}
+              aria-label="주 메뉴"
+            >
+              <div className="nav-head">
+                <b>Diski</b>
+                <button
+                  type="button"
+                  className="drawer-close icon-btn"
+                  aria-label="메뉴 닫기"
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              {renderNavItems('nav-item')}
+            </nav>
+            {drawerOpen ? <div className="nav-backdrop" role="presentation" onClick={() => setDrawerOpen(false)} /> : null}
+          </>
+        ) : null}
         <main
           id="main-content"
           className={`main solo-main tab-${tab}`}
           style={{ ['--page-accent' as string]: TAB_ACCENT[tab] }}
         >
+        <div key={tab} className={`tab-view dir-${tabDirRef.current > 0 ? 'next' : 'prev'}`}>
         {tab === 'home' ? (
           <HomeTab
             account={account}
@@ -390,14 +602,20 @@ export default function App() {
             onReload={reloadAccount}
             autoSave={autoSave}
             onAutoSaveChange={setAutoSaveValue}
+            platform={platform}
+            menuMode={menuMode}
+            onMenuModeChange={changeMenuMode}
           />
         ) : null}
+        </div>
         <p className="footer-note">
           ZZZ 3.4 기준 · 게임 표시와 다르면 값을 고치세요.
         </p>
       </main>
       </div>
 
+      {showBottom ? (
+        <>
       <nav className="bottom-nav" aria-label="주 메뉴">
         {(() => {
           const primary = visibleTabs.slice(0, 5);
@@ -410,7 +628,7 @@ export default function App() {
                   type="button"
                   className={`bottom-nav-btn ${tab === item.id ? 'active' : ''}`}
                   style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id] }}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => selectTab(item.id)}
                   aria-current={tab === item.id ? 'page' : undefined}
                 >
                   <span className="nav-ico" aria-hidden="true">
@@ -526,6 +744,12 @@ export default function App() {
             </div>
           </div>
         </div>
+      ) : null}
+        </>
+      ) : null}
+
+      {showDial ? (
+        <DialNav tabs={visibleTabs} active={tab} accents={TAB_ACCENT} onSelect={(id) => selectTab(id as TabId)} />
       ) : null}
 
       {restorePrompt ? (
