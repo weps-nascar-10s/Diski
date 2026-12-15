@@ -18,8 +18,8 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
     },
     {
       value: 'dial',
-      label: '오른쪽 원형 다이얼',
-      hint: '오른쪽의 동그란 다이얼을 원을 그리듯 돌려 탭을 넘깁니다. 한 번 누르면 전체 메뉴가 열립니다.',
+      label: '오른쪽 반원 다이얼',
+      hint: '오른쪽의 반원 다이얼을 돌려 탭을 넘깁니다. 한 번 누르면 전체 메뉴가 열립니다.',
     },
     {
       value: 'drawer',
@@ -42,8 +42,8 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
   web: [
     {
       value: 'dial',
-      label: '오른쪽 원형 다이얼',
-      hint: '오른쪽의 동그란 다이얼을 원을 그리듯 돌려 탭을 넘깁니다. 한 번 누르면 전체 메뉴가 열립니다. 휴대폰·태블릿 웹의 기본 방식입니다.',
+      label: '오른쪽 반원 다이얼',
+      hint: '오른쪽의 반원 다이얼을 돌려 탭을 넘깁니다. 한 번 누르면 전체 메뉴가 열립니다. 휴대폰·태블릿 웹의 기본 방식입니다.',
     },
     {
       value: 'topbar',

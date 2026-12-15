@@ -9,7 +9,7 @@
       <stop offset="100%" stop-color="#6cae63"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)" stroke="#b6d0ab" stroke-width="6"/>
+  <rect width="512" height="512" fill="#e8f5e2"/>
   <circle cx="256" cy="256" r="170" fill="#ffffff" stroke="url(#ring)" stroke-width="16"/>
   <rect x="190" y="136" width="42" height="112" rx="21" fill="#e0f2d8" stroke="#6aae60" stroke-width="12" transform="rotate(-8 211 192)"/>
   <rect x="280" y="136" width="42" height="112" rx="21" fill="#e0f2d8" stroke="#6aae60" stroke-width="12" transform="rotate(8 301 192)"/>

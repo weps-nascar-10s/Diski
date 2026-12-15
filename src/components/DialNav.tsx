@@ -27,8 +27,8 @@ function wrapIndex(index: number, length: number): number {
 }
 
 /**
- * 오른쪽 가장자리의 동그란 원형 다이얼.
- * 다이얼을 원을 그리듯 돌리면 탭이 차례로 바뀌고, 놓을 때 그 탭으로 이동한다.
+ * 오른쪽 가장자리의 반원(괄호 모양) 다이얼.
+ * 다이얼을 돌리면 탭이 차례로 바뀌고, 놓을 때 그 탭으로 이동한다.
  * 한 번 누르면 전체 메뉴가 열린다.
  */
 export default function DialNav({
@@ -172,7 +172,7 @@ export default function DialNav({
         className={`dial-rail ${dragging ? 'dragging' : ''}`}
         role="slider"
         tabIndex={0}
-        aria-label="원형 다이얼. 시계 방향이나 반시계 방향으로 돌려 탭을 바꿉니다. 한 번 누르면 전체 메뉴가 열립니다."
+        aria-label="반원 다이얼. 시계 방향이나 반시계 방향으로 돌려 탭을 바꿉니다. 한 번 누르면 전체 메뉴가 열립니다."
         aria-valuemin={1}
         aria-valuemax={tabs.length}
         aria-valuenow={activeIndex + 1}

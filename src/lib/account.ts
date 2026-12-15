@@ -203,7 +203,7 @@ function normalizeSettings(raw: unknown): Settings {
   const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
   return {
     ...base,
-    // 예전 기본 테마 값은 새 기본 테마로 옮긴다. 예전 모습은 서브 테마 '인디고'로 남는다.
+    // 저장된 테마 값이 없거나 알 수 없으면 기본 테마(화이트 그린)로 맞춘다.
     theme:
       r.theme === 'lightgreen' ||
       r.theme === 'indigo' ||

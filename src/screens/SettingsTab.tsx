@@ -37,7 +37,7 @@ const MAIN_THEME: { value: Settings['theme']; label: string; hint: string; swatc
 };
 
 const SUB_THEMES: { value: Settings['theme']; label: string; hint: string; swatch: string }[] = [
-  { value: 'indigo', label: '인디고', hint: '어두운 남보라 · 예전 기본 테마', swatch: 'indigo' },
+  { value: 'indigo', label: '인디고', hint: '어두운 남보라', swatch: 'indigo' },
   { value: 'white', label: '화이트', hint: '밝은 회백색 · 청록', swatch: 'white' },
   { value: 'black', label: '블랙', hint: '검정 · 민트', swatch: 'black' },
   { value: 'green', label: '그린', hint: '어두운 초록', swatch: 'green' },
@@ -346,7 +346,7 @@ export default function SettingsTab({
 
       <Card title="화면 · 테마">
         <div className="stack">
-          <Field label="테마" hint="기본은 화이트 그린입니다. 서브 테마에서 다른 색조를 고를 수 있습니다.">
+          <Field label="테마">
             <div className="theme-picker" role="radiogroup" aria-label="테마">
               <div className="theme-group-title">기본 테마</div>
               <button
