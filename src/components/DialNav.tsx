@@ -7,8 +7,8 @@ export interface DialTab {
   beta?: boolean;
 }
 
-/** 한 바퀴(360°)를 탭 수만큼 나눠 한 칸의 각도를 정한다. */
-const stepDegFor = (count: number) => (count > 0 ? 360 / count : 30);
+/** 반원(180°)을 탭 수-1 만큼 나눠 눈금 간격을 정한다. */
+const stepDegFor = (count: number) => (count > 1 ? 180 / (count - 1) : 180);
 /** 손가락 회전을 이 비율로 줄여 탭이 너무 민감하게 넘어가지 않게 한다. */
 const SENSITIVITY = 0.4;
 /** 이보다 적게 돌리면 누른 것으로 보고 전체 메뉴를 연다. */
@@ -57,9 +57,15 @@ export default function DialNav({
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === active));
   const stepDeg = stepDegFor(tabs.length);
 
+  const clampIndex = (value: number) => Math.max(0, Math.min(tabs.length - 1, value));
+  const indexFromRotation = (value: number) => clampIndex(Math.round((90 - value) / stepDeg));
+
   useEffect(() => {
+    const rest = 90 - activeIndex * stepDeg;
+    rotationRef.current = rest;
+    setRotation(rest);
     setPreview(activeIndex);
-  }, [activeIndex]);
+  }, [activeIndex, stepDeg]);
   const activeTab = tabs[activeIndex] ?? tabs[0];
   const previewIndex = Math.max(0, Math.min(tabs.length - 1, preview));
   const previewTab = tabs[previewIndex] ?? activeTab;
@@ -88,8 +94,7 @@ export default function DialNav({
     };
   };
 
-  const previewFromAccum = (start: number, accum: number) =>
-    wrapIndex(start + Math.round(accum / stepDeg), tabs.length);
+  const previewFromRotation = (value: number) => indexFromRotation(value);
 
   const vibrate = () => {
     try {
@@ -132,7 +137,7 @@ export default function DialNav({
     rotationRef.current += delta;
     setRotation(rotationRef.current);
 
-    const next = previewFromAccum(state.index, state.accum);
+    const next = previewFromRotation(rotationRef.current);
     setPreview((current) => {
       if (current !== next) vibrate();
       return next;
@@ -153,7 +158,7 @@ export default function DialNav({
       setPreview(activeIndex);
       return;
     }
-    const picked = tabs[previewFromAccum(state.index, state.accum)];
+    const picked = tabs[previewIndex];
     if (picked) {
       vibrate();
       onSelect(picked.id);
@@ -171,10 +176,12 @@ export default function DialNav({
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') step = -1;
     if (step === 0) return;
     event.preventDefault();
-    const next = tabs[wrapIndex(activeIndex + step, tabs.length)];
+    const nextIndex = clampIndex(activeIndex + step);
+    const next = tabs[nextIndex];
     if (!next) return;
-    rotationRef.current += step * stepDeg;
-    setRotation(rotationRef.current);
+    const rest = 90 - nextIndex * stepDeg;
+    rotationRef.current = rest;
+    setRotation(rest);
     vibrate();
     onSelect(next.id);
   };
@@ -183,14 +190,14 @@ export default function DialNav({
   const dotX = 100 * (1 + DOT_INSET * Math.cos(dotRad));
   const dotY = 50 * (1 + DOT_INSET * Math.sin(dotRad));
 
-  const ticks = tabs.map((_, index) => {
-    const tickRotation = index * stepDeg;
+  const ticks = tabs.map((tab, index) => {
+    const tickRotation = 90 - index * stepDeg;
     const tickRad = ((180 + tickRotation) * Math.PI) / 180;
     return {
       index,
       left: 100 * (1 + DOT_INSET * Math.cos(tickRad)),
       top: 50 * (1 + DOT_INSET * Math.sin(tickRad)),
-      tab: tabs[wrapIndex(activeIndex + index, tabs.length)],
+      tab,
     };
   });
 
@@ -215,7 +222,7 @@ export default function DialNav({
         {ticks.map((tick) => (
           <span
             key={`tick-${tick.index}`}
-            className={`dial-tick ${tick.index === 0 ? 'active' : ''}`}
+            className={`dial-tick ${tick.index === previewIndex ? 'active' : ''}`}
             style={{
               ['--dot-x' as string]: `${tick.left.toFixed(2)}%`,
               ['--dot-y' as string]: `${tick.top.toFixed(2)}%`,
