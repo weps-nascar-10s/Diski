@@ -9,8 +9,12 @@ export interface DialTab {
 
 /** 한 바퀴(360°)에 탭 10개가 지나가도록 한 칸을 36°로 둔다. */
 const STEP_DEG = 36;
+/** 손가락 회전을 이 비율로 줄여 탭이 너무 민감하게 넘어가지 않게 한다. */
+const SENSITIVITY = 0.65;
 /** 이보다 적게 돌리면 누른 것으로 보고 전체 메뉴를 연다. */
 const TAP_DEG = 8;
+/** 표시점이 반원 곡선 안쪽을 따라 움직이는 비율. */
+const DOT_INSET = 0.78;
 /** 손가락이 너무 중심에 가까우면 각도가 튀므로 기준점을 잡지 않는다. */
 const MIN_RADIUS = 6;
 
@@ -117,7 +121,7 @@ export default function DialNav({
       state.lastAngle = point.angle;
       return;
     }
-    const delta = normalizeAngle(point.angle - state.lastAngle);
+    const delta = normalizeAngle(point.angle - state.lastAngle) * SENSITIVITY;
     state.lastAngle = point.angle;
     state.accum += delta;
     rotationRef.current += delta;
@@ -166,6 +170,10 @@ export default function DialNav({
     onSelect(next.id);
   };
 
+  const dotRad = ((180 + rotation) * Math.PI) / 180;
+  const dotX = 100 * (1 + DOT_INSET * Math.cos(dotRad));
+  const dotY = 50 * (1 + DOT_INSET * Math.sin(dotRad));
+
   return (
     <>
       <div
@@ -187,12 +195,18 @@ export default function DialNav({
         <span
           className="dial-knob"
           style={{
-            ['--dial-angle' as string]: `${rotation}deg`,
             ['--dial-accent' as string]: dialAccent,
           }}
           aria-hidden="true"
         >
           <span className="dial-knob-rotor" />
+          <span
+            className="dial-knob-marker"
+            style={{
+              ['--dot-x' as string]: `${dotX.toFixed(2)}%`,
+              ['--dot-y' as string]: `${dotY.toFixed(2)}%`,
+            }}
+          />
           <span className="dial-knob-ico">{previewTab ? <previewTab.Icon /> : null}</span>
         </span>
       </div>

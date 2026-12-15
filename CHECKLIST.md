@@ -1,4 +1,4 @@
-# Diski v0.9.87 검증 체크리스트
+# Diski v0.9.88 검증 체크리스트
 
 ## 공통 (모든 플랫폼)
 - [ ] 앱 실행 시 홈 화면이 정상 표시된다.
@@ -39,6 +39,7 @@
 - [ ] PC 웹 기본 메뉴가 위쪽 탭 바다.
 - [ ] PC가 아닌 기기(휴대폰·태블릿) 웹 기본 메뉴가 오른쪽 반원(괄호 모양) 다이얼이다.
 - [ ] 반원 다이얼을 시계·반시계 방향으로 돌리면 탭이 바뀌고, 한 번 누르면 전체 메뉴가 열린다.
+- [ ] 반원 다이얼이 길고 좁아 화면을 많이 가리지 않으며, 손가락 감도가 적당하다.
 - [ ] 파비콘·홈 화면 아이콘이 새 로고로 보인다.
 - [ ] 화면 공유 방식에 "추천" 배지가 표시된다.
 - [ ] 서비스 워커 오프라인 동작이 정상이다.
@@ -48,8 +49,8 @@
 - [ ] `npx tsc -b` 오류 0.
 - [ ] `npx vitest run` 118/118 통과.
 - [ ] `npm run build` 성공.
-- [ ] GitHub Actions `release.yml`을 `v0.9.87` 브랜치로 실행.
+- [ ] GitHub Actions `release.yml`을 `v0.9.88` 브랜치로 실행.
 - [ ] APK 다운로드 링크 동작 확인.
 
 ## APK 다운로드 링크
-https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.87/Diski-0.9.87.apk
+https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.88/Diski-0.9.88.apk

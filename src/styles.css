@@ -8295,3 +8295,92 @@ html[data-motion='reduced'] .dial-knob::after {
   background: #ffffff;
   box-shadow: -8px 4px 20px rgba(35, 65, 40, 0.16), inset 0 0 0 1px rgba(109, 168, 98, 0.35);
 }
+
+/* ===================================================================== */
+/* v0.9.88: 더 긴 반원 다이얼 · 손가락 감도 조절                          */
+/* ===================================================================== */
+
+.app.menu-dial .main {
+  padding-right: 66px;
+}
+
+@media (min-width: 1024px) {
+  .app.menu-dial .main {
+    padding-right: 72px;
+  }
+}
+
+.dial-rail {
+  top: calc(50% - 110px);
+  right: 0;
+  width: 50px;
+  height: 220px;
+  border-radius: 100% 0 0 100% / 50% 0 0 50%;
+}
+
+.dial-knob {
+  inset: 3px 0 3px 3px;
+  border-radius: 100% 0 0 100% / 50% 0 0 50%;
+  box-shadow: -6px 0 18px rgba(20, 45, 25, 0.18), inset 0 0 0 1px color-mix(in srgb, var(--dial-accent, var(--accent)) 42%, var(--border));
+}
+
+.dial-rail.dragging .dial-knob {
+  box-shadow: -7px 0 22px color-mix(in srgb, var(--dial-accent, var(--accent)) 35%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--dial-accent, var(--accent)) 55%, var(--border));
+}
+
+.dial-knob::after {
+  border-radius: 100% 0 0 100% / 50% 0 0 50%;
+}
+
+/* 반원 테두리를 따라 도는 대신, 점이 곡선 안쪽을 따라 움직인다. */
+.dial-knob-rotor {
+  inset: 5px 0 5px 5px;
+  left: 5px;
+  top: 5px;
+  width: auto;
+  height: auto;
+  border-radius: 100% 0 0 100% / 50% 0 0 50%;
+  border: 2px dashed color-mix(in srgb, var(--dial-accent, var(--accent)) 45%, transparent);
+  border-right: 0;
+  transform: none;
+}
+
+.dial-knob-rotor::before {
+  display: none;
+}
+
+.dial-knob-marker {
+  position: absolute;
+  left: var(--dot-x, 22%);
+  top: var(--dot-y, 50%);
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--dial-accent, var(--accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dial-accent, var(--accent)) 24%, transparent);
+  pointer-events: none;
+}
+
+.dial-knob-ico {
+  left: 12px;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+}
+
+.dial-knob-ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dial-hud {
+  right: calc(64px + env(safe-area-inset-right));
+}
+
+:root[data-theme='lightgreen'] .dial-knob {
+  background: #ffffff;
+  box-shadow: -6px 0 18px rgba(35, 65, 40, 0.16), inset 0 0 0 1px rgba(109, 168, 98, 0.35);
+}
