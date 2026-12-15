@@ -47,10 +47,12 @@ export default function DialNav({
   onSelect: (id: string) => void;
 }) {
   const [dragging, setDragging] = useState(false);
+  const [pull, setPull] = useState(0);
   const [preview, setPreview] = useState(0);
   const [rotation, setRotation] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
   const drag = useRef<{ lastAngle: number | null; accum: number; index: number } | null>(null);
+  const pullStartX = useRef(0);
   const draggingRef = useRef(false);
   const rotationRef = useRef(0);
   const centerRef = useRef({ x: 0, y: 0 });
@@ -115,6 +117,8 @@ export default function DialNav({
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
     centerRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    pullStartX.current = event.clientX;
+    setPull(0);
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const point = pointFromCenter(event.clientX, event.clientY);
     drag.current = {
@@ -130,6 +134,8 @@ export default function DialNav({
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const state = drag.current;
     if (!state) return;
+    const nextPull = Math.max(0, Math.min(70, pullStartX.current - event.clientX));
+    setPull(nextPull);
     const point = pointFromCenter(event.clientX, event.clientY);
     if (point.radius < MIN_RADIUS) {
       state.lastAngle = null;
@@ -163,20 +169,30 @@ export default function DialNav({
     drag.current = null;
     draggingRef.current = false;
     setDragging(false);
+    setPull(0);
     if (!state) return;
     if (Math.abs(state.accum) < TAP_DEG) {
       setPreview(activeIndex);
+      const rest = clampRotation(90 - activeIndex * stepDeg);
+      rotationRef.current = rest;
+      setRotation(rest);
       if (select) setSheetOpen(true);
       return;
     }
     if (!select) {
       setPreview(activeIndex);
+      const rest = clampRotation(90 - activeIndex * stepDeg);
+      rotationRef.current = rest;
+      setRotation(rest);
       return;
     }
     const picked = tabs[previewIndex];
     if (picked) {
       onSelect(picked.id);
     }
+    const rest = clampRotation(90 - previewIndex * stepDeg);
+    rotationRef.current = rest;
+    setRotation(rest);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -221,6 +237,14 @@ export default function DialNav({
   return (
     <>
       <div
+        className={`dial-wrap ${dragging ? 'dragging' : ''}`}
+        style={{ transform: `translateX(-${pull}px)` }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => finishDrag(true)}
+        onPointerCancel={() => finishDrag(false)}
+      >
+      <div
         className={`dial-rail ${dragging ? 'dragging' : ''}`}
         role="slider"
         tabIndex={0}
@@ -229,11 +253,7 @@ export default function DialNav({
         aria-valuemax={tabs.length}
         aria-valuenow={activeIndex + 1}
         aria-valuetext={activeTab?.label}
-        style={{ ['--dial-accent' as string]: accents[active] || 'var(--accent)' }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={() => finishDrag(true)}
-        onPointerCancel={() => finishDrag(false)}
+        style={{ ['--dial-accent' as string]: accents[active] || 'var(--accent)', pointerEvents: 'none' }}
         onKeyDown={onKeyDown}
       >
         <span
@@ -253,10 +273,7 @@ export default function DialNav({
       <div
         className="dial-ticks"
         aria-hidden="true"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={() => finishDrag(true)}
-        onPointerCancel={() => finishDrag(false)}
+        style={{ pointerEvents: 'none' }}
       >
         {ticks.map((tick) => (
           <span
@@ -287,6 +304,7 @@ export default function DialNav({
             </small>
           </span>
         </div>
+      </div>
       </div>
 
       {sheetOpen ? (
