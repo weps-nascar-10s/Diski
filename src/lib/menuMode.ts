@@ -12,6 +12,11 @@ export interface MenuModeOption {
 export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
   native: [
     {
+      value: 'topbar',
+      label: '위쪽 탭 바',
+      hint: '머리글 아래 탭 줄에서 모든 메뉴를 고릅니다.',
+    },
+    {
       value: 'bottom',
       label: '하단 탭 + 더보기',
       hint: '아래에 주요 탭 5개를 두고, 나머지 메뉴는 더보기로 엽니다.',
@@ -64,7 +69,7 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
 };
 
 export const DEFAULT_MENU_MODE: Record<Platform, MenuMode> = {
-  native: 'bottom',
+  native: 'topbar',
   electron: 'topbar',
   web: 'topbar',
 };
@@ -98,7 +103,6 @@ export function isNonPcBrowser(): boolean {
 
 /** 저장값이 없을 때 쓰는 기본 메뉴 방식. PC가 아닌 웹은 다이얼이다. */
 export function defaultMenuMode(platform: Platform): MenuMode {
-  if (platform === 'web' && isNonPcBrowser()) return 'dial';
   return DEFAULT_MENU_MODE[platform];
 }
 
