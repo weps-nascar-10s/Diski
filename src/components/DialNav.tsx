@@ -10,7 +10,7 @@ export interface DialTab {
 /** 반원(180°)을 탭 수-1 만큼 나눠 눈금 간격을 정한다. */
 const stepDegFor = (count: number) => (count > 1 ? 180 / (count - 1) : 180);
 /** 손가락 회전을 이 비율로 바꿔 탭이 바뀌는 속도를 정한다. */
-const SENSITIVITY = 1.6;
+const SENSITIVITY = 1.3;
 /** 이보다 적게 돌리면 누른 것으로 보고 전체 메뉴를 연다. */
 const TAP_DEG = 6;
 /** 표시점이 반원 곡선 안쪽을 따라 움직이는 비율. */
