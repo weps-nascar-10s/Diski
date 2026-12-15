@@ -1,0 +1,975 @@
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Card, Chip, EmptyState, Field, IssueList, Modal, NumberInput, Segment, Stat, Stepper } from '../components/ui';
+import { CharacterCatalogPicker, EngineCatalogPicker, SetCatalogPicker } from '../components/CatalogPickers';
+// OCR 창은 열 때 불러온다. 첫 화면에 OCR 엔진(1MB)을 함께 싣지 않는다.
+const DiskOcrDialog = lazy(() => import('../components/DiskOcrDialog'));
+import ConfirmDialog from '../components/ConfirmDialog';
+import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
+import { mainStatLabel, SUBSTATS, substatLabel, substatMeta, SLOT_MAIN_STATS } from '../lib/defs';
+import { SIGNATURE_ENGINE_BY_CHARACTER, engineFor, normalizeDisk } from '../lib/build';
+import { validateDisk } from '../lib/hits';
+import { isDealerRole } from '../lib/diskCompare';
+import { getCharacterImage, getDiscSetImage } from '../lib/images';
+import { engineIconUrl } from '../lib/data/engineImages';
+import {
+  buildWithSets,
+  characterById,
+  defaultGoals,
+  defaultValid,
+  draftBuild,
+  draftBuild as newDraft,
+  newId,
+  normalizeAccount,
+  presetFromBuild,
+  statsForBuild,
+  type Account,
+  type AccountPreset,
+  type MyDisk,
+} from '../lib/account';
+import { useToast } from '../lib/toast';
+import { saveMyDisk } from '../lib/myDisks';
+import type { DiskState, MainStatId, PresetBuild, SubstatId } from '../lib/types';
+
+const NUM = (v: number, digits = 0) => (Number.isFinite(v) ? v : 0).toLocaleString('ko-KR', { maximumFractionDigits: digits });
+
+const BASE_ROWS: { label: string; key: 'hp' | 'atk' | 'def' | 'impact' | 'critRate' | 'critDmg' | 'penRate' | 'penFlat' | 'anomalyMastery' | 'anomalyProficiency' | 'energyRegen'; digits: number; suffix?: string }[] = [
+  { label: 'HP', key: 'hp', digits: 0 },
+  { label: '공격력', key: 'atk', digits: 0 },
+  { label: '방어력', key: 'def', digits: 0 },
+  { label: '충격력', key: 'impact', digits: 0 },
+  { label: '치명타 확률', key: 'critRate', digits: 1, suffix: '%' },
+  { label: '치명타 피해', key: 'critDmg', digits: 1, suffix: '%' },
+  { label: '관통률', key: 'penRate', digits: 1, suffix: '%' },
+  { label: '관통 수치', key: 'penFlat', digits: 0 },
+  { label: '이상 장악력', key: 'anomalyMastery', digits: 0 },
+  { label: '이상 마스터리', key: 'anomalyProficiency', digits: 0 },
+  { label: '에너지 자동 회복', key: 'energyRegen', digits: 2 },
+];
+
+const FIXED_MAIN: Record<number, { id: MainStatId; label: string; value: number }> = {
+  1: { id: 'hpFlat', label: 'HP', value: 2200 },
+  2: { id: 'atkFlat', label: '공격력', value: 316 },
+  3: { id: 'defFlat', label: '방어력', value: 184 },
+};
+
+export default function PresetTab({
+  account,
+  onChange,
+  onNavigate,
+}: {
+  account: Account;
+  onChange: (patch: Partial<Account>) => void;
+  onNavigate?: (tab: 'compare', options?: { draft?: boolean }) => void;
+}) {
+  const [charOpen, setCharOpen] = useState(false);
+  const [engineOpen, setEngineOpen] = useState(false);
+  const [setOpen, setSetOpen] = useState<number | null>(null);
+  const [ocrSlot, setOcrSlot] = useState<number | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [saveToMyDisks, setSaveToMyDisks] = useState(true);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [presetQuery, setPresetQuery] = useState('');
+  const [presetView, setPresetView] = useState<'list' | 'make'>('make');
+  const [presetChar, setPresetChar] = useState('전체');
+  const [copied, setCopied] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
+  const [renameTarget, setRenameTarget] = useState<AccountPreset | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AccountPreset | null>(null);
+  const [pendingCharacter, setPendingCharacter] = useState<string | null>(null);
+  const [pendingImport, setPendingImport] = useState<Account | null>(null);
+
+  const build = account.draft;
+  const character = characterById(build.characterId);
+  const engine = engineFor(build.engineId);
+  const disks = useMemo(
+    () => [1, 2, 3, 4, 5, 6].map((slot) => ({ ...normalizeDisk(build.disks?.[slot - 1], slot), level: 15 })),
+    [build.disks],
+  );
+  const total = useMemo(() => statsForBuild(build), [build]);
+  const presetForBase = useMemo(() => presetFromBuild(build), [build]);
+  const sameCharacterPresets = account.presets.filter((p) => p.characterId === build.characterId);
+  const presetCharacters = Array.from(new Set(account.presets.map((p) => p.characterId)));
+  const visiblePresets = account.presets
+    .filter((p) => {
+      if (presetChar !== '전체' && p.characterId !== presetChar) return false;
+      const q = presetQuery.trim().toLowerCase();
+      if (!q) return true;
+      return p.name.toLowerCase().includes(q) || (characterById(p.characterId)?.name ?? '').toLowerCase().includes(q);
+    })
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+
+  // 하위 탭을 바꾸면 화면 맨 위로 올린다. 긴 목록에서 바뀐 화면이 안 보이는 일을 막는다.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [presetView]);
+
+  const updateBuild = (patch: Partial<PresetBuild>) => onChange({ draft: { ...build, ...patch } });
+  const updateDisk = (slot: number, disk: DiskState) =>
+    onChange({
+      draft: {
+        ...build,
+        disks: [1, 2, 3, 4, 5, 6].map((n) => (n === slot ? disk : normalizeDisk(build.disks?.[n - 1], n))),
+      },
+    });
+
+  const pickCharacter = (id: string) => {
+    const hasInput =
+      build.engineId != null ||
+      (build.disks ?? []).some((disk) => (disk?.substats?.length ?? 0) > 0 || disk?.setId != null);
+    if (build.characterId !== id && hasInput) {
+      setPendingCharacter(id);
+      return;
+    }
+    applyCharacter(id);
+  };
+
+  const applyCharacter = (id: string) => {
+    const next = newDraft(id);
+    const recentCharacters = [id, ...account.recentCharacters.filter((c) => c !== id)].slice(0, 8);
+    onChange({
+      draft: next,
+      valid: defaultValid(characterById(id)?.role),
+      goals: defaultGoals(),
+      activePresetId: null,
+      recentCharacters,
+    });
+  };
+
+  const loadPreset = (preset: AccountPreset) => {
+    onChange({
+      draft: preset.build,
+      valid: preset.valid,
+      goals: preset.goals,
+      activePresetId: preset.id,
+    });
+  };
+
+  const deletePreset = (preset: AccountPreset) => setDeleteTarget(preset);
+
+  const confirmDeletePreset = () => {
+    if (!deleteTarget) return;
+    onChange({
+      presets: account.presets.filter((p) => p.id !== deleteTarget.id),
+      activePresetId: account.activePresetId === deleteTarget.id ? null : account.activePresetId,
+    });
+    toast.show(`'${deleteTarget.name}' 프리셋을 삭제했습니다.`);
+    setDeleteTarget(null);
+  };
+
+  const diskKey = (disk: {
+    slot: number;
+    setId: string | null;
+    mainStat: string;
+    level: number;
+    substats: { id: string; rolls: number }[];
+  }) =>
+    [
+      disk.slot,
+      disk.setId ?? '',
+      disk.mainStat,
+      disk.level,
+      disk.substats
+        .map((s) => `${s.id}:${s.rolls}`)
+        .sort()
+        .join(','),
+    ].join('|');
+
+  const disksForMyDisks = (): MyDisk[] => {
+    if (!saveToMyDisks) return account.myDisks;
+    const now = Date.now();
+    const existing = new Set(account.myDisks.map(diskKey));
+    const added: MyDisk[] = disks
+      .filter((disk) => !existing.has(diskKey(disk)))
+      .map((disk, index) => ({
+        id: newId('disk'),
+        name: DISC_SET_EFFECTS.find((s) => s.id === disk.setId)?.name ?? `${disk.slot}번 디스크`,
+        slot: disk.slot,
+        setId: disk.setId,
+        mainStat: disk.mainStat,
+        level: disk.level,
+        initialLines: disk.initialLines,
+        substats: disk.substats,
+        source: 'manual' as const,
+        createdAt: now + index,
+      }));
+    return [...account.myDisks, ...added];
+  };
+
+  const writePreset = (mode: 'overwrite' | 'new') => {
+    const now = Date.now();
+    const effective = buildWithSets(build);
+    const typedName = saveName.trim();
+    const nextMyDisks = disksForMyDisks();
+    if (mode === 'overwrite') {
+      const target =
+        account.presets.find((p) => p.id === account.activePresetId && p.characterId === build.characterId) ??
+        [...sameCharacterPresets].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      if (target) {
+        onChange({
+          presets: account.presets.map((p) =>
+            p.id === target.id
+              ? { ...p, name: typedName || p.name, build: effective, valid: account.valid, goals: account.goals, updatedAt: now }
+              : p,
+          ),
+          activePresetId: target.id,
+          draft: effective,
+          myDisks: nextMyDisks,
+        });
+        setSavedAt(now);
+        setSaveOpen(false);
+        return;
+      }
+    }
+    const index = sameCharacterPresets.length + 1;
+    const preset: AccountPreset = {
+      id: newId('preset'),
+      name: typedName || (index > 1 ? `${character?.name ?? '캐릭터'} ${index}` : character?.name ?? '캐릭터'),
+      characterId: build.characterId ?? '',
+      build: effective,
+      valid: account.valid,
+      goals: account.goals,
+      createdAt: now,
+      updatedAt: now,
+    };
+    onChange({
+      presets: [...account.presets, preset],
+      activePresetId: preset.id,
+      draft: effective,
+      myDisks: nextMyDisks,
+    });
+    setSavedAt(now);
+    setSaveOpen(false);
+  };
+
+  const requestSave = () => {
+    setSaveName(character?.name ?? '');
+    setSaveOpen(true);
+  };
+
+  const renamePreset = (preset: AccountPreset) => setRenameTarget(preset);
+
+  const confirmRenamePreset = (name: string) => {
+    if (!renameTarget) return;
+    onChange({
+      presets: account.presets.map((p) => (p.id === renameTarget.id ? { ...p, name, updatedAt: Date.now() } : p)),
+    });
+    toast.show('이름을 바꿨습니다.');
+    setRenameTarget(null);
+  };
+
+  /** 같은 이름이 있으면 뒤에 번호를 붙인다. */
+  const uniquePresetName = (base: string): string => {
+    const names = new Set(account.presets.map((p) => p.name));
+    if (!names.has(base)) return base;
+    let index = 2;
+    while (names.has(`${base} ${index}`)) index += 1;
+    return `${base} ${index}`;
+  };
+
+  const duplicatePreset = (preset: AccountPreset) => {
+    const now = Date.now();
+    const copy: AccountPreset = {
+      ...preset,
+      id: newId('preset'),
+      name: uniquePresetName(`${preset.name} 복사`),
+      createdAt: now,
+      updatedAt: now,
+    };
+    onChange({ presets: [...account.presets, copy] });
+    toast.show(`'${copy.name}' 프리셋을 만들었습니다.`);
+  };
+
+  const exportBackup = () => {
+    const data = JSON.stringify(
+      {
+        app: 'diski',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        draft: account.draft,
+        valid: account.valid,
+        goals: account.goals,
+        presets: account.presets,
+        myDisks: account.myDisks,
+        validBundles: account.validBundles,
+        recentCharacters: account.recentCharacters,
+        settings: account.settings,
+      },
+      null,
+      2,
+    );
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `diski-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importBackup = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      setPendingImport(normalizeAccount(JSON.parse(text)));
+    } catch (e) {
+      toast.show(`파일을 읽지 못했습니다: ${(e as Error).message}`, 'error');
+    }
+  };
+
+  const applyImport = () => {
+    if (!pendingImport) return;
+    const next = pendingImport;
+    onChange({
+      draft: next.draft,
+      valid: next.valid,
+      goals: next.goals,
+      presets: next.presets,
+      myDisks: next.myDisks,
+      validBundles: next.validBundles,
+      recentCharacters: next.recentCharacters,
+      activePresetId: null,
+      settings: next.settings,
+    });
+    setSavedAt(Date.now());
+    setPendingImport(null);
+    toast.show('파일에서 프리셋과 마이 디스크를 가져왔습니다.');
+  };
+
+  const copyStats = async () => {
+    const lines = [`${character?.name ?? '캐릭터'}${engine ? ` · ${engine.name}` : ''}`];
+    for (const row of BASE_ROWS) {
+      const now = (total.base[row.key] as number) ?? 0;
+      lines.push(`${row.label} ${NUM(now, row.digits)}${row.suffix ?? ''}`);
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.show('복사하지 못했습니다. 브라우저가 클립보드를 막았습니다.', 'error');
+    }
+  };
+
+  const charImage = character ? getCharacterImage(character.id) : undefined;
+  const engineImage = build.engineId ? engineIconUrl(build.engineId) : undefined;
+
+  return (
+    <div className="stack">
+      <div className="preset-switch" style={{ marginBottom: 6 }}>
+        <Segment
+          size="lg"
+          value={presetView}
+          options={[
+            {
+              value: 'list',
+              label: `프리셋 목록${account.presets.length > 0 ? ` (${account.presets.length})` : ''}`,
+            },
+            { value: 'make', label: '프리셋 제작 및 수정' },
+          ]}
+          onChange={(v) => setPresetView(v as 'list' | 'make')}
+          ariaLabel="프리셋 하위 탭"
+        />
+      </div>
+
+      {presetView === 'list' ? (
+        <Card
+          title="저장된 프리셋"
+          subtitle={`${account.presets.length}개 · 같은 캐릭터는 여러 개를 저장할 수 있습니다.`}
+          right={
+            <Button size="sm" variant="primary" onClick={() => setPresetView('make')}>
+              프리셋 만들기
+            </Button>
+          }
+        >
+        {account.presets.length > 0 ? (
+          <div className="grid grid-2" style={{ marginBottom: 10 }}>
+            <Field label="프리셋 검색">
+              <input
+                className="input"
+                value={presetQuery}
+                onChange={(e) => setPresetQuery(e.target.value)}
+                placeholder="이름으로 찾기"
+                aria-label="프리셋 검색"
+              />
+            </Field>
+            <Field label="캐릭터">
+              <select
+                className="select"
+                value={presetChar}
+                onChange={(e) => setPresetChar(e.target.value)}
+                aria-label="프리셋 캐릭터 필터"
+              >
+                <option value="전체">전체</option>
+                {presetCharacters.map((id) => (
+                  <option key={id} value={id}>
+                    {characterById(id)?.name ?? id}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        ) : null}
+        {account.presets.length === 0 ? (
+          <EmptyState title="아직 저장한 프리셋이 없습니다." text="캐릭터·엔진·디스크를 입력하고 저장하면 여기에 쌓입니다.">
+            <Button variant="primary" onClick={() => setPresetView('make')}>
+              프리셋 만들기
+            </Button>
+          </EmptyState>
+        ) : visiblePresets.length === 0 ? (
+          <EmptyState title="조건에 맞는 프리셋이 없습니다." text="검색어나 캐릭터 필터를 바꿔 보세요.">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setPresetQuery('');
+                setPresetChar('전체');
+              }}
+            >
+              필터 지우기
+            </Button>
+          </EmptyState>
+        ) : (
+          <div className="stack">
+            {visiblePresets
+              .map((preset) => {
+                const c = characterById(preset.characterId);
+                const image = c ? getCharacterImage(c.id) : undefined;
+                return (
+                  <div className="list-item preset-row" key={preset.id}>
+                    <div className="row" style={{ width: '100%', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
+                      <div className="pick-thumb small-thumb">{image ? <img src={image} alt="" /> : <span>?</span>}</div>
+                      <div style={{ flex: 1, minWidth: 180 }}>
+                        <div className="row-between">
+                          <b>{preset.name}</b>
+                          {account.activePresetId === preset.id ? <Chip tone="ok">편집 중</Chip> : null}
+                        </div>
+                        <div className="small muted" style={{ marginTop: 2 }}>
+                          {c?.name ?? '캐릭터 없음'} · 디스크 {(preset.build.disks ?? []).filter(Boolean).length}개
+                        </div>
+                        <div className="small muted">
+                          마지막 수정 {new Date(preset.updatedAt).toLocaleString('ko-KR')}
+                        </div>
+                      </div>
+                      <div className="preset-actions">
+                        <Button size="sm" variant="primary" onClick={() => { loadPreset(preset); setPresetView('make'); }}>
+                          불러오기
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => duplicatePreset(preset)}>
+                          복제
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => renamePreset(preset)}>
+                          이름
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => deletePreset(preset)}>
+                          삭제
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+        <div className="row" style={{ marginTop: 10 }}>
+          <Button size="sm" variant="ghost" onClick={exportBackup}>
+            파일로 내보내기
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => importRef.current?.click()}>
+            파일에서 가져오기
+          </Button>
+          <input
+            ref={importRef}
+            type="file"
+            accept="application/json,.json"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              void importBackup(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </div>
+        {savedAt ? <p className="field-hint">저장됨 · {new Date(savedAt).toLocaleTimeString('ko-KR')}</p> : null}
+      </Card>
+      ) : (
+      <>
+      <Card
+        title="캐릭터 · 엔진"
+        subtitle={`${character?.name ?? '캐릭터 미선택'} · ${engine?.name ?? '엔진 없음'}`}
+        right={
+          <div className="row">
+            <Button size="sm" variant="primary" onClick={requestSave} disabled={!build.characterId}>
+              프리셋 저장
+            </Button>
+          </div>
+        }
+      >
+        <div className="stack">
+          <div className="grid grid-2">
+            <div className="pick-card">
+              <button type="button" className="pick-thumb" onClick={() => setCharOpen(true)} aria-label="캐릭터 선택">
+                {charImage ? <img src={charImage} alt="" /> : <span>?</span>}
+              </button>
+              <div style={{ flex: 1 }}>
+                <div className="small muted">캐릭터</div>
+                <b>{character?.name ?? '선택하세요'}</b>
+                <div className="chip-row" style={{ marginTop: 6 }}>
+                  {character ? <span className="chip tiny">{character.role}</span> : null}
+                  {character ? <span className="chip tiny">{character.element}</span> : null}
+                </div>
+              </div>
+              <Button size="sm" variant="good" onClick={() => setCharOpen(true)}>
+                변경
+              </Button>
+            </div>
+
+            <div className="pick-card">
+              <button type="button" className="pick-thumb" onClick={() => setEngineOpen(true)} aria-label="엔진 선택">
+                {engineImage ? <img src={engineImage} alt="" /> : <span>?</span>}
+              </button>
+              <div style={{ flex: 1 }}>
+                <div className="small muted">W-엔진</div>
+                <b>{engine?.name ?? '엔진 없음'}</b>
+                <div className="chip-row" style={{ marginTop: 6 }}>
+                  {engine ? <span className="chip tiny">기본 공격력 {engine.baseAtk}</span> : null}
+                </div>
+              </div>
+              <div className="row">
+                <Button size="sm" variant="good" onClick={() => setEngineOpen(true)}>
+                  변경
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => updateBuild({ engineId: null })} disabled={!build.engineId}>
+                  없음
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-2">
+            <Field label={`캐릭터 돌파 ${build.mindscape ?? 0}돌`} hint="0~6돌. 확인된 효과만 반영합니다.">
+              <input
+                type="range"
+                min={0}
+                max={6}
+                step={1}
+                value={build.mindscape ?? 0}
+                aria-label="캐릭터 돌파"
+                onChange={(e) => updateBuild({ mindscape: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label={`엔진 재련 ${build.engineRank ?? 1}재`} hint="이 게임의 엔진 재련은 1~5재입니다.">
+              <input
+                type="range"
+                min={1}
+                max={5}
+                step={1}
+                value={build.engineRank ?? 1}
+                aria-label="엔진 재련"
+                onChange={(e) => updateBuild({ engineRank: Number(e.target.value) })}
+              />
+            </Field>
+          </div>
+
+
+        </div>
+      </Card>
+
+      <Card
+        title="디스크 6개"
+        subtitle="세트만 고르면 됩니다. +15 고정."
+      >
+        <div className="disk-grid">
+          {disks.map((disk) => {
+            const fixed = FIXED_MAIN[disk.slot];
+            const setId = disk.setId;
+            const setEffect = DISC_SET_EFFECTS.find((s) => s.id === setId);
+            const setImage = setEffect ? getDiscSetImage(setEffect.name) : undefined;
+            const used = new Set<string>([disk.mainStat, ...disk.substats.map((s) => s.id)]);
+            const canAdd = disk.substats.length < 4 && SUBSTATS.some((s) => !used.has(s.id));
+            return (
+              <div className="disk-card" key={disk.slot}>
+                <div className="row-between">
+                  <strong>{disk.slot}번 디스크</strong>
+                </div>
+
+                <div className="pick-card" style={{ padding: 6 }}>
+                  <div className="pick-thumb small-thumb">
+                    {setImage ? <img src={setImage} alt="" /> : <span>?</span>}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="small muted">세트</div>
+                    <div className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {setEffect?.name ?? '세트 없음'}
+                    </div>
+                  </div>
+                  <Button size="sm" variant="good" onClick={() => setSetOpen(disk.slot)}>
+                    선택
+                  </Button>
+                </div>
+
+                <Field label="주옵션">
+                  {fixed ? (
+                    <div className="readonly-value">
+                      {fixed.label} {NUM(fixed.value)}
+                    </div>
+                  ) : (
+                    <select
+                      className="select"
+                      value={disk.mainStat}
+                      aria-label={`${disk.slot}번 주옵션`}
+                      onChange={(e) => updateDisk(disk.slot, normalizeDisk({ ...disk, mainStat: e.target.value as MainStatId }, disk.slot))}
+                    >
+                      {SLOT_MAIN_STATS[disk.slot].map((id) => (
+                        <option key={id} value={id}>
+                          {mainStatLabel(id)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+
+                <div className="row-between">
+                  <strong className="small">부옵션</strong>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={!canAdd}
+                    onClick={() => {
+                      const next = SUBSTATS.find((s) => !used.has(s.id));
+                      if (!next) return;
+                      updateDisk(
+                        disk.slot,
+                        normalizeDisk({ ...disk, substats: [...disk.substats, { id: next.id, rolls: 0 }] }, disk.slot),
+                      );
+                    }}
+                  >
+                    + 추가
+                  </Button>
+                </div>
+
+                {disk.substats.length === 0 ? (
+                  <p className="field-hint">부옵션이 없으면 + 추가를 누르세요.</p>
+                ) : (
+                  <div className="stack" style={{ gap: 6 }}>
+                    {disk.substats.map((sub, index) => (
+                      <div className="disk-sub-row" key={`${sub.id}-${index}`}>
+                        <select
+                          className="select"
+                          value={sub.id}
+                          aria-label={`${disk.slot}번 ${index + 1}번째 부옵션`}
+                          onChange={(e) =>
+                            updateDisk(
+                              disk.slot,
+                              normalizeDisk(
+                                {
+                                  ...disk,
+                                  substats: disk.substats.map((s, i) => (i === index ? { ...s, id: e.target.value as SubstatId } : s)),
+                                },
+                                disk.slot,
+                              ),
+                            )
+                          }
+                        >
+                          {SUBSTATS.filter((s) => s.id === sub.id || (!used.has(s.id) && s.id !== disk.mainStat)).map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                        <Stepper
+                          ariaLabel={`${substatLabel(sub.id)} 강화 횟수`}
+                          value={sub.rolls}
+                          min={0}
+                          max={5}
+                          onChange={(rolls) =>
+                            updateDisk(disk.slot, {
+                              ...disk,
+                              substats: disk.substats.map((s, i) => (i === index ? { ...s, rolls } : s)),
+                            })
+                          }
+                        />
+                        <span className="small muted" title="롤당 기본값 → 현재값" style={{ minWidth: 72, textAlign: 'right' }}>
+                          {Math.round(substatMeta(sub.id).roll * (sub.rolls + 1) * 10) / 10}{substatMeta(sub.id).kind === 'percent' ? '%' : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <IssueList issues={validateDisk(disk)} />
+                <div className="row" style={{ marginTop: 4 }}>
+                  <Button size="sm" variant="primary" onClick={() => setOcrSlot(disk.slot)}>
+                    카메라로 읽기
+                  </Button>
+                  <span className="small muted">부옵션 {disk.substats.length}줄</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="chip-row" style={{ marginTop: 12 }}>
+          {Object.entries(buildWithSets(build).set4Id ? { 4: buildWithSets(build).set4Id } : {}).map(([k, v]) => (
+            <span className="chip chip-ok" key={`set4-${k}`}>
+              4세트 · {DISC_SET_EFFECTS.find((s) => s.id === v)?.name ?? v}
+            </span>
+          ))}
+          {buildWithSets(build).set2Id ? (
+            <span className="chip chip-ok">
+              2세트 · {DISC_SET_EFFECTS.find((s) => s.id === buildWithSets(build).set2Id)?.name ?? ''}
+            </span>
+          ) : null}
+        </div>
+      </Card>
+
+      <Card
+        title="현재 총스탯"
+        subtitle="입력값으로 계산한 값입니다."
+        right={
+          <div className="row">
+            <Chip tone="ok">계산값</Chip>
+            <Button size="sm" variant="ghost" onClick={() => void copyStats()}>
+              {copied ? '복사됨' : '스탯 복사'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="grid grid-2" style={{ marginBottom: 8 }}>
+          <Field label="파티 방어력 감소 %" hint="파티 버프로 깎는 방어력입니다.">
+            <input
+              type="number"
+              className="input"
+              min={0}
+              max={95}
+              step={1}
+              value={build.defShred ?? 0}
+              onChange={(e) => updateBuild({ defShred: Math.max(0, Math.min(95, Number(e.target.value) || 0)) })}
+            />
+          </Field>
+        </div>
+        <div className="stat-grid">
+          <Stat label="HP" value={NUM(total.base.hp)} />
+          <Stat label="공격력" value={NUM(total.base.atk)} />
+          <Stat label="방어력" value={NUM(total.base.def)} />
+          <Stat label="충격력" value={NUM(total.base.impact)} />
+          <Stat label="치명타 확률" value={`${NUM(total.base.critRate, 1)}%`} />
+          <Stat label="치명타 피해" value={`${NUM(total.base.critDmg, 1)}%`} />
+          <Stat label="관통률" value={`${NUM(total.base.penRate, 1)}%`} />
+          <Stat label="에너지 회복" value={NUM(total.base.energyRegen, 2)} />
+        </div>
+        <div className="table-wrap" style={{ marginTop: 12 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>스탯</th>
+                <th className="num">기초</th>
+                <th className="num">마을</th>
+                <th className="num">실제</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BASE_ROWS.map((row) => {
+                const base = presetForBase.base[row.key] ?? 0;
+                const town = (total.townBase[row.key] as number) ?? 0;
+                const combat = (total.base[row.key] as number) ?? 0;
+                return (
+                  <tr key={row.key}>
+                    <td>{row.label}</td>
+                    <td className="num">{NUM(base, row.digits)}{row.suffix}</td>
+                    <td className="num"><b>{NUM(town, row.digits)}{row.suffix}</b></td>
+                    <td className="num"><b>{NUM(combat, row.digits)}{row.suffix}</b></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="stat-note">
+          <div><b>기초</b> — 캐릭터가 가진 기본 스탯입니다.</div>
+          <div><b>마을</b> — 기초에 조건 없이 항상 적용되는 효과를 더한 값입니다. 엔진·디스크·세트와 코어 스킬 F단계가 여기에 들어갑니다.</div>
+          <div><b>실제</b> — 마을 값에 조건부 효과(스택·발동 조건)를 최대로 적용한 전투 값입니다.</div>
+          <div>퍼센트 증가는 기초값을 기준으로 계산합니다. 게임 표시 방식과 달라 조금의 오차가 있을 수 있습니다.</div>
+        </div>
+      </Card>
+      </>
+      )}
+
+      <CharacterCatalogPicker
+        open={charOpen}
+        onClose={() => setCharOpen(false)}
+        onPick={(entry) => pickCharacter(entry.id)}
+        recentIds={account.recentCharacters}
+      />
+      <EngineCatalogPicker
+        open={engineOpen}
+        onClose={() => setEngineOpen(false)}
+        onPick={(picked) => updateBuild({ engineId: picked.id })}
+        signatureEngineId={build.characterId ? SIGNATURE_ENGINE_BY_CHARACTER[build.characterId] : undefined}
+      />
+      <SetCatalogPicker
+        open={setOpen != null}
+        onClose={() => setSetOpen(null)}
+        onPick={(entry) => {
+          if (setOpen == null) return;
+          const disk = disks.find((d) => d.slot === setOpen);
+          if (!disk) return;
+          updateDisk(setOpen, normalizeDisk({ ...disk, setId: entry.id }, setOpen));
+        }}
+      />
+      {ocrSlot != null ? (
+        <Suspense fallback={null}>
+      <DiskOcrDialog
+        open={ocrSlot != null}
+        slot={ocrSlot ?? 1}
+        onClose={() => setOcrSlot(null)}
+        showAutoScan={false}
+        forceLevel={15}
+        accuracyMode
+        onApply={(disk) => updateDisk(disk.slot, { ...disk, level: 15 })}
+        onSaveMyDisk={(disk, extra) => {
+          // 마이 디스크와 같은 규칙을 쓴다. 세트 필수, 중복이면 기존 항목을 쓴다.
+          const list = [...account.myDisks];
+          const result = saveMyDisk(list, disk, { name: extra.name, values: extra.values, source: 'camera' });
+          if (!result.ok) {
+            toast.show(result.error, 'warn');
+            return null;
+          }
+          if (result.duplicate) {
+            toast.show('이미 등록된 디스크입니다.');
+            return result.id;
+          }
+          onChange({ myDisks: list });
+          toast.show('디스크를 등록했습니다.');
+          return result.id;
+        }}
+      />
+        </Suspense>
+      ) : null}
+
+      <Modal
+        open={saveOpen}
+        title="프리셋 저장"
+        onClose={() => setSaveOpen(false)}
+        footer={
+          <div className="row" style={{ marginLeft: 'auto' }}>
+            <Button variant="ghost" onClick={() => setSaveOpen(false)}>
+              취소
+            </Button>
+          </div>
+        }
+      >
+        <div className="stack">
+          <Field label="프리셋 이름" hint="비우면 캐릭터 이름을 씁니다.">
+            <div className="row">
+              <input
+                className="input"
+                value={saveName}
+                maxLength={40}
+                placeholder={character?.name ?? '프리셋 이름'}
+                onChange={(e) => setSaveName(e.target.value)}
+                aria-label="프리셋 이름"
+              />
+              <Button size="sm" variant="ghost" onClick={() => setSaveName(character?.name ?? '')}>
+                캐릭터 이름
+              </Button>
+            </div>
+          </Field>
+          <p style={{ margin: 0 }}>
+            {sameCharacterPresets.length === 0
+              ? `${character?.name ?? '이 캐릭터'} 프리셋을 저장합니다.`
+              : `${character?.name ?? '이 캐릭터'} 프리셋이 이미 ${sameCharacterPresets.length}개 있습니다. 어떻게 저장할까요?`}
+          </p>
+          {sameCharacterPresets.length > 0 ? (
+            <p className="field-hint" style={{ margin: 0 }}>
+              덮어쓰기는 가장 최근에 수정한 같은 캐릭터 프리셋(또는 지금 편집 중인 프리셋)을 바꿉니다. 새로 만들기는
+              이름 뒤에 번호를 붙입니다.
+            </p>
+          ) : null}
+          <label className="save-my-disks">
+            <input
+              type="checkbox"
+              checked={saveToMyDisks}
+              onChange={(e) => setSaveToMyDisks(e.target.checked)}
+            />
+            <span>
+              <b>마이디스크에도 저장하기</b>
+              <small>프리셋의 6개 디스크를 마이디스크에 담습니다. 기본값은 켜짐입니다.</small>
+            </span>
+          </label>
+          <div className="row">
+            {sameCharacterPresets.length === 0 ? (
+              <Button onClick={() => writePreset('new')}>저장</Button>
+            ) : (
+              <>
+                <Button onClick={() => writePreset('overwrite')}>덮어쓰기</Button>
+                <Button variant="ghost" onClick={() => writePreset('new')}>
+                  새로 만들기
+                </Button>
+              </>
+            )}
+            {isDealerRole(character?.role) ? (
+              <Button
+                variant="ghost"
+                title="저장하지 않고 현재 입력으로 비교합니다."
+                onClick={() => {
+                  setSaveOpen(false);
+                  onNavigate?.('compare', { draft: true });
+                }}
+              >
+                디스크 비교 해보기
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!renameTarget}
+        title="프리셋 이름"
+        confirmLabel="저장"
+        inputLabel="새 이름"
+        inputValue={renameTarget?.name ?? ''}
+        inputPlaceholder="예: 딜러용"
+        onConfirm={confirmRenamePreset}
+        onClose={() => setRenameTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="프리셋 삭제"
+        message={deleteTarget ? `'${deleteTarget.name}' 프리셋을 삭제할까요?` : ''}
+        confirmLabel="삭제"
+        danger
+        onConfirm={confirmDeletePreset}
+        onClose={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={!!pendingCharacter}
+        title="캐릭터 바꾸기"
+        message="캐릭터를 바꾸면 지금 입력한 디스크와 옵션을 지우고 새로 시작합니다. 바꿀까요?"
+        confirmLabel="바꾸기"
+        onConfirm={() => {
+          const id = pendingCharacter;
+          setPendingCharacter(null);
+          if (id) applyCharacter(id);
+        }}
+        onClose={() => setPendingCharacter(null)}
+      />
+
+      <ConfirmDialog
+        open={!!pendingImport}
+        title="백업 가져오기"
+        message={
+          pendingImport
+            ? `이 파일의 프리셋 ${pendingImport.presets.length}개, 마이 디스크 ${pendingImport.myDisks.length}개로 바꿉니다. 기기에 저장된 내용은 덮어씁니다.`
+            : ''
+        }
+        confirmLabel="덮어쓰기"
+        danger
+        onConfirm={applyImport}
+        onClose={() => setPendingImport(null)}
+      />
+    </div>
+  );
+}
