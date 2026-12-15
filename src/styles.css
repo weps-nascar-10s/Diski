@@ -7246,16 +7246,6 @@ html[data-platform='web'] .hub-title {
   display: block;
 }
 
-.app.menu-dial .main {
-  padding-right: 44px;
-}
-
-@media (min-width: 1024px) {
-  .app.menu-dial .main {
-    padding-right: 64px;
-  }
-}
-
 .dial-rail {
   position: fixed;
   top: 0;
@@ -8002,16 +7992,6 @@ html[data-motion='reduced'] .dial-knob::after {
 /* v0.9.86: 오른쪽 원형 다이얼 (돌려서 탭 이동)                            */
 /* ===================================================================== */
 
-.app.menu-dial .main {
-  padding-right: 88px;
-}
-
-@media (min-width: 1024px) {
-  .app.menu-dial .main {
-    padding-right: 100px;
-  }
-}
-
 /* 세로 레일 대신 손가락으로 돌리는 원형 다이얼 */
 .dial-rail {
   position: fixed;
@@ -8202,16 +8182,6 @@ html[data-motion='reduced'] .dial-knob::after {
 /* v0.9.87: 반원(괄호 모양) 다이얼 · 둥근 모서리 없는 아이콘               */
 /* ===================================================================== */
 
-.app.menu-dial .main {
-  padding-right: 68px;
-}
-
-@media (min-width: 1024px) {
-  .app.menu-dial .main {
-    padding-right: 76px;
-  }
-}
-
 /* 화면 오른쪽 끝에 붙은 "(" 모양 반원 다이얼 */
 .dial-rail {
   top: calc(50% - 54px);
@@ -8299,16 +8269,6 @@ html[data-motion='reduced'] .dial-knob::after {
 /* ===================================================================== */
 /* v0.9.88: 더 긴 반원 다이얼 · 손가락 감도 조절                          */
 /* ===================================================================== */
-
-.app.menu-dial .main {
-  padding-right: 66px;
-}
-
-@media (min-width: 1024px) {
-  .app.menu-dial .main {
-    padding-right: 72px;
-  }
-}
 
 .dial-rail {
   top: calc(50% - 110px);
