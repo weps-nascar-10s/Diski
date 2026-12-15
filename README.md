@@ -3,15 +3,15 @@
 젠레스 존 제로(Zenless Zone Zero)의 **드라이브 디스크**를 촬영·입력하면 전체 스펙을 계산하고, 
 **명중 목표**와 **디스크 교체 데미지**를 보여 주는 도구입니다.
 
-최신 버전: v0.9.84 (베타)
+최신 버전: v0.9.85 (베타)
 
 ## 다운로드
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-0.9.84-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.84/Diski-0.9.84-setup.exe |
-| Android (APK) | Diski-0.9.84.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.84/Diski-0.9.84.apk |
+| Windows (EXE) | Diski-0.9.85-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.85/Diski-0.9.85-setup.exe |
+| Android (APK) | Diski-0.9.85.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.85/Diski-0.9.85.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
@@ -65,11 +65,12 @@ Diski는 8개 메뉴로 동작합니다. 처음 열면 **홈** 화면이 나옵�
 - 프리셋 저장 창에서 `디스크 비교 해보기`를 누르면 저장하지 않고 현재 입력으로 바로 비교합니다.
 
 ### 설정 탭
-- 테마 4종(기본·화이트·블랙·그린), 소수점 자리, 애니메이션 줄이기, 차트 애니메이션을 바꿉니다.
+- 기본 테마는 **화이트 그린**(연한 그린 + 흰색)입니다. 서브 테마로 **인디고**(예전 기본 테마)·**화이트**·**블랙**·**그린**을 고를 수 있습니다. 소수점 자리, 애니메이션 줄이기, 차트 애니메이션도 바꿉니다.
 - 메뉴 접근 방식을 기기에 맞게 고릅니다.
   - **APK**: 하단 탭 + 더보기 / 오른쪽 다이얼 드래그 / 왼쪽 위 메뉴 버튼
   - **EXE**: 위쪽 탭 바 / 왼쪽 사이드바
-  - **웹**: 위쪽 탭 바 / 마우스 올리면 펼쳐지는 메뉴 / 왼쪽 사이드바
+  - **웹**: 오른쪽 다이얼 드래그(휴대폰·태블릿 기본) / 위쪽 탭 바(PC 기본) / 마우스 올리면 펼쳐지는 메뉴 / 왼쪽 사이드바
+- 앱 로고와 아이콘(EXE·APK·웹·인앱)도 화이트 그린 색조로 바뀌었습니다.
 - 화면 전환, 메뉴 열기, 다이얼 이동 같은 기본 애니메이션이 들어갑니다. **애니메이션 줄이기**를 켜면 모두 꺼집니다.
 - 간단 모드: 홈·프리셋·목표 명중 설정·강화도우미·설정만 보입니다.
 - 자동 저장 켜기/끄기, 저장소 사용량, 마지막 백업 시각을 보여 줍니다.
@@ -134,9 +135,9 @@ npm test        # 단위 테스트
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v0.9.84** (베타)입니다.
+현재 버전은 **v0.9.85** (베타)입니다.
 GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 
-[v0.9.84 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.84)에 올립니다. 
+[v0.9.85 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.85)에 올립니다. 
 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
 
 ## 데이터 갱신

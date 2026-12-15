@@ -405,7 +405,7 @@ export default function App() {
           }}
         >
           <span className="brand-mark" aria-hidden="true">
-            <img src="./icon-64.png" alt="" width={28} height={28} style={{ borderRadius: 6, display: 'block' }} />
+            <img src="./brand-mark.png" alt="" width={30} height={30} style={{ borderRadius: 8, display: 'block' }} />
           </span>
           <span className="brand-text">
             <b>Diski</b>

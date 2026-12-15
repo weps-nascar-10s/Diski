@@ -203,8 +203,13 @@ function normalizeSettings(raw: unknown): Settings {
   const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
   return {
     ...base,
+    // 예전 기본 테마 값은 새 기본 테마로 옮긴다. 예전 모습은 서브 테마 '인디고'로 남는다.
     theme:
-      r.theme === 'white' || r.theme === 'black' || r.theme === 'green' || r.theme === 'ropenet'
+      r.theme === 'lightgreen' ||
+      r.theme === 'indigo' ||
+      r.theme === 'white' ||
+      r.theme === 'black' ||
+      r.theme === 'green'
         ? r.theme
         : base.theme,
     decimals: r.decimals === 0 || r.decimals === 2 ? r.decimals : 1,

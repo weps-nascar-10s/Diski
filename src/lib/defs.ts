@@ -218,7 +218,7 @@ export function makeProfile(id: string, name = '기본 프로필'): EvaluationPr
 
 export function makeSettings(): Settings {
   return {
-    theme: 'ropenet',
+    theme: 'lightgreen',
     decimals: 1,
     defaultRepeat: 1000,
     recordSaveMode: 'confirm',

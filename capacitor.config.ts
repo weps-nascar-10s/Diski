@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'net.diski.app',
   appName: 'Diski',
   webDir: 'dist',
-  backgroundColor: '#080b09',
+  backgroundColor: '#f6faf3',
   server: {
     androidScheme: 'https',
   },

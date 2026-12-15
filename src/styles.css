@@ -7,8 +7,7 @@
   --maxw: 1180px;
 }
 
-:root,
-:root[data-theme='ropenet'] {
+:root[data-theme='indigo'] {
   --bg: #0b0d12;
   --bg-grad: radial-gradient(1100px 560px at 12% -8%, rgba(99, 102, 241, 0.16), transparent 60%),
     radial-gradient(900px 500px at 96% 8%, rgba(34, 211, 238, 0.10), transparent 55%),
@@ -2597,8 +2596,7 @@ textarea:focus-visible {
   --mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 
-:root,
-:root[data-theme='ropenet'] {
+:root[data-theme='indigo'] {
   --bg: #0b0d12;
   --bg-grad: radial-gradient(1100px 560px at 12% -8%, rgba(99, 102, 241, 0.16), transparent 60%),
     radial-gradient(900px 500px at 96% 8%, rgba(34, 211, 238, 0.10), transparent 55%);
@@ -5177,8 +5175,7 @@ textarea.input {
   --grid-line: transparent;
 }
 
-:root,
-:root[data-theme='ropenet'] {
+:root[data-theme='indigo'] {
   --bg: #0b0d12;
   --bg-grad: radial-gradient(1100px 560px at 12% -8%, rgba(99, 102, 241, 0.16), transparent 60%),
     radial-gradient(900px 500px at 96% 8%, rgba(34, 211, 238, 0.10), transparent 55%),
@@ -7708,4 +7705,295 @@ html[data-motion='reduced'] .dial-knob::after {
     margin: 0 auto;
     padding: 26px 24px 64px;
   }
+}
+
+/* ===================================================================== */
+/* v0.9.85: 화이트 그린 기본 테마 · 서브 테마 · 테마 고르기                 */
+/* ===================================================================== */
+
+:root,
+:root[data-theme='lightgreen'] {
+  color-scheme: light;
+  --bg: #f6faf3;
+  --bg-grad: radial-gradient(980px 540px at 8% -12%, rgba(151, 208, 138, 0.2), transparent 62%),
+    radial-gradient(820px 480px at 100% 0%, rgba(214, 237, 205, 0.55), transparent 58%),
+    linear-gradient(180deg, #fbfdf9 0%, #f4f9f0 100%);
+  --surface: #ffffff;
+  --surface-2: #f1f7ed;
+  --surface-3: #e5f1de;
+  --border: #d9e8d2;
+  --border-strong: #b6d0ab;
+  --text: #1a2a1e;
+  --text-dim: #5e7262;
+  --text-muted: #6c7f70;
+  --accent: #6aae60;
+  --accent-2: #98cd8f;
+  --ok: #2c8a4c;
+  --warn: #a96d12;
+  --bad: #c94b4b;
+  --dead: #7d8e80;
+  --shadow: 0 16px 40px rgba(39, 73, 45, 0.1);
+  --accent-ink: #153218;
+  --grid-line: transparent;
+}
+
+:root[data-theme='indigo'],
+:root[data-theme='black'],
+:root[data-theme='green'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='white'] {
+  color-scheme: light;
+}
+
+/* 기본 테마: 흰색을 바탕으로 연한 그린을 포인트로만 쓴다. */
+:root[data-theme='lightgreen'] .topbar {
+  background: color-mix(in srgb, #ffffff 86%, transparent);
+  border-bottom-color: var(--border);
+  box-shadow: 0 1px 0 rgba(44, 78, 49, 0.04);
+}
+
+:root[data-theme='lightgreen'] .card {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: var(--border);
+  box-shadow: 0 1px 2px rgba(39, 73, 45, 0.04), 0 10px 26px rgba(39, 73, 45, 0.07);
+}
+
+:root[data-theme='lightgreen'] .card:hover {
+  box-shadow: 0 12px 32px rgba(39, 73, 45, 0.1);
+}
+
+:root[data-theme='lightgreen'] .hub-hero {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, #ffffff), #ffffff 62%), #ffffff;
+  border-color: var(--border);
+  box-shadow: 0 12px 32px rgba(39, 73, 45, 0.08);
+}
+
+:root[data-theme='lightgreen'] .hub-action {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+:root[data-theme='lightgreen'] .brand-mark img {
+  box-shadow: 0 2px 8px rgba(60, 105, 62, 0.16);
+}
+
+:root[data-theme='lightgreen'] .btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #ffffff), var(--accent));
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--border-strong));
+  color: var(--accent-ink);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+:root[data-theme='lightgreen'] .btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 84%, #ffffff);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
+:root[data-theme='lightgreen'] .sidebar {
+  background: rgba(252, 254, 250, 0.94);
+}
+
+:root[data-theme='lightgreen'] .bottom-nav {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+:root[data-theme='lightgreen'] .more-sheet,
+:root[data-theme='lightgreen'] .menudrop-grid {
+  background: #ffffff;
+  border-color: var(--border-strong);
+  box-shadow: 0 20px 50px rgba(35, 65, 40, 0.16);
+}
+
+:root[data-theme='lightgreen'] .dial-knob {
+  background: #ffffff;
+  box-shadow: -8px 0 22px rgba(35, 65, 40, 0.14);
+}
+
+:root[data-theme='lightgreen'] .dial-hud-window {
+  background: #ffffff;
+  box-shadow: 0 18px 44px rgba(35, 65, 40, 0.16);
+}
+
+:root[data-theme='lightgreen'] .stat,
+:root[data-theme='lightgreen'] .hub-stat,
+:root[data-theme='lightgreen'] .hub-term {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+/* ---------- 설정: 기본 테마 / 서브 테마 고르기 ---------- */
+.theme-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.theme-group-title {
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.theme-group-title:first-child {
+  margin-top: 0;
+}
+
+.theme-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+.theme-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+}
+
+.theme-card:active {
+  transform: scale(0.99);
+}
+
+.theme-card.active {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.theme-swatch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid rgba(20, 40, 25, 0.12);
+  background: linear-gradient(135deg, var(--sw-bg1) 0 56%, var(--sw-bg2) 56% 100%);
+}
+
+.theme-swatch::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--sw-dot);
+  border: 1.5px solid var(--sw-ring);
+}
+
+.theme-swatch-lightgreen {
+  --sw-bg1: #ffffff;
+  --sw-bg2: #e2f2db;
+  --sw-dot: #ffffff;
+  --sw-ring: #8dc980;
+}
+
+.theme-swatch-indigo {
+  --sw-bg1: #0b0d12;
+  --sw-bg2: #1c2232;
+  --sw-dot: #6366f1;
+  --sw-ring: #22d3ee;
+}
+
+.theme-swatch-white {
+  --sw-bg1: #ffffff;
+  --sw-bg2: #e9eee7;
+  --sw-dot: #ffffff;
+  --sw-ring: #0f9d84;
+}
+
+.theme-swatch-black {
+  --sw-bg1: #000000;
+  --sw-bg2: #1a222c;
+  --sw-dot: #0b0f13;
+  --sw-ring: #39e0c0;
+}
+
+.theme-swatch-green {
+  --sw-bg1: #06120d;
+  --sw-bg2: #10241a;
+  --sw-dot: #10241a;
+  --sw-ring: #34d399;
+}
+
+.theme-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.theme-card-text b {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.theme-card-text small {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.theme-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.theme-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  color: transparent;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.theme-card.active .theme-check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.theme-subgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .theme-subgrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+:root[data-motion='reduced'] .theme-card {
+  transition: none;
 }

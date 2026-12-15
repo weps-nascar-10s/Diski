@@ -1,39 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
-      <stop offset="0%" stop-color="#1a2433"/>
-      <stop offset="100%" stop-color="#0a0e14"/>
-    </radialGradient>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e2f2db"/>
+    </linearGradient>
     <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2de2c5"/>
-      <stop offset="100%" stop-color="#c6ff4d"/>
+      <stop offset="0%" stop-color="#8dc980"/>
+      <stop offset="100%" stop-color="#6cae63"/>
     </linearGradient>
-    <linearGradient id="core" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#c6ff4d"/>
-      <stop offset="100%" stop-color="#2de2c5"/>
-    </linearGradient>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="8" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#ring)" stroke-width="10" opacity="0.25"/>
-  <circle cx="256" cy="256" r="160" fill="none" stroke="url(#ring)" stroke-width="14" opacity="0.6"/>
-  <circle cx="256" cy="256" r="118" fill="none" stroke="url(#ring)" stroke-width="18" filter="url(#glow)"/>
-  <circle cx="256" cy="256" r="74" fill="#0a0e14" stroke="url(#ring)" stroke-width="6"/>
-  <circle cx="256" cy="256" r="40" fill="url(#core)" filter="url(#glow)"/>
-  <circle cx="256" cy="256" r="12" fill="#0a0e14"/>
-  <g stroke="url(#ring)" stroke-width="10" stroke-linecap="round" opacity="0.9">
-    <line x1="256" y1="62" x2="256" y2="112"/>
-    <line x1="256" y1="400" x2="256" y2="450"/>
-    <line x1="62" y1="256" x2="112" y2="256"/>
-    <line x1="400" y1="256" x2="450" y2="256"/>
-  </g>
-  <g fill="url(#ring)" opacity="0.7">
-    <circle cx="256" cy="82" r="6"/>
-    <circle cx="256" cy="430" r="6"/>
-    <circle cx="82" cy="256" r="6"/>
-    <circle cx="430" cy="256" r="6"/>
-  </g>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" stroke="#b6d0ab" stroke-width="6"/>
+  <circle cx="256" cy="256" r="170" fill="#ffffff" stroke="url(#ring)" stroke-width="16"/>
+  <rect x="190" y="136" width="42" height="112" rx="21" fill="#e0f2d8" stroke="#6aae60" stroke-width="12" transform="rotate(-8 211 192)"/>
+  <rect x="280" y="136" width="42" height="112" rx="21" fill="#e0f2d8" stroke="#6aae60" stroke-width="12" transform="rotate(8 301 192)"/>
+  <path d="M204 300l20 6-4 16-18-8zM308 300l-20 6 4 16 18-8z" fill="#3f6b49"/>
+  <path d="M256 300l-11 18h22z" fill="#6aae60"/>
+  <path d="M238 336q18 12 36 0" fill="none" stroke="#6aae60" stroke-width="7" stroke-linecap="round"/>
+  <path d="M398 112l4 12 12 4-12 4-4 12-4-12-12-4 12-4z" fill="#7ec173"/>
 </svg>

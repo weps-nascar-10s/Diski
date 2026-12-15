@@ -29,6 +29,20 @@ import type { Settings } from '../lib/types';
 const LAST_BACKUP_KEY = 'diski.lastBackupAt';
 const RESET_SNAPSHOT_KEY = 'diski.resetSnapshot.v1';
 
+const MAIN_THEME: { value: Settings['theme']; label: string; hint: string; swatch: string } = {
+  value: 'lightgreen',
+  label: '화이트 그린',
+  hint: '연한 그린 + 흰색',
+  swatch: 'lightgreen',
+};
+
+const SUB_THEMES: { value: Settings['theme']; label: string; hint: string; swatch: string }[] = [
+  { value: 'indigo', label: '인디고', hint: '어두운 남보라 · 예전 기본 테마', swatch: 'indigo' },
+  { value: 'white', label: '화이트', hint: '밝은 회백색 · 청록', swatch: 'white' },
+  { value: 'black', label: '블랙', hint: '검정 · 민트', swatch: 'black' },
+  { value: 'green', label: '그린', hint: '어두운 초록', swatch: 'green' },
+];
+
 type ResetScope = 'presets' | 'myDisks' | 'all';
 
 function bytes(value: number): string {
@@ -332,18 +346,47 @@ export default function SettingsTab({
 
       <Card title="화면 · 테마">
         <div className="stack">
-          <Field label="테마" hint="기본 · 화이트 · 블랙 · 그린.">
-            <Segment
-              ariaLabel="테마"
-              value={settings.theme}
-              options={[
-                { value: 'ropenet', label: '기본' },
-                { value: 'white', label: '화이트' },
-                { value: 'black', label: '블랙' },
-                { value: 'green', label: '그린' },
-              ]}
-              onChange={(value) => patchSettings({ theme: value as Settings['theme'] })}
-            />
+          <Field label="테마" hint="기본은 화이트 그린입니다. 서브 테마에서 다른 색조를 고를 수 있습니다.">
+            <div className="theme-picker" role="radiogroup" aria-label="테마">
+              <div className="theme-group-title">기본 테마</div>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={settings.theme === MAIN_THEME.value}
+                className={`theme-card theme-card-main ${settings.theme === MAIN_THEME.value ? 'active' : ''}`}
+                onClick={() => patchSettings({ theme: MAIN_THEME.value })}
+              >
+                <span className={`theme-swatch theme-swatch-${MAIN_THEME.swatch}`} aria-hidden="true" />
+                <span className="theme-card-text">
+                  <b>{MAIN_THEME.label}</b>
+                  <small>{MAIN_THEME.hint}</small>
+                </span>
+                <span className="theme-badge">기본</span>
+              </button>
+              <div className="theme-group-title">서브 테마</div>
+              <div className="theme-subgrid">
+                {SUB_THEMES.map((option) => {
+                  const checked = settings.theme === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      className={`theme-card ${checked ? 'active' : ''}`}
+                      onClick={() => patchSettings({ theme: option.value })}
+                    >
+                      <span className={`theme-swatch theme-swatch-${option.swatch}`} aria-hidden="true" />
+                      <span className="theme-card-text">
+                        <b>{option.label}</b>
+                        <small>{option.hint}</small>
+                      </span>
+                      <span className="theme-check" aria-hidden="true">✓</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </Field>
           <Field label="소수점 자리" hint="주요 수치의 표시 자릿수입니다.">
             <Segment

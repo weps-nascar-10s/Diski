@@ -1,23 +1,23 @@
-# Diski v0.9.84 — Evaluation Brief for AI Review
+# Diski v0.9.85 — Evaluation Brief for AI Review
 
-> This document is the single source of truth for evaluating Diski version 0.9.84.
+> This document is the single source of truth for evaluating Diski version 0.9.85.
 > It contains the download links, the full feature description, the technical
-> architecture, and the recent change log. Only version 0.9.84 is in scope.
+> architecture, and the recent change log. Only version 0.9.85 is in scope.
 
 ---
 
-## 1. Download links (v0.9.84 only)
+## 1. Download links (v0.9.85 only)
 
 | Platform | File | Link |
 |---|---|---|
-| Windows (EXE installer) | `Diski-0.9.84-setup.exe` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.84/Diski-0.9.84-setup.exe |
-| Android (APK) | `Diski-0.9.84.apk` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.84/Diski-0.9.84.apk |
+| Windows (EXE installer) | `Diski-0.9.85-setup.exe` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.85/Diski-0.9.85-setup.exe |
+| Android (APK) | `Diski-0.9.85.apk` | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.85/Diski-0.9.85.apk |
 | Web (all platforms) | (hosted) | https://weps-nascar-10s.github.io/Diski/ |
-| Source (tag) | `v0.9.84` | https://github.com/weps-nascar-10s/Diski/tree/v0.9.84 |
-| All assets | release page | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.84 |
+| Source (tag) | `v0.9.85` | https://github.com/weps-nascar-10s/Diski/tree/v0.9.85 |
+| All assets | release page | https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.85 |
 
 > Note: The release workflow builds the EXE (Windows) and APK (Android) from the
-> `v0.9.84` tag. The web build is deployed to GitHub Pages from `main`. The
+> `v0.9.85` tag. The web build is deployed to GitHub Pages from `main`. The
 > SHA-256 checksums are provided in the release notes because the binaries are
 > not code-signed.
 
@@ -74,7 +74,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
   the result into bounding boxes; the app matches set name / slot number /
   level / main option / sub-options and proposes 8 crops. The user accepts or
   rejects.
-- **Sticker-style region editor (v0.9.84)**: on the captured image, 8 region
+- **Sticker-style region editor (v0.9.85)**: on the captured image, 8 region
   boxes are shown as draggable/resizable stickers. Drag inside to move, drag
   the bottom-right corner to resize. Press "저장 (save)" to store the
   normalized regions into the profile for the current resolution.
@@ -105,14 +105,17 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
 
 ### 3.7 Settings
 - **Usage**: simple mode toggle, auto-save toggle.
-- **Display**: theme (default/white/black/green), decimal places, font size,
-  reduced motion, chart animation.
+- **Display**: base theme "White Green" (light green + white, default);
+  sub-themes "Indigo" (previous default dark-indigo look), "White", "Black",
+  "Green"; decimal places, font size, reduced motion, chart animation.
+  Legacy saved default theme values migrate to "White Green".
 - **Menu access**: per-platform choice stored in `diski.menuAccess.v1`.
   - APK (native): bottom tabs + more / right-edge dial drag / top-left menu
     button (drawer).
   - EXE (electron): top tab bar / left sidebar.
-  - Web: top tab bar / hover dropdown mega menu / left sidebar (narrow
-    screens fall back to a drawer behind a top-left menu button).
+  - Web: right-edge dial drag (default on phones/tablets) / top tab bar
+    (default on PC) / hover dropdown mega menu / left sidebar (narrow screens
+    fall back to a drawer behind a top-left menu button).
 - **Photo reading**: local only, no server upload.
 - **Reading regions**: auto-detect button + tutorial; visual edit hint.
 - **Data**: storage size, version, backup status, export/import, reset.
@@ -125,7 +128,7 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
   중") when the photo is missing:
   1. 사진 찍는 법 (how to take the photo)
   2. OCR 읽는 법 (how OCR reads)
-  3. 인식 위치 수정 (region editing, v0.9.84)
+  3. 인식 위치 수정 (region editing, v0.9.85)
   4. 자동 영역 찾기 (auto-detect)
   5. EXE/웹 화면 공유 (screen share)
   6. 문제 해결 (troubleshooting)
@@ -152,9 +155,9 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
   - `bottom` (APK): bottom tab bar with 5 tabs + "더보기"; active tab has an
     accent bar on top.
   - `drawer` (APK): top-left menu button opens a slide-in drawer.
-  - `dial` (APK): fixed right-edge rail; drag up/down to turn the dial, a HUD
-    list scrolls through tabs, release selects; tap opens the full menu sheet;
-    arrow keys work too.
+  - `dial` (APK and non-PC web): fixed right-edge rail; drag up/down to turn
+    the dial, a HUD list scrolls through tabs, release selects; tap opens the
+    full menu sheet; arrow keys work too.
 - **Motion**: tab view transitions (slide on native, short fade on electron,
   fade on web), drawer/backdrop slide, hover dropdown drop, dial HUD scroll and
   knob pulse, bottom tab indicator. All disabled by the "애니메이션 줄이기"
@@ -191,10 +194,15 @@ locally in the browser/Electron via ONNX (PaddleOCR) and Tesseract.
 - **Tests**: Vitest, 118 tests across 12 files.
 - **Build**: `npm run build` (tsc -b && vite build).
 
-Key files (v0.9.84):
+Key files (v0.9.85):
 - `src/App.tsx` — tabs, menu modes, more-sheet.
-- `src/lib/menuMode.ts` — platform menu options, load/save.
-- `src/components/DialNav.tsx` — right-edge dial navigation (APK).
+- `src/lib/menuMode.ts` — platform menu options, non-PC web detection,
+  default menu mode, load/save.
+- `src/components/DialNav.tsx` — right-edge dial navigation.
+- `src/lib/defs.ts`, `src/lib/types.ts`, `src/lib/account.ts` — settings and
+  theme defaults/migration.
+- `scripts/make-icons.py` — regenerates web, EXE, APK, and in-app icons from
+  `design/logo/d-rabbit-light.png`.
 - `src/components/DiskOcrDialog.tsx` — OCR dialog, region editor, tutorial
   button.
 - `src/screens/SettingsTab.tsx` — settings, auto-detect, (manual inputs
@@ -207,8 +215,23 @@ Key files (v0.9.84):
 
 ---
 
-## 5. Recent change log (v0.9.84)
+## 5. Recent change log (v0.9.85)
 
+1. New default app theme "White Green": light green accents on white
+   (green is a small share of the screen). The previous dark-indigo theme is
+   kept as sub-theme "Indigo"; White/Black/Green remain sub-themes.
+2. Settings theme picker split into base theme and sub-themes, using colour
+   tone names. Legacy saved default theme values move to "White Green".
+3. Web default menu mode on non-PC devices is now the right-edge dial;
+   PC web keeps the top tab bar. Dial is also selectable on web.
+4. Recoloured the rabbit logo into light green + white and regenerated all
+   platform assets: website favicon/PWA/OG icons, EXE icon tile, APK legacy,
+   round, and adaptive icons, plus a dedicated in-app brand mark.
+5. Light background colours in manifest, theme-color, Capacitor, Electron,
+   and the Electron result window.
+6. Bumped version to 0.9.85 across all version files.
+
+### v0.9.84
 1. Per-platform menu access modes selectable in Settings (stored per platform):
    APK — bottom tabs / right-edge dial drag / top-left drawer; EXE — top tab
    bar / left sidebar; Web — top tab bar / hover dropdown mega menu / left
@@ -221,7 +244,7 @@ Key files (v0.9.84):
    fade, web fade), drawer slide + backdrop fade, dropdown drop, dial HUD and
    knob pulse, bottom tab indicator animation; honors reduced-motion.
 5. Added "메뉴 접근 방식" settings card.
-6. Bumped version to 0.9.84 across all version files.
+6. Bumped version to 0.9.85 across all version files.
 
 ### v0.9.83
 1. Desktop menu moved from the left sidebar to a fixed top header: row 1 has
@@ -229,7 +252,7 @@ Key files (v0.9.84):
 2. Removed the "메뉴 위치" (menu position) setting and the sidebar code.
 3. Content column is centered with max width 1200px.
 4. Mobile bottom tab bar: active tab now shows an accent bar on top.
-5. Bumped version to 0.9.84 across all version files.
+5. Bumped version to 0.9.85 across all version files.
 
 ### v0.9.82
 1. Added sticker-style region editor on the captured image (drag to move,
@@ -241,7 +264,7 @@ Key files (v0.9.84):
 5. Enlarged OCR dialog window (modal-wide 1100px / 95dvh).
 6. Updated HelpTab tutorial entry to "인식 위치 수정".
 7. Updated help text "좌표" → "영역".
-8. Bumped version to 0.9.84 across all version files.
+8. Bumped version to 0.9.85 across all version files.
 9. Bumped service-worker cache to `diski-v10`.
 
 ---
@@ -269,4 +292,4 @@ Key files (v0.9.84):
 
 ---
 
-*Generated for AI evaluation of Diski v0.9.84.*
+*Generated for AI evaluation of Diski v0.9.85.*

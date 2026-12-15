@@ -85,7 +85,7 @@ function createMainWindow() {
     minWidth: 1024,
     minHeight: 720,
     title: 'Diski',
-    backgroundColor: '#080b09',
+    backgroundColor: '#f6faf3',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -115,7 +115,7 @@ function createResultWindow() {
     minWidth: 320,
     minHeight: 380,
     title: 'Diski 인식 결과',
-    backgroundColor: '#080b09',
+    backgroundColor: '#f6faf3',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

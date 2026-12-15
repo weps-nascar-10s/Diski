@@ -1,6 +1,6 @@
 /* Diski service worker — 앱 셸 오프라인 캐시 (동일 출처 GET만) */
 const CACHE = 'diski-v11';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const SHELL = ['./', './index.html', './manifest.webmanifest', './brand-mark.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -41,9 +41,14 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
   ],
   web: [
     {
+      value: 'dial',
+      label: '오른쪽 다이얼 드래그',
+      hint: '화면 오른쪽 가장자리를 위아래로 드래그해 탭을 넘깁니다. 한 번 누르면 전체 메뉴가 열립니다. 휴대폰·태블릿 웹의 기본 방식입니다.',
+    },
+    {
       value: 'topbar',
       label: '위쪽 탭 바',
-      hint: '머리글 아래 탭 줄에서 모든 메뉴를 고릅니다.',
+      hint: '머리글 아래 탭 줄에서 모든 메뉴를 고릅니다. PC 웹의 기본 방식입니다.',
     },
     {
       value: 'hover',
@@ -71,6 +76,32 @@ export function detectPlatform(): Platform {
   return value === 'native' || value === 'electron' ? value : 'web';
 }
 
+/** PC가 아닌 기기(휴대폰·태블릿)에서 웹을 여는지 본다. */
+export function isNonPcBrowser(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|Opera Mini|IEMobile/i.test(ua)) return true;
+  // iPadOS는 PC용 UA를 쓰면서 터치 점수를 함께 보낸다.
+  if (/Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1) return true;
+  if ((navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile) return true;
+  try {
+    if (typeof window.matchMedia === 'function') {
+      const coarse = window.matchMedia('(pointer: coarse)').matches;
+      const fine = window.matchMedia('(any-pointer: fine)').matches;
+      if (coarse && !fine) return true;
+    }
+  } catch {
+    // 기기 정보를 물을 수 없으면 PC로 본다.
+  }
+  return false;
+}
+
+/** 저장값이 없을 때 쓰는 기본 메뉴 방식. PC가 아닌 웹은 다이얼이다. */
+export function defaultMenuMode(platform: Platform): MenuMode {
+  if (platform === 'web' && isNonPcBrowser()) return 'dial';
+  return DEFAULT_MENU_MODE[platform];
+}
+
 export function loadMenuMode(platform: Platform): MenuMode {
   try {
     const raw = localStorage.getItem(MENU_MODE_KEY);
@@ -84,7 +115,7 @@ export function loadMenuMode(platform: Platform): MenuMode {
   } catch {
     // 저장이 막힌 브라우저에서는 기본값을 씁니다.
   }
-  return DEFAULT_MENU_MODE[platform];
+  return defaultMenuMode(platform);
 }
 
 export function saveMenuMode(platform: Platform, mode: MenuMode): void {

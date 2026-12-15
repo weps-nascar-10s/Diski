@@ -5,23 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Diski 인식 결과</title>
     <style>
-      :root { color-scheme: dark; font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif; }
+      :root { color-scheme: light; font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif; }
       * { box-sizing: border-box; }
-      body { margin: 0; background: #080b09; color: #edf2ee; padding: 16px; }
+      body { margin: 0; background: #f6faf3; color: #1a2a1e; padding: 16px; }
       h1 { font-size: 15px; margin: 0 0 4px; letter-spacing: -0.02em; }
-      .muted { color: #8ea3ad; font-size: 11px; }
-      .card { border: 1px solid #24313d; border-radius: 12px; background: #111a26; padding: 14px; margin-top: 12px; }
+      .muted { color: #5e7262; font-size: 11px; }
+      .card { border: 1px solid #d9e8d2; border-radius: 12px; background: #ffffff; padding: 14px; margin-top: 12px; box-shadow: 0 8px 22px rgba(40, 74, 46, 0.08); }
       .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-      .metric { border-radius: 8px; background: #0b121b; padding: 8px; }
-      .metric b { display: block; font-size: 17px; color: #c9ff3d; margin-top: 3px; }
-      .row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #1c2834; font-size: 12px; }
+      .metric { border-radius: 8px; background: #f1f7ed; padding: 8px; }
+      .metric b { display: block; font-size: 17px; color: #2c8a4c; margin-top: 3px; }
+      .row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #e2efe0; font-size: 12px; }
       .row:last-child { border-bottom: 0; }
-      .warn { color: #ffd166; }
-      .ok { color: #5ee6b5; }
-      .bar { height: 6px; background: #1a2632; border-radius: 99px; overflow: hidden; margin-top: 8px; }
-      .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #7bea57, #7cd9ff); width: 0; }
+      .warn { color: #a96d12; }
+      .ok { color: #2c8a4c; }
+      .bar { height: 6px; background: #e5f1de; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+      .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #7ec173, #9ed49a); width: 0; }
       #history { max-height: 130px; overflow: auto; }
-      .empty { color: #8ea3ad; font-size: 12px; line-height: 1.6; }
+      .empty { color: #5e7262; font-size: 12px; line-height: 1.6; }
     </style>
   </head>
   <body>
