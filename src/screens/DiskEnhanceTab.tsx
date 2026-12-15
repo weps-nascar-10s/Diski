@@ -150,7 +150,10 @@ export default function DiskEnhanceTab({
   const slot = 1;
   const [autoScan, setAutoScan] = useState(true);
   const [tutorialOpen, setTutorialOpen] = useState(false);
-  const [startMethod, setStartMethod] = useState<StartMethod>(isNativePlatform ? 'file' : 'screen');
+  // 강화확률에서도 처음부터 선택 화면을 보여 준다. 카메라가 사진 파일 뒤에 숨지 않게 한다.
+  const [startMethod, setStartMethod] = useState<StartMethod | undefined>(
+    isNativePlatform ? undefined : 'screen',
+  );
   const remembered = useState(readLastEnhance)[0];
   const [lastDisk, setLastDisk] = useState<DiskState | null>(remembered?.disk ?? null);
   const [sawBelow15, setSawBelow15] = useState(remembered?.below15 ?? false);
@@ -176,7 +179,7 @@ export default function DiskEnhanceTab({
     return result.id;
   };
 
-  const openRead = (method: StartMethod) => {
+  const openRead = (method?: StartMethod) => {
     setStartMethod(method);
     setSawBelow15(false);
     setSaveNotice(null);
@@ -223,8 +226,8 @@ export default function DiskEnhanceTab({
         )}
       </div>
       <Card title="디스크 읽기" subtitle="디스크 상세를 비추고 읽기를 누르세요.">
-        <Button variant="primary" onClick={() => openRead(isNativePlatform ? 'file' : 'screen')}>
-          {isNativePlatform ? '사진·파일로 읽기' : '화면 공유로 읽기'}
+        <Button variant="primary" onClick={() => openRead(isNativePlatform ? undefined : 'screen')}>
+          {isNativePlatform ? '읽기 시작' : '화면 공유로 읽기'}
         </Button>
         <p className="field-hint" style={{ margin: 0 }}>
           {isNativePlatform

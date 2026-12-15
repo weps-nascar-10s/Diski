@@ -623,8 +623,8 @@ export default function DiskOcrDialog({
     setOcrCrops(getScreenOcrCrops());
     setPickedCoords([]);
     setPickMode(false);
-    toast.show(`이 화질(${ocrBase.width}×${ocrBase.height})의 좌표를 저장했습니다.`);
-    setMessage('좌표를 저장했습니다. 설정 탭에서 숫자로도 고칠 수 있습니다.');
+          toast.show(`이 화질(${ocrBase.width}×${ocrBase.height})의 인식 위치를 저장했습니다.`);
+    setMessage('인식 위치를 저장했습니다. 설정 탭에서 숫자로도 고칠 수 있습니다.');
   };
 
   const startPick = (e: React.MouseEvent<HTMLElement>) => {
@@ -1937,7 +1937,7 @@ export default function DiskOcrDialog({
                 </p>
                 <p className="field-hint" style={{ margin: 0 }}>
                   <b>읽기 전에 게임 화면을 {ocrBase.width}×{ocrBase.height}에 맞추세요.</b> 다른 화질은 설정 → 읽기
-                  영역 좌표에서 고르세요.
+                  영역에서 고르세요.
                 </p>
                 {showAutoScan ? (
                   <Toggle

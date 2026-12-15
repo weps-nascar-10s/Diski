@@ -335,6 +335,15 @@ export interface Meta {
   lastBackupAt: number | null;
 }
 
+export interface Party {
+  id: string;
+  name: string;
+  /** 3개 슬롯에 담긴 프리셋 id. 비어 있으면 null. */
+  presetIds: (string | null)[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface AppData {
   version: number;
   presets: Preset[];

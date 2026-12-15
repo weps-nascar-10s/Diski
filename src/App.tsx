@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import HomeTab from './screens/HomeTab';
 import PresetTab from './screens/PresetTab';
+import MyPartyTab from './screens/MyPartyTab';
+import PartySynergyTab from './screens/PartySynergyTab';
 import CalculatorTab from './screens/CalculatorTab';
 import MyDisksTab from './screens/MyDisksTab';
 import DiskEnhanceTab from './screens/DiskEnhanceTab';
@@ -20,18 +22,22 @@ import {
   MyDiskIcon,
   EnhanceIcon,
   CompareIcon,
+  PartyIcon,
+  SynergyIcon,
   SettingsIcon,
   DiceIcon,
   HistoryIcon,
   HelpIcon,
 } from './components/TabIcons';
 
-type TabId = 'home' | 'preset' | 'calc' | 'disks' | 'enhance' | 'sim' | 'compare' | 'history' | 'help' | 'settings';
+type TabId = 'home' | 'preset' | 'party' | 'synergy' | 'calc' | 'disks' | 'enhance' | 'sim' | 'compare' | 'history' | 'help' | 'settings';
 
 /** 탭마다 다른 색을 줘서 지금 어디에 있는지 한눈에 보이게 한다. */
 const TAB_ACCENT: Record<TabId, string> = {
   home: '#4bd6a0',
   preset: '#6ea8fe',
+  party: '#f472b6',
+  synergy: '#fb923c',
   calc: '#a78bfa',
   disks: '#2dd4bf',
   enhance: '#f0b357',
@@ -43,7 +49,7 @@ const TAB_ACCENT: Record<TabId, string> = {
 };
 
 const SIMPLE_TABS = new Set<TabId>([
-  'home', 'preset', 'calc', 'disks', 'enhance', 'compare', 'help', 'settings',
+  'home', 'preset', 'party', 'synergy', 'calc', 'disks', 'enhance', 'compare', 'help', 'settings',
 ]);
 
 const TABS: {
@@ -58,6 +64,8 @@ const TABS: {
   { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
   { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
   { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
+  { id: 'party', label: '나의 파티', Icon: PartyIcon },
+  { id: 'synergy', label: '파티 시너지', Icon: SynergyIcon, beta: true },
   { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
   { id: 'compare', label: '피해 비교', Icon: CompareIcon },
   { id: 'history', label: '기록/통계', Icon: HistoryIcon },
@@ -562,6 +570,10 @@ export default function App() {
             }}
           />
         ) : null}
+        {tab === 'party' ? (
+          <MyPartyTab account={account} onChange={patch} onNavigate={(next) => setTab(next as TabId)} />
+        ) : null}
+        {tab === 'synergy' ? <PartySynergyTab account={account} /> : null}
         {tab === 'calc' ? (
           <CalculatorTab account={account} onChange={patch} onNavigate={(next) => setTab(next as TabId)} />
         ) : null}

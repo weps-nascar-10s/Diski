@@ -125,6 +125,29 @@ export function HistoryIcon({ className }: IconProps) {
   );
 }
 
+export function PartyIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...line}>
+      <circle cx="7" cy="8" r="2.6" />
+      <circle cx="12" cy="7" r="2.8" />
+      <circle cx="17" cy="8" r="2.6" />
+      <path d="M3.5 19c0-2.5 1.6-4.2 3.5-4.2s3.5 1.7 3.5 4.2" />
+      <path d="M8.5 19c0-2.8 1.6-4.6 3.5-4.6s3.5 1.8 3.5 4.6" />
+      <path d="M13 19c0-2.5 1.6-4.2 3.5-4.2s3.5 1.7 3.5 4.2" />
+    </svg>
+  );
+}
+
+export function SynergyIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...line}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 6v12M6 12h12" />
+      <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function HelpIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...line}>

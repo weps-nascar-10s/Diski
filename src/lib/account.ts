@@ -6,7 +6,7 @@ import { CHARACTER_CATALOG, type CharacterCatalogEntry } from './catalog';
 import { defaultBuild, normalizeBuild, normalizeDisk } from './build';
 import { SUBSTAT_IDS, emptyBase, makePreset, makeSettings } from './defs';
 import { computeTotalStats, type TotalStats } from './totalStats';
-import type { DiskState, MainStatId, Preset, PresetBuild, Settings, SubstatEntry, SubstatId } from './types';
+import type { DiskState, MainStatId, Party, Preset, PresetBuild, Settings, SubstatEntry, SubstatId } from './types';
 
 export const ACCOUNT_KEY = 'diski.account.v2';
 export const DEFAULT_CHARACTER = 'secillia';
@@ -55,6 +55,7 @@ export interface Account {
   valid: SubstatId[];
   goals: Goals;
   presets: AccountPreset[];
+  parties: Party[];
   myDisks: MyDisk[];
   /** 유효 부옵션 묶음. 예: 딜러용, 서포터용. */
   validBundles: ValidBundle[];
@@ -188,11 +189,28 @@ export function createAccount(): Account {
     valid: defaultValid(characterById(DEFAULT_CHARACTER)?.role),
     goals: defaultGoals(),
     presets: [],
+    parties: [],
     myDisks: [],
     validBundles: [],
     recentCharacters: [],
     activePresetId: null,
     settings: makeSettings(),
+  };
+}
+
+function normalizeParty(raw: unknown): Party | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<Party>;
+  const createdAt = typeof r.createdAt === 'number' ? r.createdAt : Date.now();
+  const presetIds = Array.isArray(r.presetIds)
+    ? [0, 1, 2].map((i) => (typeof r.presetIds?.[i] === 'string' && r.presetIds[i] ? r.presetIds[i]! : null))
+    : [null, null, null];
+  return {
+    id: typeof r.id === 'string' && r.id ? r.id : `party-${createdAt}-${Math.random().toString(36).slice(2, 7)}`,
+    name: typeof r.name === 'string' && r.name ? r.name.slice(0, 40) : '내 파티',
+    presetIds,
+    createdAt,
+    updatedAt: typeof r.updatedAt === 'number' ? r.updatedAt : createdAt,
   };
 }
 
@@ -290,12 +308,16 @@ export function normalizeAccount(raw: unknown): Account {
   const myDisks = Array.isArray(parsed.myDisks)
     ? parsed.myDisks.map(normalizeMyDisk).filter((d): d is MyDisk => !!d)
     : [];
+  const parties = Array.isArray(parsed.parties)
+    ? parsed.parties.map(normalizeParty).filter((p): p is Party => !!p)
+    : [];
   return {
     version: 2,
     draft: build,
     valid: normalizeValid(parsed.valid, character?.role),
     goals: normalizeGoals(parsed.goals),
     presets,
+    parties,
     myDisks,
     validBundles: normalizeValidBundles(parsed.validBundles),
     recentCharacters: normalizeRecent(parsed.recentCharacters),
