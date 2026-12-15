@@ -193,10 +193,13 @@ export default function DialNav({
   const ticks = tabs.map((tab, index) => {
     const tickRotation = 90 - index * stepDeg + rotation;
     const tickRad = ((180 + tickRotation) * Math.PI) / 180;
+    const distance = Math.min(90, Math.abs(tickRotation));
+    const length = 10 + 26 * (1 - distance / 90);
     return {
       index,
       left: 100 * (1 + DOT_INSET * Math.cos(tickRad)),
       top: 50 * (1 + DOT_INSET * Math.sin(tickRad)),
+      length,
       tab,
     };
   });
@@ -231,7 +234,16 @@ export default function DialNav({
         </span>
       </div>
 
-      <div className="dial-ticks" aria-hidden="true">
+      <div className="dial-bg" aria-hidden="true" />
+
+      <div
+        className="dial-ticks"
+        aria-hidden="true"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => finishDrag(true)}
+        onPointerCancel={() => finishDrag(false)}
+      >
         {ticks.map((tick) => (
           <span
             key={`tick-${tick.index}`}
@@ -240,6 +252,10 @@ export default function DialNav({
               ['--dot-x' as string]: `${tick.left.toFixed(2)}%`,
               ['--dot-y' as string]: `${tick.top.toFixed(2)}%`,
               ['--nav-accent' as string]: accents[tick.tab?.id ?? active],
+              width: `${tick.length.toFixed(1)}px`,
+              height: tick.index === previewIndex ? '4px' : '3px',
+              marginLeft: `${(-tick.length / 2).toFixed(1)}px`,
+              marginTop: tick.index === previewIndex ? '-2px' : '-1.5px',
             }}
           />
         ))}

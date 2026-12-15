@@ -8259,6 +8259,7 @@ html[data-motion='reduced'] .dial-knob::after {
 
 .dial-hud {
   right: calc(66px + env(safe-area-inset-right));
+  pointer-events: none;
 }
 
 :root[data-theme='lightgreen'] .dial-knob {
@@ -8278,6 +8279,18 @@ html[data-motion='reduced'] .dial-knob::after {
   border-radius: 100% 0 0 100% / 50% 0 0 50%;
 }
 
+.dial-bg {
+  position: fixed;
+  top: calc(50% - 210px);
+  right: 10px;
+  width: 90px;
+  height: 420px;
+  z-index: 42;
+  pointer-events: none;
+  border-radius: 100% 0 0 100% / 50% 0 0 50%;
+  background: color-mix(in srgb, var(--surface-3, #f0f4f0) 88%, var(--accent));
+  box-shadow: -6px 0 18px rgba(20, 45, 25, 0.12), inset 0 0 0 1px color-mix(in srgb, var(--dial-accent, var(--accent)) 30%, var(--border));
+}
 .dial-ticks {
   position: fixed;
   top: calc(50% - 210px);
@@ -8285,8 +8298,11 @@ html[data-motion='reduced'] .dial-knob::after {
   width: 50px;
   height: 420px;
   z-index: 43;
-  pointer-events: none;
+  pointer-events: auto;
   overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
 .dial-knob {
@@ -8349,6 +8365,7 @@ html[data-motion='reduced'] .dial-knob::after {
 
 .dial-hud {
   right: calc(62px + env(safe-area-inset-right));
+  pointer-events: none;
 }
 
 :root[data-theme='lightgreen'] .dial-knob {
