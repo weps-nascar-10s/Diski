@@ -55,6 +55,10 @@ export default function DialNav({
   const centerRef = useRef({ x: 0, y: 0 });
 
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === active));
+
+  useEffect(() => {
+    setPreview(activeIndex);
+  }, [activeIndex]);
   const activeTab = tabs[activeIndex] ?? tabs[0];
   const previewIndex = Math.max(0, Math.min(tabs.length - 1, preview));
   const previewTab = tabs[previewIndex] ?? activeTab;
@@ -215,7 +219,7 @@ export default function DialNav({
         </span>
       </div>
 
-      <div className={`dial-hud ${dragging ? 'show' : ''}`} aria-hidden={!dragging}>
+      <div className="dial-hud show" aria-hidden={false}>
         <div className="dial-bubble">
           <span className="dial-bubble-ico" aria-hidden="true" style={{ ['--nav-accent' as string]: accents[previewTab?.id ?? active] }}>
             {previewTab ? <previewTab.Icon /> : null}
