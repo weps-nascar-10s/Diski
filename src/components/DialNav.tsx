@@ -224,7 +224,7 @@ export default function DialNav({
     const tickRotation = 90 - index * stepDeg + rotation;
     const tickRad = ((180 + tickRotation) * Math.PI) / 180;
     const distance = Math.min(90, Math.abs(tickRotation));
-    const length = 10 + 26 * (1 - distance / 90);
+    const length = 8 + 12 * (1 - distance / 90);
     return {
       index,
       left: 100 * (1 + DOT_INSET * Math.cos(tickRad)),
