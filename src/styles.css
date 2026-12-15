@@ -8271,10 +8271,10 @@ html[data-motion='reduced'] .dial-knob::after {
 /* ===================================================================== */
 
 .dial-rail {
-  top: calc(50% - 200px);
-  right: -12px;
+  top: calc(50% - 210px);
+  right: -20px;
   width: 50px;
-  height: 400px;
+  height: 420px;
   border-radius: 100% 0 0 100% / 50% 0 0 50%;
 }
 
@@ -8343,4 +8343,26 @@ html[data-motion='reduced'] .dial-knob::after {
 :root[data-theme='lightgreen'] .dial-knob {
   background: #ffffff;
   box-shadow: -6px 0 18px rgba(35, 65, 40, 0.16), inset 0 0 0 1px rgba(109, 168, 98, 0.35);
+}
+
+/* 눈금: 탭마다 하나씩, 시계처럼 */ 
+.dial-tick {
+  position: absolute;
+  left: var(--dot-x, 22%);
+  top: var(--dot-y, 50%);
+  z-index: 3;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nav-accent, var(--accent)) 70%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nav-accent, var(--accent)) 18%, transparent);
+  pointer-events: none;
+}
+.dial-tick.active {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  background: var(--nav-accent, var(--accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-accent, var(--accent)) 30%, transparent);
 }

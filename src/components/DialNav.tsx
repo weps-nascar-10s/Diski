@@ -7,12 +7,12 @@ export interface DialTab {
   beta?: boolean;
 }
 
-/** 한 바퀴(360°)에 탭 24개가 지나가도록 한 칸을 15°로 둔다. */
-const STEP_DEG = 15;
+/** 한 바퀴(360°)를 탭 수만큼 나눠 한 칸의 각도를 정한다. */
+const stepDegFor = (count: number) => (count > 0 ? 360 / count : 30);
 /** 손가락 회전을 이 비율로 줄여 탭이 너무 민감하게 넘어가지 않게 한다. */
-const SENSITIVITY = 0.65;
+const SENSITIVITY = 0.4;
 /** 이보다 적게 돌리면 누른 것으로 보고 전체 메뉴를 연다. */
-const TAP_DEG = 8;
+const TAP_DEG = 6;
 /** 표시점이 반원 곡선 안쪽을 따라 움직이는 비율. */
 const DOT_INSET = 0.78;
 /** 손가락이 너무 중심에 가까우면 각도가 튀므로 기준점을 잡지 않는다. */
@@ -55,6 +55,7 @@ export default function DialNav({
   const centerRef = useRef({ x: 0, y: 0 });
 
   const activeIndex = Math.max(0, tabs.findIndex((t) => t.id === active));
+  const stepDeg = stepDegFor(tabs.length);
 
   useEffect(() => {
     setPreview(activeIndex);
@@ -88,7 +89,7 @@ export default function DialNav({
   };
 
   const previewFromAccum = (start: number, accum: number) =>
-    wrapIndex(start + Math.round(accum / STEP_DEG), tabs.length);
+    wrapIndex(start + Math.round(accum / stepDeg), tabs.length);
 
   const vibrate = () => {
     try {
@@ -172,7 +173,7 @@ export default function DialNav({
     event.preventDefault();
     const next = tabs[wrapIndex(activeIndex + step, tabs.length)];
     if (!next) return;
-    rotationRef.current += step * STEP_DEG;
+    rotationRef.current += step * stepDeg;
     setRotation(rotationRef.current);
     vibrate();
     onSelect(next.id);
@@ -181,6 +182,17 @@ export default function DialNav({
   const dotRad = ((180 + rotation) * Math.PI) / 180;
   const dotX = 100 * (1 + DOT_INSET * Math.cos(dotRad));
   const dotY = 50 * (1 + DOT_INSET * Math.sin(dotRad));
+
+  const ticks = tabs.map((_, index) => {
+    const tickRotation = index * stepDeg;
+    const tickRad = ((180 + tickRotation) * Math.PI) / 180;
+    return {
+      index,
+      left: 100 * (1 + DOT_INSET * Math.cos(tickRad)),
+      top: 50 * (1 + DOT_INSET * Math.sin(tickRad)),
+      tab: tabs[wrapIndex(activeIndex + index, tabs.length)],
+    };
+  });
 
   return (
     <>
@@ -200,6 +212,18 @@ export default function DialNav({
         onPointerCancel={() => finishDrag(false)}
         onKeyDown={onKeyDown}
       >
+        {ticks.map((tick) => (
+          <span
+            key={`tick-${tick.index}`}
+            className={`dial-tick ${tick.index === 0 ? 'active' : ''}`}
+            style={{
+              ['--dot-x' as string]: `${tick.left.toFixed(2)}%`,
+              ['--dot-y' as string]: `${tick.top.toFixed(2)}%`,
+              ['--nav-accent' as string]: accents[tick.tab?.id ?? active],
+            }}
+            aria-hidden="true"
+          />
+        ))}
         <span
           className="dial-knob"
           style={{
