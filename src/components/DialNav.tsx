@@ -110,11 +110,18 @@ export default function DialNav({
 
   const previewFromRotation = (value: number) => indexFromRotation(value);
 
-  const vibrate = () => {
+  const vibrate = async () => {
     try {
       navigator.vibrate?.(6);
     } catch {
       // 진동이 없는 기기에서는 그냥 넘어간다.
+    }
+    // APK(Capacitor WebView)에서는 navigator.vibrate가 동작하지 않을 수 있어 Haptics를 사용한다.
+    try {
+      const { Haptics } = await import('@capacitor/haptics');
+      void Haptics.vibrate({ duration: 6 });
+    } catch {
+      // Haptics를 쓸 수 없는 환경에서는 무시한다.
     }
   };
 
