@@ -7251,7 +7251,7 @@ html[data-platform='web'] .hub-title {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 36px;
+  width: 44px;
   z-index: 44;
   touch-action: none;
   user-select: none;
@@ -7998,8 +7998,8 @@ html[data-motion='reduced'] .dial-knob::after {
   top: 50%;
   right: max(6px, env(safe-area-inset-right));
   bottom: auto;
-  width: 68px;
-  height: 68px;
+  width: 78px;
+  height: 78px;
   border-radius: 50%;
   cursor: grab;
   touch-action: none;

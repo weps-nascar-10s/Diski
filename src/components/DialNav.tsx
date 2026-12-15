@@ -149,7 +149,10 @@ export default function DialNav({
       return;
     }
     const picked = tabs[previewFromAccum(state.index, state.accum)];
-    if (picked) onSelect(picked.id);
+    if (picked) {
+      vibrate();
+      onSelect(picked.id);
+    }
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -167,6 +170,7 @@ export default function DialNav({
     if (!next) return;
     rotationRef.current += step * STEP_DEG;
     setRotation(rotationRef.current);
+    vibrate();
     onSelect(next.id);
   };
 
@@ -250,6 +254,7 @@ export default function DialNav({
                   style={{ ['--nav-accent' as string]: accents[item.id] }}
                   onClick={() => {
                     setSheetOpen(false);
+                    vibrate();
                     onSelect(item.id);
                   }}
                 >
