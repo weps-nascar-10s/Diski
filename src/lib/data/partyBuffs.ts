@@ -228,6 +228,9 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '어설트/물리 디스오더 피해 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['anomaly'], effects: { dmgPct: 15 }, note: 'M2: 아군 어설트 피해와 물리 이상 디스오더 피해' },
     { name: '승리 상태 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 적중 시 앨리스 추가 공격' },
   ],
+  anby: [
+    { name: '전기 캐릭터 에너지 회복', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 4, stats: ['universal'], elements: ['전기'], note: 'M4: 콤보/궁극기 시 대기 중 전기 캐릭터 에너지 회복' },
+  ],
   anton: [
     { name: '치명타 확률 +10%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 10, stats: ['universal'], effects: { critRate: 10 }, note: 'M4: 콤보/궁극기 후 12초' },
   ],
@@ -266,6 +269,7 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '애프터톤 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 궁극기 후 추가 공격' },
   ],
   grace: [
+    { name: '아군 전체 에너지 회복', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 5, stats: ['universal'], note: 'M1: 기본 공격 4타 적중 시 아군 전체 에너지 회복' },
     { name: '적 전기 저항 -8.5%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 8, stats: ['universal'], elements: ['전기'], mods: { resShredPct: 8.5 }, note: 'M2: 8초' },
   ],
   jane: [
@@ -287,9 +291,12 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '얼음·불 피해 증가 120%로 상향', kind: 'mindscape', mindscape: 2, gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }] }, value: 10, stats: ['universal'], elements: ['얼음', '불'], effects: { elementDmg: 15 }, note: 'M2: 엘레이션 피해 증가 120%, 최대 75%→90%' },
   ],
   lucia: [
+    { name: '꿈의 자장가 재적용', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 6, stats: ['universal'], note: 'M1: 아군 전체 지속 시간 연장 및 디시벨 생성 효율' },
     { name: '관입 피해 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { dmgPct: 15 }, note: 'M2: 다크브레이커 상태, 에테르 베일: 샘물 안' },
+    { name: '아군 전체 디시벨 +100', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 4, stats: ['universal'], note: 'M4: 에테르 베일 활성/연장 시 15초마다' },
   ],
   lucy: [
+    { name: '아군 전체 응원 상태 부여', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 4, stats: ['universal'], note: 'M2: 체인/궁극기 시 응원 상태 10초' },
     { name: '치명타 피해 +10%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 10, stats: ['universal'], effects: { critDmg: 10 }, note: 'M4: 응원 상태 아군' },
     { name: '멧돼지 추가 폭발', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 EX Special 시 추가 폭발 및 응원 연장' },
   ],
@@ -306,6 +313,7 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
   norma: [
     { name: '적 모든 속성 저항 -15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 12, stats: ['universal'], mods: { resShredPct: 15 }, note: 'M1: 15초' },
     { name: '스턴 피해 배율 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['명파'] }, { type: 'faction' }] }, value: 8, stats: ['universal'], mods: { stunDmgPct: 15 }, note: 'M2: 테크 디바이드 스턴 배율 6%로 증가' },
+    { name: '연계 공격 디시벨 +200', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 4, stats: ['universal'], note: 'M4: 예열 챔버 소모 시 노르마와 해당 캐릭터' },
     { name: '미사일 폭격 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 10, stats: ['universal'], note: 'M6: 아군 스턴 시 6초간 폭격' },
   ],
   orphie: [
