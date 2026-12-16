@@ -49,10 +49,10 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   zhao: [
     { name: '최대 HP +5%', kind: 'core', gate: { type: 'none' }, value: 5, stats: ['hp', 'universal'], effects: { hpPct: 5 }, note: '에테르 베일: 샘물 활성 중' },
     { name: '공격력 +1000', kind: 'core', gate: { type: 'none' }, value: 8, stats: ['atk', 'universal'], effects: { atkFlat: 1000 }, note: '에테르 베일 발동 시' },
-    { name: '피해량 +10~40%', kind: 'additional', gate: { type: 'roles', roles: ['강공', '이상', '지원'] }, value: 25, stats: ['universal'], effects: { dmgPct: 40 }, note: '에테르 베일 안에서 (최대 40% 가정)' },
+    { name: '피해량 +10~40%', kind: 'additional', gate: { type: 'roles', roles: ['강공', '이상', '지원'] }, value: 25, stats: ['universal'], note: '에테르 베일 안에서 (최대 40% 가정)' },
   ],
   suna: [
-    { name: '공격력 +30%(상한 1050)', kind: 'core', gate: { type: 'none' }, value: 18, stats: ['atk', 'universal'], effects: { atkFlat: 1050 }, note: '엔젤릭 코드 (상한 1050 가정)' },
+    { name: '공격력 +30%(상한 1050)', kind: 'core', gate: { type: 'none' }, value: 18, stats: ['atk', 'universal'], note: '엔젤릭 코드 (상한 1050 가정)' },
     { name: '공격력 +50', kind: 'core', gate: { type: 'none' }, value: 3, stats: ['atk', 'universal'], effects: { atkFlat: 50 }, note: '에테르 베일: 망상 재현' },
     { name: '스턴 피해 배율 +30%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }] }, value: 15, stats: ['universal'], mods: { stunDmgPct: 30 }, note: '에테르 베일 안에서 공격 시' },
   ],
@@ -60,27 +60,27 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '피해량 +18%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], effects: { dmgPct: 18 }, note: '파워 20스택 이상' },
   ],
   astra: [
-    { name: '공격력 +35%(상한 1200)', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['atk', 'universal'], effects: { atkFlat: 1200 }, note: 'Idyllic Cadenza (상한 1200 가정)' },
+    { name: '공격력 +35%(상한 1200)', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['atk', 'universal'], note: 'Idyllic Cadenza (상한 1200 가정)' },
     { name: '피해량 +20% / 치명타 피해 +25%', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['universal'], effects: { dmgPct: 20, critDmg: 25 }, note: 'Special/Chain/Ultimate 상태' },
   ],
   rina: [
-    { name: '관통률 +25~30%', kind: 'core', gate: { type: 'none' }, value: 12, stats: ['atk', 'crit', 'universal'], effects: { penRate: 30 }, note: '드루실라/아나스텔라 공격 시 (최대 30% 가정)' },
+    { name: '관통률 +25~30%', kind: 'core', gate: { type: 'none' }, value: 12, stats: ['atk', 'crit', 'universal'], note: '드루실라/아나스텔라 공격 시 (최대 30% 가정)' },
     { name: '쇼크 지속 +3초 / 전기 피해 +10%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 10, stats: ['universal'], elements: ['전기'], effects: { dmgPct: 10 }, note: '쇼크 상태 적 존재 (전기 공격자)' },
   ],
   nicole: [
-    { name: '방어력 -20~-40%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['universal'], mods: { defShredPct: 40 }, note: '에너지 필드 적중 (최대 40% 가정)' },
+    { name: '방어력 -20~-40%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['universal'], note: '에너지 필드 적중 (최대 40% 가정)' },
     { name: '에테르 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['에테르'], effects: { dmgPct: 25 }, note: '방어력 감소 적용 시 (에테르 공격자)' },
   ],
   soukaku: [
-    { name: '공격력 +500~1000', kind: 'core', gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], effects: { atkFlat: 1000 }, note: 'Fly the Flag (최대 1000 가정)' },
+    { name: '공격력 +500~1000', kind: 'core', gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], note: 'Fly the Flag (최대 1000 가정)' },
     { name: '얼음 피해 +20%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['얼음'], effects: { dmgPct: 20 }, note: '보텍스 소모 시 (얼음 공격자)' },
   ],
   lucy: [
-    { name: '공격력 +600(상한)', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['atk', 'universal'], effects: { atkFlat: 600 }, note: 'Cheer On! (EX Special, 상한 600 가정)' },
+    { name: '공격력 +600(상한)', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['atk', 'universal'], note: 'Cheer On! (EX Special, 상한 600 가정)' },
   ],
   yuzuha: [
-    { name: '공격력 +1200(상한) / 피해량 +15%', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['atk', 'universal'], effects: { atkFlat: 1200, dmgPct: 15 }, note: 'Tanuki Wish (상한 1200 가정)' },
-    { name: '이상 축적/이상 피해/무질서 피해 +20%(상한)', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] }, value: 15, stats: ['anomaly', 'universal'], effects: { dmgPct: 20 }, note: '이상 마스터리 200 이상 (최대 20% 가정)' },
+    { name: '공격력 +1200(상한) / 피해량 +15%', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['atk', 'universal'], effects: { dmgPct: 15 }, note: 'Tanuki Wish (상한 1200 가정)' },
+    { name: '이상 축적/이상 피해/무질서 피해 +20%(상한)', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] }, value: 15, stats: ['anomaly', 'universal'], note: '이상 마스터리 200 이상 (최대 20% 가정)' },
   ],
   lucia: [
     { name: '최대 HP +5% / 피해량 +20%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['hp', 'universal'], effects: { hpPct: 5, dmgPct: 20 }, note: 'Ether Veil: Wellspring' },
@@ -97,14 +97,14 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   lighter: [
     { name: '얼음/불 저항 -15%', kind: 'core', gate: { type: 'none' }, value: 12, stats: ['universal'], elements: ['얼음', '불'], mods: { resShredPct: 15 }, note: 'Accelerant (얼음/불 공격자)' },
-    { name: '얼음/불 피해 +25~75%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }] }, value: 20, stats: ['universal'], elements: ['얼음', '불'], effects: { dmgPct: 75 }, note: 'Elation (최대 75% 가정)' },
+    { name: '얼음/불 피해 +25~75%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }] }, value: 20, stats: ['universal'], elements: ['얼음', '불'], note: 'Elation (최대 75% 가정)' },
   ],
   trigger: [
     { name: '스턴 피해 배율 +35%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['universal'], mods: { stunDmgPct: 35 }, note: 'Soul-Searching Gaze' },
   ],
   jufufu: [
-    { name: '치명타 피해 +20~50%', kind: 'core', gate: { type: 'none' }, value: 18, stats: ['crit', 'universal'], effects: { critDmg: 50 }, note: 'Tiger’s Roar (최대 50% 가정)' },
-    { name: '체인/궁극기 피해 +20/+40%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['universal'], effects: { dmgPct: 40 }, note: 'Tiger’s Roar (최대 40% 가정)' },
+    { name: '치명타 피해 +20~50%', kind: 'core', gate: { type: 'none' }, value: 18, stats: ['crit', 'universal'], note: 'Tiger’s Roar (최대 50% 가정)' },
+    { name: '체인/궁극기 피해 +20/+40%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['universal'], note: 'Tiger’s Roar (최대 40% 가정)' },
     { name: '최대 데시벨 +1000', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공', '명파'] }] }, value: 8, stats: ['universal'], note: 'AA' },
   ],
   dialyn: [
@@ -118,7 +118,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '서리 축적에 치명타 확률 반영', kind: 'core', gate: { type: 'none' }, value: 10, stats: ['crit', 'anomaly'], note: 'Searing Cold' },
   ],
   grace: [
-    { name: '쇼크 피해 +18~36%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['전기'], effects: { dmgPct: 36 }, note: 'AA: EX Special 적중 (최대 36% 가정)' },
+    { name: '쇼크 피해 +18~36%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['전기'], note: 'AA: EX Special 적중 (최대 36% 가정)' },
   ],
   burnice: [
     { name: '화상 지속 +3초', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 4, stats: ['universal'], note: 'AA' },
@@ -191,7 +191,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '스턴 피해 배율 +30% / 스턴 지속 +2초', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['명파'] }] }, value: 15, stats: ['universal'], mods: { stunDmgPct: 30 }, note: '추가 능력' },
   ],
   'secillia': [
-    { name: '팀 공격력 +400~1600', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['atk', 'universal'], effects: { atkFlat: 1600 }, note: '코어 패시브 (최대 1600 가정)' },
+    { name: '팀 공격력 +400~1600', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['atk', 'universal'], note: '코어 패시브 (최대 1600 가정)' },
     { name: '스턴 피해 배율 +30%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['격파'] }, { type: 'faction' }] }, value: 12, stats: ['universal'], mods: { stunDmgPct: 30 }, note: 'EX Special 적중' },
     { name: '팀 피해량 +15%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['격파'] }, { type: 'faction' }] }, value: 10, stats: ['universal'], effects: { dmgPct: 15 }, note: 'Cleanse 발동' },
   ],
