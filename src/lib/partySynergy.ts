@@ -1,9 +1,10 @@
 // 파티 시너지 점수 계산.
 // 추가 능력 발동, 역할 구성, 속성/진영 겹침, 피해 지수를 합산해 0~100 점수를 만든다.
 
-import { characterById } from './account';
+import { characterById, statsForBuild } from './account';
 import { damageForBuild, isDealerRole, roleOfPreset } from './diskCompare';
 import { MINDSCAPE_PARTY_BUFFS, PARTY_BUFFS, type BuffGate, type PartyBuff } from './data/partyBuffs';
+import { POTENTIAL_BUFF_CAP, POTENTIAL_BUFF_SCALE, potentialPartyBuffs } from './data/potential';
 import { scalingOf } from './data/characterScaling';
 import type { Account, AccountPreset } from './account';
 import type { PresetBuild, BuildStatId } from './types';
@@ -25,6 +26,8 @@ export interface SynergyResult {
   buffScore: number;
   /** 돌파로 얻는 파티 버프 점수. */
   mindscapeBuffScore: number;
+  /** 잠재력 영상으로 얻는 파티 버프 점수. */
+  potentialBuffScore: number;
   overlapScore: number;
   roleScore: number;
   damageScore: number;
@@ -32,6 +35,8 @@ export interface SynergyResult {
   members: SynergyMember[];
   /** 실제로 반영된 돌파 버프 목록. */
   mindscapeNotes: string[];
+  /** 실제로 반영된 잠재력 파티 버프 목록. */
+  potentialNotes: string[];
   notes: string[];
 }
 
@@ -70,7 +75,7 @@ const ROLE_REQUIREMENT: Record<string, string> = {
 };
 
 function baseBuffsFor(characterId: string): PartyBuff[] {
-  return (PARTY_BUFFS[characterId] ?? []).filter((buff) => buff.kind !== 'mindscape');
+  return (PARTY_BUFFS[characterId] ?? []).filter((buff) => buff.kind !== 'mindscape' && buff.kind !== 'potential');
 }
 
 function mindscapeBuffsFor(characterId: string): PartyBuff[] {
@@ -137,7 +142,9 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   // 받을 수 있는 팀 버프 점수. 버프를 받는 파티원이 실제로 이득을 보는지 확인한다.
   let baseBuffPoints = 0;
   let mindscapeBuffPoints = 0;
+  let potentialBuffPoints = 0;
   const mindscapeApplied = new Map<string, Set<string>>();
+  const potentialApplied = new Map<string, Set<string>>();
   const memberCount = presets.filter(Boolean).length;
   const scalingMap = new Map<string, string[]>();
   for (const p of presets) {
@@ -162,9 +169,19 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
       ];
     }
     const mindscape = preset.build.mindscape ?? 0;
+    const potential = preset.build.potential ?? 0;
+    const potentialBuffs =
+      potential > 0
+        ? potentialPartyBuffs(preset.characterId, potential, {
+            additionalAbility: preset.build.additionalAbility !== false,
+            penRate:
+              preset.characterId === 'rina' ? statsForBuild(preset.build).base.penRate : undefined,
+          })
+        : [];
     const allBuffs = [
       ...buffs,
       ...mindscapeBuffsFor(preset.characterId).filter((buff) => mindscape >= (buff.mindscape ?? 1)),
+      ...potentialBuffs,
     ];
     for (const buff of allBuffs) {
       if (buff.gate.type !== 'none' && !gateMet(buff.gate, preset.characterId, presets)) continue;
@@ -222,6 +239,13 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
         const set = mindscapeApplied.get(key) ?? new Set<string>();
         set.add(label);
         mindscapeApplied.set(key, set);
+      } else if (buff.kind === 'potential') {
+        potentialBuffPoints += points;
+        const key = ch?.name ?? preset.characterId;
+        const label = `잠재력 ${buff.potential ?? 1}단계 ${buff.name}`;
+        const set = potentialApplied.get(key) ?? new Set<string>();
+        set.add(label);
+        potentialApplied.set(key, set);
       } else {
         baseBuffPoints += points;
       }
@@ -235,6 +259,13 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
     Math.round(mindscapeBuffPoints * MINDSCAPE_BUFF_SCALE),
   );
   const mindscapeNotes = [...mindscapeApplied.entries()].map(
+    ([name, items]) => `${name} ${[...items].join(', ')}`,
+  );
+  const potentialBuffScore = Math.min(
+    POTENTIAL_BUFF_CAP,
+    Math.round(potentialBuffPoints * POTENTIAL_BUFF_SCALE),
+  );
+  const potentialNotes = [...potentialApplied.entries()].map(
     ([name, items]) => `${name} ${[...items].join(', ')}`,
   );
 
@@ -282,13 +313,17 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
 
   const score = Math.max(
     0,
-    Math.min(100, abilityScore + buffScore + mindscapeBuffScore + overlapScore + roleScore + damageScore),
+    Math.min(
+      100,
+      abilityScore + buffScore + mindscapeBuffScore + potentialBuffScore + overlapScore + roleScore + damageScore,
+    ),
   );
 
   const notes: string[] = [];
   notes.push(`추가 능력 ${activeCount}/3 발동`);
   if (buffScore > 0) notes.push(`받을 수 있는 팀 버프 ${buffScore}점`);
   if (mindscapeBuffScore > 0) notes.push(`돌파 파티 버프 ${mindscapeBuffScore}점`);
+  if (potentialBuffScore > 0) notes.push(`잠재력 파티 버프 ${potentialBuffScore}점`);
   if (overlapPairs > 0) notes.push(`속성/진영 겹침 ${overlapPairs}쌍`);
   if (hasDealer && hasStun && hasSupport) notes.push('역할 구성 양호 (딜러·격파·지원)');
   if (weightedDamage > 0) notes.push(`피해 지수 합 ${Math.round(weightedDamage).toLocaleString('ko-KR')}`);
@@ -298,12 +333,14 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
     abilityScore,
     buffScore,
     mindscapeBuffScore,
+    potentialBuffScore,
     overlapScore,
     roleScore,
     damageScore,
     activeCount,
     members,
     mindscapeNotes,
+    potentialNotes,
     notes,
   };
 }

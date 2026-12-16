@@ -11,6 +11,7 @@ import { validateDisk } from '../lib/hits';
 import { isDealerRole } from '../lib/diskCompare';
 import { getCharacterImage, getDiscSetImage } from '../lib/images';
 import { engineIconUrl } from '../lib/data/engineImages';
+import { hasPotential } from '../lib/data/potential';
 import {
   buildWithSets,
   characterById,
@@ -569,6 +570,27 @@ export default function PresetTab({
               />
             </Field>
           </div>
+
+          {hasPotential(build.characterId) ? (
+            <Field
+              label={`잠재력 영상 ${build.potential ?? 0}단계`}
+              hint="0~6단계. 잠재력·특수 스킬은 가장 높은 단계의 값만 적용하고, 합산하지 않습니다."
+            >
+              <input
+                type="range"
+                min={0}
+                max={6}
+                step={1}
+                value={build.potential ?? 0}
+                aria-label="잠재력 영상"
+                onChange={(e) => updateBuild({ potential: Number(e.target.value) })}
+              />
+            </Field>
+          ) : (
+            <p className="field-hint" style={{ margin: 0 }}>
+              이 캐릭터는 잠재력 영상이 없습니다.
+            </p>
+          )}
 
 
         </div>

@@ -94,8 +94,10 @@ export interface PresetBuild {
   engineRank?: number;
   /** 돌파 0~6. */
   mindscape?: number;
-  /** 핵심 패시브 0~6. */
+  /** 핵심 패시브 0~6. 가장 높은 단계 하나만 적용한다. */
   coreLevel?: number;
+  /** 잠재력 영상 0~6. 해당 캐릭터만 유효하며, 가장 높은 단계 하나만 적용한다. */
+  potential?: number;
   /** 추가 능력 발동. 조건부 효과는 기본 발동이다. */
   additionalAbility?: boolean;
   /** 4세트 효과 id(Nanoka 숫자 id). */

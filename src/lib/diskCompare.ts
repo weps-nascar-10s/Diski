@@ -5,6 +5,7 @@
 import { buildWithSets, characterById, statsForBuild } from './account';
 import { calcAnomaly, calcAssault, calcDanjo, calcMyeongpa, type DamageResult } from './damage';
 import { normalizeDisk } from './build';
+import { potentialSelfMods } from './data/potential';
 import type { MyDisk } from './account';
 import type { PartyBuffMods } from './data/partyBuffs';
 import type { DiskState, PresetBuild } from './types';
@@ -24,6 +25,20 @@ export interface DealerDamage {
   /** 올림 전 값. 아주 작은 차이까지 비교할 때 쓴다. */
   raw: number;
   result: DamageResult;
+}
+
+function mergeMods(a?: PartyBuffMods, b?: PartyBuffMods): PartyBuffMods | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return {
+    dmgPct: (a.dmgPct ?? 0) + (b.dmgPct ?? 0),
+    defShredPct: (a.defShredPct ?? 0) + (b.defShredPct ?? 0),
+    resShredPct: (a.resShredPct ?? 0) + (b.resShredPct ?? 0),
+    resIgnorePct: (a.resIgnorePct ?? 0) + (b.resIgnorePct ?? 0),
+    receivedIncreasePct: (a.receivedIncreasePct ?? 0) + (b.receivedIncreasePct ?? 0),
+    stunDmgPct: (a.stunDmgPct ?? 0) + (b.stunDmgPct ?? 0),
+    anomalyDmgMultPct: (a.anomalyDmgMultPct ?? 0) + (b.anomalyDmgMultPct ?? 0),
+  };
 }
 
 function sharedDamageInput(build: PresetBuild, mods?: PartyBuffMods) {
@@ -76,9 +91,14 @@ export function damageForBuild(
   build: PresetBuild,
   role: string | null | undefined,
   enemyDef = 952.8,
-  mods?: PartyBuffMods,
+  partyMods?: PartyBuffMods,
 ): DealerDamage | null {
   if (!isDealerRole(role)) return null;
+  // 잠재력은 캐릭터 자신의 피해에만 붙는 저항 무시 등을 더한다. 파티 버프 수정치와 합산한다.
+  const mods = mergeMods(
+    partyMods,
+    potentialSelfMods(build.characterId, build.potential, build.additionalAbility !== false),
+  );
   const { stats, base } = sharedDamageInput(build, mods);
   try {
     if (role === '강공') {

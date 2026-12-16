@@ -28,9 +28,11 @@ export interface PartyBuffMods {
 
 export interface PartyBuff {
   name: string;
-  kind: 'core' | 'additional' | 'mindscape';
+  kind: 'core' | 'additional' | 'mindscape' | 'potential';
   /** 돌파 버프를 얻는 최소 돌파 단계(1~6). */
   mindscape?: number;
+  /** 잠재력 버프가 적용된 잠재력 단계(1~6). */
+  potential?: number;
   gate: BuffGate;
   value: number;
   stats: string[];

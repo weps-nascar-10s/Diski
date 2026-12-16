@@ -323,6 +323,7 @@ function collectorFor(
   element: string,
   role: string,
   includeConditional: boolean,
+  baseEnergyRegen: number,
 ): Collector {
   const c = emptyCollector();
   addEngineSecondary(c, build);
@@ -339,6 +340,8 @@ function collectorFor(
     characterId: charId,
     mindscape: build.mindscape ?? 0,
     coreLevel: build.coreLevel ?? 6,
+    potential: build.potential ?? 0,
+    energyRegen: baseEnergyRegen * (1 + c.energyPct / 100),
     additionalAbility: build.additionalAbility !== false,
     critRate: finalCrit,
     includeConditional,
@@ -421,20 +424,30 @@ export function computeTotalStats(preset: Preset): TotalStats {
   const initialCritRaw = (base.critRate ?? 0) + partial.critRate;
   const initialCritRate = one(initialCritRaw);
 
-  const c = collectorFor(build, disks, characterId, initialCritRaw, element, role, true);
+  const baseEnergyRegen = base.energyRegen ?? 1.2;
+  const c = collectorFor(build, disks, characterId, initialCritRaw, element, role, true, baseEnergyRegen);
   const raw = finish(base, c, engineAtk);
 
-  const cTown = collectorFor(build, disks, characterId, initialCritRaw, element, role, false);
+  // 귤복복 잠재력 1단계: 초기 공격력 2800 초과 100당 충격력 +3.4(최대 +20).
+  let fufuImpactBonus = 0;
+  if (characterId === 'jufufu' && (build.potential ?? 0) >= 1 && raw.atk > 2800) {
+    fufuImpactBonus = Math.min(20, Math.floor((raw.atk - 2800) / 100) * 3.4);
+    if (fufuImpactBonus > 0) raw.impact = Math.floor(raw.impact + fufuImpactBonus);
+  }
+
+  const cTown = collectorFor(build, disks, characterId, initialCritRaw, element, role, false, baseEnergyRegen);
   const townRaw = finish(base, cTown, engineAtk);
 
   // 디스크를 뺀 기준값. 코어 조건은 최종 치명타 기준으로 유지한다.
-  const pre = collectorFor(build, [], characterId, initialCritRaw, element, role, true);
+  const pre = collectorFor(build, [], characterId, initialCritRaw, element, role, true, baseEnergyRegen);
   const preDiskBase = finish(base, pre, engineAtk);
 
   const charFx = characterEffects({
     characterId,
     mindscape: build.mindscape ?? 0,
     coreLevel: build.coreLevel ?? 6,
+    potential: build.potential ?? 0,
+    energyRegen: raw.energyRegen,
     additionalAbility: build.additionalAbility !== false,
     critRate: initialCritRaw,
   });
@@ -444,6 +457,9 @@ export function computeTotalStats(preset: Preset): TotalStats {
   const set2 = findSetEffect(build.set2Id);
   const notes = [
     ...charFx.notes,
+    ...(fufuImpactBonus > 0
+      ? [`귤복복 잠재력 1단계: 공격력 2800 초과분으로 충격력 +${fufuImpactBonus.toFixed(1)}`]
+      : []),
     ...engFx.notes,
     '조건부 세트·엔진 효과는 최대 중첩 발동으로 계산합니다.',
     'HP·공격력·방어력·충격력은 최종 표시에서 버림합니다.',

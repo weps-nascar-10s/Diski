@@ -1,4 +1,5 @@
 import type { BuildStatId } from '../types';
+import { potentialSelfEffects } from './potential';
 
 /**
  * Nanoka 3.5 데이터 기준으로 확인한 캐릭터 효과.
@@ -10,6 +11,10 @@ export interface CharacterEffectInput {
   characterId: string;
   mindscape: number;
   coreLevel: number;
+  /** 잠재력 영상 0~6. 가장 높은 단계 하나만 적용한다. */
+  potential?: number;
+  /** 잠재력 계산용 현재 에너지 자동 회복. */
+  energyRegen?: number;
   additionalAbility: boolean;
   /** 디스크까지 포함한, 코어·추가 능력 적용 전 치명타 확률. */
   critRate: number;
@@ -79,6 +84,18 @@ export function characterEffects(input: CharacterEffectInput): { stats: EffectSt
       notes.push(`오피 핵심 패시브: 치명타 확률 +${value.toFixed(1)}%`);
     }
   }
+
+  const potential = potentialSelfEffects({
+    characterId,
+    potential: input.potential,
+    additionalAbility,
+    energyRegen: input.energyRegen,
+  });
+  for (const [key, value] of Object.entries(potential.stats)) {
+    const stat = key as BuildStatId;
+    stats[stat] = (stats[stat] ?? 0) + (value as number);
+  }
+  notes.push(...potential.notes);
 
   return { stats, notes };
 }
