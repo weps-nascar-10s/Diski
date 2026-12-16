@@ -44,6 +44,8 @@ export interface SynergyResult {
   overlapScore: number;
   roleScore: number;
   damageScore: number;
+  /** 이 파티에서 피해 점수에 적용되는 상한. */
+  damageScoreCap: number;
   /** 팀 버프 적용 전 딜러 피해 지수 합. */
   teamBaseDamageRaw: number;
   /** 팀 버프 적용 후 딜러 피해 지수 합. */
@@ -107,11 +109,18 @@ function gateMet(gate: BuffGate, providerId: string, all: (AccountPreset | null)
   return false;
 }
 
-// 추가 능력이 특정 역할을 요구하는 캐릭터 예외.
-const ROLE_REQUIREMENT: Record<string, string> = {
-  'qingyi': '강공',
-  'zhu-yuan': '지원',
-  'jane': '강공',
+// 기본 규칙(같은 진영 또는 같은 속성)과 다른 추가 능력 발동 조건.
+// 역할 조건과 진영·속성 조건을 OR로 함께 본다.
+const ADDITIONAL_GATES: Record<string, BuffGate> = {
+  qingyi: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }] },
+  'zhu-yuan': { type: 'or', gates: [{ type: 'roles', roles: ['지원'] }, { type: 'faction' }] },
+  jane: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }] },
+  miyabi: { type: 'or', gates: [{ type: 'roles', roles: ['지원', '이상'] }, { type: 'faction' }] },
+  'nangong-wu': { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] },
+  belina: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'attribute' }] },
+  yixuan: { type: 'roles', roles: ['격파', '지원', '방어'] },
+  'ye-shining': { type: 'roles', roles: ['지원', '방어'] },
+  kafka: { type: 'roles', roles: ['지원', '이상'] },
 };
 
 function baseBuffsFor(characterId: string): PartyBuff[] {
@@ -138,22 +147,21 @@ function buffMatchesTarget(
   return true;
 }
 
+// 추가 능력 발동 조건. 따로 적은 캐릭터는 그 조건을 쓰고,
+// 나머지는 추가 능력 버프에 적힌 게이트를 재사용한다. 게이트가 없으면 같은 진영·속성을 본다.
+function additionalGateFor(characterId: string): BuffGate {
+  const explicit = ADDITIONAL_GATES[characterId];
+  if (explicit) return explicit;
+  const additional = baseBuffsFor(characterId).find((buff) => buff.kind === 'additional');
+  if (additional) return additional.gate;
+  return { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] };
+}
+
 function isActive(memberPreset: AccountPreset | null, all: (AccountPreset | null)[]): boolean {
   if (!memberPreset) return false;
   const ch = characterById(memberPreset.characterId);
   if (!ch) return false;
-  const others = all.filter((p) => p && p.id !== memberPreset.id) as AccountPreset[];
-  const req = ROLE_REQUIREMENT[memberPreset.characterId];
-  if (req) {
-    return others.some((p) => characterById(p.characterId)?.role === req);
-  }
-  const myFaction = ch.faction;
-  const myAttr = baseAttr(ch.element);
-  return others.some((p) => {
-    const oc = characterById(p.characterId);
-    if (!oc) return false;
-    return oc.faction === myFaction || baseAttr(oc.element) === myAttr;
-  });
+  return gateMet(additionalGateFor(memberPreset.characterId), memberPreset.characterId, all);
 }
 
 export function computeSynergy(account: Account, presets: (AccountPreset | null)[]): SynergyResult {
@@ -419,6 +427,7 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   const weights = dealerDamages.length <= 1 ? [1] : dealerDamages.length === 2 ? [1, 0.6] : [1, 0.5, 0.25];
   const weightedDamage = dealerDamages.reduce((sum, d, i) => sum + d * (weights[i] ?? 0.15), 0);
   const damageCap = hasBuffs ? (dealerDamages.length >= 2 ? 18 : 20) : 30;
+  const damageScoreCap = damageCap;
   const damageScore = Math.round(damageCap * (1 - Math.exp(-weightedDamage / 2_000_000)));
 
   const score = Math.max(
@@ -452,6 +461,7 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
     overlapScore,
     roleScore,
     damageScore,
+    damageScoreCap,
     teamBaseDamageRaw,
     teamDamageRaw,
     teamGainPct,

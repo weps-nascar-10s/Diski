@@ -17,6 +17,10 @@ function preset(id: string, characterId: string, mindscape = 0): AccountPreset {
   };
 }
 
+function team(...ids: string[]) {
+  return computeSynergy(createAccount(), ids.map((id, i) => preset(String(i), id)));
+}
+
 describe('computeSynergy', () => {
   it('empty party scores zero', () => {
     const r = computeSynergy(createAccount(), [null, null, null]);
@@ -26,32 +30,79 @@ describe('computeSynergy', () => {
   });
 
   it('balanced roles score role points', () => {
-    const r = computeSynergy(createAccount(), [
-      preset('a', 'nekomata'),
-      preset('b', 'qingyi'),
-      preset('c', 'zhao'),
-    ]);
+    const r = team('nekomata', 'qingyi', 'zhao');
     expect(r.roleScore).toBeGreaterThanOrEqual(10);
     expect(r.members[0].role).toBeTruthy();
   });
 
-  it('faction match activates additional ability', () => {
-    const r = computeSynergy(createAccount(), [
-      preset('a', 'secillia'),
-      preset('b', 'secillia'),
-      preset('c', 'secillia'),
-    ]);
-    // 같은 진영/속성이라 추가 능력이 발동할 수 있다.
-    expect(r.activeCount).toBeGreaterThanOrEqual(0);
+  it('same faction or attribute activates the default additional ability rule', () => {
+    const r = team('astra', 'evelyn', 'nicole');
+    // 아스트라·이블린은 같은 진영, 니콜은 아스트라와 같은 에테르 속성이다.
+    expect(r.activeCount).toBe(3);
+  });
+
+  it('role-based additional abilities activate for popular teams', () => {
+    const teams = [
+      ['sunbringer', 'roxy', 'robin'],
+      ['miyabi', 'nangong-wu', 'yuzuha'],
+      ['ye-shining', 'suna', 'zhao'],
+      ['ye-shining', 'dialyn', 'suna'],
+      ['yixuan', 'dialyn', 'lucia'],
+      ['phoenix', 'belina', 'remiel'],
+      ['kafka', 'vivian', 'remiel'],
+      ['yixuan', 'pan-yinhu', 'jufufu'],
+    ];
+    for (const ids of teams) {
+      const r = team(...ids);
+      expect(r.activeCount, ids.join(' + ')).toBe(3);
+      expect(r.abilityScore, ids.join(' + ')).toBe(20);
+    }
+  });
+
+  it('role exceptions still allow same faction or attribute', () => {
+    // 청의·주연·제인은 역할 조건과 같은 진영 조건을 함께 본다.
+    expect(team('qingyi', 'zhu-yuan', 'jane').activeCount).toBe(3);
+    expect(team('qingyi', 'jane', 'seth').activeCount).toBe(3);
+    // 지원·방어가 없어도 같은 진영이면 청의 추가 능력이 발동한다.
+    const qingyi = team('qingyi', 'jane', 'seth').members[0];
+    expect(qingyi.active).toBe(true);
+  });
+
+  it('buff gates use the right roles for Armorer teams', () => {
+    const r = team('sunbringer', 'roxy', 'robin');
+    const [sun, roxy, robin] = r.members;
+    // 록시의 스턴 버프는 단조(선브링어)가 있어야 발동하고, 선브링어가 받는다.
+    expect(sun.teamBuffNames.join(' ')).toContain('스턴 피해 배율 +30%');
+    // 로빈의 공격력 버프는 격파 전용이라 선브링어는 받지 않는다.
+    expect(sun.teamBuffNames.join(' ')).not.toContain('스턴 캐릭터 공격력 +800');
+    expect(roxy.teamBuffNames.join(' ')).toContain('스턴 캐릭터 공격력 +800');
+    // 선브링어의 Laceration 버프는 단조 전용이라 다른 역할에게 붙지 않는다.
+    expect(roxy.teamBuffNames.join(' ')).not.toContain('Laceration 피해 +25%');
+    expect(robin.teamBuffNames.join(' ')).not.toContain('Laceration 피해 +25%');
+    expect(sun.teamGainPct).toBeGreaterThan(0);
+  });
+
+  it('active flag matches applied buffs for role-gated characters', () => {
+    const r = team('severian', 'norma', 'secillia');
+    const [severian, norma] = r.members;
+    expect(norma.active).toBe(true);
+    expect(severian.active).toBe(true);
+    expect(severian.teamBuffNames.join(' ')).toContain('스턴 피해 배율 +30%');
+    expect(severian.teamBuffNames.join(' ')).toContain('팀 피해량 +20%');
   });
 
   it('buff score is capped', () => {
-    const r = computeSynergy(createAccount(), [
-      preset('a', 'zhao'),
-      preset('b', 'suna'),
-      preset('c', 'astra'),
-    ]);
+    const r = team('zhao', 'suna', 'astra');
     expect(r.buffScore).toBeLessThanOrEqual(32);
+  });
+
+  it('damage score cap is shown for the current party', () => {
+    const noBuff = team('alice', 'billy', 'corin');
+    expect(noBuff.buffScore).toBe(0);
+    expect(noBuff.damageScoreCap).toBe(30);
+    const withBuff = team('sunbringer', 'roxy', 'robin');
+    expect(withBuff.damageScoreCap).toBe(20);
+    expect(withBuff.damageScore).toBeLessThanOrEqual(withBuff.damageScoreCap);
   });
 
   it('mindscape party buffs need the matching mindscape level', () => {

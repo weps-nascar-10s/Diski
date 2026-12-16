@@ -25,6 +25,12 @@ jobs:
         with:
           node-version: 20
       - run: npm ci
+      - name: Read app version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = node -p "require('./package.json').version"
+          "version=$v" >> $env:GITHUB_OUTPUT
       - run: npm run build
       - name: Build Windows app
         run: npx electron-builder --win --dir --x64 --publish never
@@ -42,17 +48,17 @@ jobs:
         run: |
           $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (-not (Test-Path $makensis)) { throw 'makensis not found' }
-          & $makensis installer.nsi
+          & $makensis "/DAPP_VERSION=${{ steps.ver.outputs.version }}" installer.nsi
       - name: Check installer
         shell: pwsh
         run: |
-          if (-not (Test-Path 'release/Diski-0.9.92-setup.exe')) {
+          if (-not (Test-Path 'release/Diski-${{ steps.ver.outputs.version }}-setup.exe')) {
             throw 'Windows installer not found in release/'
           }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: release/Diski-0.9.92-setup.exe
+          path: release/Diski-${{ steps.ver.outputs.version }}-setup.exe
 
   build-android:
     runs-on: ubuntu-latest
@@ -74,6 +80,9 @@ jobs:
           key: gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle') }}
           restore-keys: gradle-
       - run: npm ci
+      - name: Read app version
+        id: ver
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Build Android APK (retry on Maven rate limit)
         run: |
           set -o pipefail
@@ -90,11 +99,11 @@ jobs:
           done
           exit 1
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/Diski-0.9.92.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "android/app/build/outputs/apk/debug/Diski-${{ steps.ver.outputs.version }}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: android/app/build/outputs/apk/debug/Diski-0.9.92.apk
+          path: android/app/build/outputs/apk/debug/Diski-${{ steps.ver.outputs.version }}.apk
 
   release:
     needs: [build-windows, build-android]

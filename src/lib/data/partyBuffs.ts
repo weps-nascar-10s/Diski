@@ -185,10 +185,10 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   'robin': [
     { name: '팀 피해량 +20%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['universal'], effects: { dmgPct: 20 }, note: 'Harmonic Shield 획득 시' },
-    { name: '스턴 캐릭터 공격력 +800', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['명파'] }] }, value: 15, stats: ['atk', 'universal'], effects: { atkFlat: 800 }, note: '추가 능력' },
+    { name: '스턴 캐릭터 공격력 +800', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['단조'] }] }, value: 15, stats: ['atk', 'universal'], roles: ['격파'], effects: { atkFlat: 800 }, note: '추가 능력' },
   ],
   'roxy': [
-    { name: '스턴 피해 배율 +30% / 스턴 지속 +2초', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['명파'] }] }, value: 15, stats: ['universal'], mods: { stunDmgPct: 30 }, note: '추가 능력' },
+    { name: '스턴 피해 배율 +30% / 스턴 지속 +2초', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['명파'] }, { type: 'roles', roles: ['단조'] }] }, value: 15, stats: ['universal'], mods: { stunDmgPct: 30 }, note: '추가 능력' },
   ],
   'secillia': [
     { name: '팀 공격력 +400~1600', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['atk', 'universal'], note: '코어 패시브 (최대 1600 가정)' },
@@ -204,7 +204,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   'sigrid': [],
   'soldier-11': [],
   'sunbringer': [
-    { name: 'Laceration 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['방어'] }, { type: 'roles', roles: ['명파'] }] }, value: 15, stats: ['universal'], note: 'All Wishes United' },
+    { name: 'Laceration 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['방어'] }, { type: 'roles', roles: ['단조'] }] }, value: 15, stats: ['universal'], roles: ['단조'], note: 'All Wishes United' },
   ],
   'vivian': [
     { name: '침식/혼돈 피해 +12%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'attribute' }] }, value: 8, stats: ['universal'], effects: { dmgPct: 12 }, note: '추가 능력' },

@@ -115,7 +115,7 @@ export default function PartySynergyTab({ account }: { account: Account }) {
                 <Chip title="잠재력 영상으로 얻는 파티 버프">잠재력 {result.potentialBuffScore}/{POTENTIAL_BUFF_CAP}</Chip>
                 <Chip title="속성/진영 겹침">겹침 {result.overlapScore}/15</Chip>
                 <Chip title="역할 구성">역할 {result.roleScore}/15</Chip>
-                <Chip title="피해 지수">피해 {result.damageScore}/20</Chip>
+                <Chip title="피해 지수">피해 {result.damageScore}/{result.damageScoreCap}</Chip>
               </div>
             </div>
 
@@ -179,9 +179,9 @@ export default function PartySynergyTab({ account }: { account: Account }) {
             </div>
 
             <p className="field-hint" style={{ margin: 0 }}>
-              팀 버프 후 피해 지수는 파티원 모두의 기본 키트·돌파·잠재력 버프 중 수치 효과가 등록된 것을
-              합산해 다시 계산한 값입니다. 범위 효과는 최대값으로 가정하며, 추가 공격처럼 수치화되지 않은 버프는
-              받은 버프 목록과 시너지 점수에만 반영됩니다.
+              팀 버프 후 피해 지수는 파티원 모두의 기본 키트·돌파·잠재력 버프 중 단일 확정 수치 효과가 등록된 것을
+              합산해 다시 계산한 값입니다. 범위·상한·조건부 최댓값 근사가 필요한 효과는 수치 계산에서 빼고, 받은 버프
+              목록과 시너지 점수에만 반영합니다. 추가 공격처럼 수치화되지 않은 버프도 목록과 점수에만 반영됩니다.
             </p>
 
             <p className="field-hint" style={{ margin: 0 }}>
@@ -210,7 +210,7 @@ export default function PartySynergyTab({ account }: { account: Account }) {
 
             <div className="stack" style={{ gap: 4 }}>
               <p className="field-hint" style={{ margin: 0 }}>
-                점수는 추가 능력(20점), 받을 수 있는 팀 버프(최대 32점), 돌파 파티 버프(최대 {MINDSCAPE_BUFF_CAP}점), 잠재력 파티 버프(최대 {POTENTIAL_BUFF_CAP}점), 속성/진영 겹침(15점), 역할 구성(15점), 피해 지수(최대 30점)를 합산한 뒤 100점으로 제한한 값입니다.
+                점수는 추가 능력(20점), 받을 수 있는 팀 버프(최대 32점), 돌파 파티 버프(최대 {MINDSCAPE_BUFF_CAP}점), 잠재력 파티 버프(최대 {POTENTIAL_BUFF_CAP}점), 속성/진영 겹침(15점), 역할 구성(15점), 피해 지수(이 파티 최대 {result.damageScoreCap}점)를 합산한 뒤 100점으로 제한한 값입니다.
               </p>
               <p className="field-hint" style={{ margin: 0 }}>
                 돌파 버프는 프리셋에 저장된 캐릭터 돌파 단계와 진영·속성·역할 조건을 확인해 반영합니다. 2돌이면 1돌 효과도 함께 적용합니다.
