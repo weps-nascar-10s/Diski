@@ -73,11 +73,7 @@ export function potentialSelfEffects(input: PotentialInput): { stats: Partial<Re
 
   switch (id) {
     case 'ellen': {
-      if (p >= 1 && aa) {
-        // 1단계 추가 능력: 얼음 피해를 줄 때마다 얼음 피해 +3%, 최대 10중첩.
-        add('elementDmg', 30);
-        notes.push('엘렌 잠재력 1단계: 추가 능력 얼음 피해 +3%×10중첩(+30%)');
-      }
+      if (p >= 1) notes.push('엘렌 잠재력 1단계: 추가 능력 조건 확장');
       const crit = tier(p, [16, 24, 32, 40, 48]);
       const ignore = tier(p, [3.3, 5, 6.7, 8.3, 10]);
       if (crit != null && ignore != null && aa) {

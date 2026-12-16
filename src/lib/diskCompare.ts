@@ -6,6 +6,7 @@ import { buildWithSets, characterById, statsForBuild } from './account';
 import { calcAnomaly, calcAssault, calcDanjo, calcMyeongpa, type DamageResult } from './damage';
 import { normalizeDisk } from './build';
 import { potentialSelfMods } from './data/potential';
+import { characterEffects, engineEffects } from './data/characterEffects';
 import type { MyDisk } from './account';
 import type { PartyBuffMods } from './data/partyBuffs';
 import type { DiskState, PresetBuild } from './types';
@@ -87,6 +88,33 @@ function sharedDamageInput(build: PresetBuild, mods?: PartyBuffMods) {
 }
 
 /** 프리셋의 실제 전투 스탯으로 딜러 4직군의 피해 지수를 계산한다. */
+function selfModsForBuild(build: PresetBuild): PartyBuffMods | undefined {
+  const includeConditional = build.conditional !== false;
+  const stats = statsForBuild(build);
+  const element = characterById(build.characterId)?.element ?? '';
+  const charFx = characterEffects({
+    characterId: build.characterId ?? '',
+    mindscape: build.mindscape ?? 0,
+    coreLevel: build.coreLevel ?? 6,
+    potential: build.potential ?? 0,
+    energyRegen: stats.base.energyRegen,
+    additionalAbility: build.additionalAbility !== false,
+    critRate: stats.base.critRate,
+    includeConditional,
+    element,
+    critDmg: stats.base.critDmg,
+  });
+  const engFx = engineEffects(
+    build.engineId,
+    build.engineRank ?? 1,
+    build.characterId,
+    includeConditional,
+    element,
+    stats.base.critRate,
+  );
+  return mergeMods(charFx.mods, engFx.mods);
+}
+
 export function damageForBuild(
   build: PresetBuild,
   role: string | null | undefined,
@@ -94,10 +122,13 @@ export function damageForBuild(
   partyMods?: PartyBuffMods,
 ): DealerDamage | null {
   if (!isDealerRole(role)) return null;
-  // 잠재력은 캐릭터 자신의 피해에만 붙는 저항 무시 등을 더한다. 파티 버프 수정치와 합산한다.
+  // 잠재력·캐릭터 패시브·엔진 패시브의 자체 수정치를 파티 버프와 합산한다.
   const mods = mergeMods(
-    partyMods,
-    potentialSelfMods(build.characterId, build.potential, build.additionalAbility !== false),
+    mergeMods(
+      partyMods,
+      potentialSelfMods(build.characterId, build.potential, build.additionalAbility !== false),
+    ),
+    selfModsForBuild(build),
   );
   const { stats, base } = sharedDamageInput(build, mods);
   try {
@@ -142,7 +173,7 @@ export function damageForBuild(
         skillPct: 100,
         enemyDef,
         defIncreasePct: 0,
-        defDecreasePct: 0,
+        defDecreasePct: mods?.defShredPct ?? 0,
         penRatePct: base.penRatePct,
         penFlat: base.penFlat,
         selfDmgPct: base.selfDmgPct,
@@ -151,11 +182,11 @@ export function damageForBuild(
         assaultDmgPct: 0,
         otherDmgPct: 0,
         baseResPct: 0,
-        resDownPct: 0,
-        resIgnorePct: 0,
+        resDownPct: mods?.resShredPct ?? 0,
+        resIgnorePct: mods?.resIgnorePct ?? 0,
         baseGrompyPct: 150,
-        addGrompyPct: 0,
-        receivedIncreasePct: 0,
+        addGrompyPct: mods?.stunDmgPct ?? 0,
+        receivedIncreasePct: mods?.receivedIncreasePct ?? 0,
         receivedDecreasePct: 0,
         manualTownDef: stats.base.def,
         manualCombatDef: stats.base.def,

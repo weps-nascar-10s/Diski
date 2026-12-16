@@ -51,6 +51,7 @@ interface Collector {
   defPct: number;
   defFlat: number;
   impactPct: number;
+  impactFlat: number;
   critRate: number;
   critDmg: number;
   penRate: number;
@@ -59,6 +60,7 @@ interface Collector {
   anomalyMasteryPct: number;
   anomalyProficiencyFlat: number;
   energyPct: number;
+  energyFlat: number;
   dmgPct: number;
   normalDmgPct: number;
   dazePct: number;
@@ -76,6 +78,7 @@ const emptyCollector = (): Collector => ({
   defPct: 0,
   defFlat: 0,
   impactPct: 0,
+  impactFlat: 0,
   critRate: 0,
   critDmg: 0,
   penRate: 0,
@@ -84,6 +87,7 @@ const emptyCollector = (): Collector => ({
   anomalyMasteryPct: 0,
   anomalyProficiencyFlat: 0,
   energyPct: 0,
+  energyFlat: 0,
   dmgPct: 0,
   normalDmgPct: 0,
   dazePct: 0,
@@ -104,12 +108,14 @@ const add = (target: Collector, stats: EffectStats): void => {
       case 'defPct': target.defPct += value as number; break;
       case 'defFlat': target.defFlat += value as number; break;
       case 'impactPct': target.impactPct += value as number; break;
+      case 'impactFlat': target.impactFlat += value as number; break;
       case 'critRate': target.critRate += value as number; break;
       case 'critDmg': target.critDmg += value as number; break;
       case 'penRate': target.penRate += value as number; break;
       case 'anomalyMastery': target.anomalyMasteryFlat += value as number; break;
       case 'anomalyProficiency': target.anomalyProficiencyFlat += value as number; break;
       case 'energyPct': target.energyPct += value as number; break;
+      case 'energyFlat': target.energyFlat += value as number; break;
       case 'dmgPct': target.dmgPct += value as number; break;
       case 'normalDmgPct': target.normalDmgPct += value as number; break;
       case 'dazePct': target.dazePct += value as number; break;
@@ -302,14 +308,14 @@ function finish(base: BaseStats, c: Collector, engineAtk: number): BaseStats {
     hp: floorInt((base.hp ?? 0) * (1 + c.hpPct / 100) + c.hpFlat),
     atk: floorInt(((base.atk ?? 0) + engineAtk) * (1 + c.atkPct / 100) + c.atkFlat),
     def: floorInt((base.def ?? 0) * (1 + c.defPct / 100) + c.defFlat),
-    impact: floorInt((base.impact ?? 0) * (1 + c.impactPct / 100)),
+    impact: floorInt((base.impact ?? 0) * (1 + c.impactPct / 100) + c.impactFlat),
     critRate: one((base.critRate ?? 0) + c.critRate),
     critDmg: one((base.critDmg ?? 0) + c.critDmg),
     penRate: one((base.penRate ?? 0) + c.penRate),
     penFlat: floorInt((base.penFlat ?? 0) + c.penFlat),
     anomalyMastery: floorInt(masteryBase * (1 + c.anomalyMasteryPct / 100) + c.anomalyMasteryFlat),
     anomalyProficiency: floorInt((base.anomalyProficiency ?? 0) + c.anomalyProficiencyFlat),
-    energyRegen: two((base.energyRegen ?? 0) * (1 + c.energyPct / 100)),
+    energyRegen: two((base.energyRegen ?? 0) * (1 + c.energyPct / 100) + c.energyFlat),
     sheerDmg: base.sheerDmg,
     impulsePower: base.impulsePower,
   };
@@ -324,6 +330,8 @@ function collectorFor(
   role: string,
   includeConditional: boolean,
   baseEnergyRegen: number,
+  baseCritRate: number,
+  baseCritDmg: number,
 ): Collector {
   const c = emptyCollector();
   addEngineSecondary(c, build);
@@ -345,10 +353,19 @@ function collectorFor(
     additionalAbility: build.additionalAbility !== false,
     critRate: finalCrit,
     includeConditional,
+    element,
+    critDmg: baseCritDmg + c.critDmg,
   });
   add(c, effects.stats);
   if (includeConditional) {
-    const engine = engineEffects(build.engineId, build.engineRank ?? 1, charId, includeConditional);
+    const engine = engineEffects(
+      build.engineId,
+      build.engineRank ?? 1,
+      charId,
+      includeConditional,
+      element,
+      baseCritRate + c.critRate,
+    );
     add(c, engine.stats);
   }
   return c;
@@ -425,7 +442,18 @@ export function computeTotalStats(preset: Preset): TotalStats {
   const initialCritRate = one(initialCritRaw);
 
   const baseEnergyRegen = base.energyRegen ?? 1.2;
-  const c = collectorFor(build, disks, characterId, initialCritRaw, element, role, true, baseEnergyRegen);
+  const c = collectorFor(
+    build,
+    disks,
+    characterId,
+    initialCritRaw,
+    element,
+    role,
+    true,
+    baseEnergyRegen,
+    base.critRate ?? 0,
+    base.critDmg ?? 0,
+  );
   const raw = finish(base, c, engineAtk);
 
   // 귤복복 잠재력 1단계: 초기 공격력 2800 초과 100당 충격력 +3.4(최대 +20).
@@ -435,12 +463,45 @@ export function computeTotalStats(preset: Preset): TotalStats {
     if (fufuImpactBonus > 0) raw.impact = Math.floor(raw.impact + fufuImpactBonus);
   }
 
-  const cTown = collectorFor(build, disks, characterId, initialCritRaw, element, role, false, baseEnergyRegen);
+  const cTown = collectorFor(
+    build,
+    disks,
+    characterId,
+    initialCritRaw,
+    element,
+    role,
+    false,
+    baseEnergyRegen,
+    base.critRate ?? 0,
+    base.critDmg ?? 0,
+  );
   const townRaw = finish(base, cTown, engineAtk);
 
   // 디스크를 뺀 기준값. 코어 조건은 최종 치명타 기준으로 유지한다.
-  const pre = collectorFor(build, [], characterId, initialCritRaw, element, role, true, baseEnergyRegen);
+  const pre = collectorFor(
+    build,
+    [],
+    characterId,
+    initialCritRaw,
+    element,
+    role,
+    true,
+    baseEnergyRegen,
+    base.critRate ?? 0,
+    base.critDmg ?? 0,
+  );
   const preDiskBase = finish(base, pre, engineAtk);
+
+  // 벤 핵심 패시브: 초기 방어력의 46~80%를 공격력에 더한다(최종 방어력 기준 근사).
+  let benCoreAtk = 0;
+  if (characterId === 'ben' && (build.coreLevel ?? 6) > 0) {
+    const idx = Math.max(1, Math.min(6, Math.round(build.coreLevel ?? 6))) - 1;
+    const ratio = [0.46, 0.52, 0.6, 0.66, 0.72, 0.8][idx];
+    benCoreAtk = Math.floor(raw.def * ratio);
+    raw.atk += benCoreAtk;
+    townRaw.atk += Math.floor(townRaw.def * ratio);
+    preDiskBase.atk += Math.floor(preDiskBase.def * ratio);
+  }
 
   const charFx = characterEffects({
     characterId,
@@ -450,13 +511,23 @@ export function computeTotalStats(preset: Preset): TotalStats {
     energyRegen: raw.energyRegen,
     additionalAbility: build.additionalAbility !== false,
     critRate: initialCritRaw,
+    element,
+    critDmg: raw.critDmg,
   });
-  const engFx = engineEffects(build.engineId, build.engineRank ?? 1, characterId);
+  const engFx = engineEffects(
+    build.engineId,
+    build.engineRank ?? 1,
+    characterId,
+    true,
+    element,
+    raw.critRate,
+  );
 
   const set4 = findSetEffect(build.set4Id);
   const set2 = findSetEffect(build.set2Id);
   const notes = [
     ...charFx.notes,
+    ...(benCoreAtk > 0 ? [`벤 핵심 패시브: 방어력 비례 공격력 +${benCoreAtk} (근사)`] : []),
     ...(fufuImpactBonus > 0
       ? [`귤복복 잠재력 1단계: 공격력 2800 초과분으로 충격력 +${fufuImpactBonus.toFixed(1)}`]
       : []),

@@ -1,9 +1,12 @@
 import type { BuildStatId } from '../types';
+import type { PartyBuffMods } from './partyBuffs';
 import { potentialSelfEffects } from './potential';
+import { CHARACTER_PASSIVES } from './characterPassives';
+import { ENGINE_PASSIVES, type PassiveEffectBundle, type PassiveStatEntry } from './enginePassives';
 
 /**
- * Nanoka 3.5 데이터 기준으로 확인한 캐릭터 효과.
- * 확인하지 못한 캐릭터는 자동 수치를 넣지 않는다. 프리셋의 수동 효과로 보완한다.
+ * Nanoka 3.5.2 데이터 기준으로 확인한 캐릭터·W-엔진 효과.
+ * 스탯이 아닌 메커니즘은 notes로만 안내한다.
  */
 export type EffectStats = Partial<Record<BuildStatId, number>>;
 
@@ -20,12 +23,180 @@ export interface CharacterEffectInput {
   critRate: number;
   /** 조건부(치명타 초과분 등) 효과 포함 여부. false면 마을 기준. */
   includeConditional?: boolean;
+  /** 착용 캐릭터 속성(한국어 표기). 엔진·캐릭터 속성 한정 효과를 거른다. */
+  element?: string;
+  /** 초기 치명타 피해(%). 선브링어·클라렛 핵심 패시브의 치확 환산에 쓴다. */
+  critDmg?: number;
 }
 
-export function characterEffects(input: CharacterEffectInput): { stats: EffectStats; notes: string[] } {
+const EMPTY_BUNDLE: PassiveEffectBundle = {
+  always: [],
+  conditional: [],
+  modsAlways: [],
+  modsConditional: [],
+};
+
+const STAT_LABELS: Record<string, string> = {
+  atkPct: '공격력%',
+  atkFlat: '공격력',
+  hpPct: 'HP%',
+  hpFlat: 'HP',
+  defPct: '방어력%',
+  defFlat: '방어력',
+  impactPct: '충격력%',
+  impactFlat: '충격력',
+  critRate: '치명타 확률',
+  critDmg: '치명타 피해',
+  penRate: '관통률',
+  anomalyMastery: '이상 장악력',
+  anomalyProficiency: '이상 마스터리',
+  energyPct: '에너지 자동 회복%',
+  energyFlat: '에너지 자동 회복',
+  dmgPct: '피해 증가',
+  normalDmgPct: '일반 공격 피해',
+  dazePct: '그로기 수치',
+  elementDmg: '속성 피해 보너스',
+};
+
+const MOD_LABELS: Record<keyof PartyBuffMods, string> = {
+  dmgPct: '피해 증가',
+  defShredPct: '방어력 무시',
+  resShredPct: '저항 감소',
+  resIgnorePct: '저항 무시',
+  receivedIncreasePct: '받는 피해 증가',
+  stunDmgPct: '스턴 피해 배율',
+  anomalyDmgMultPct: '이상 피해 배율',
+};
+
+const normalizeElement = (element?: string): string | undefined => {
+  if (!element) return undefined;
+  if (element === '서리') return '얼음';
+  if (element === '현묵') return '에테르';
+  return element;
+};
+
+function filterEntries<T extends { elements?: string[] }>(
+  entries: T[],
+  element: string | undefined,
+  engineMode: boolean,
+  keyOf: (entry: T) => string,
+): T[] {
+  if (!element) {
+    if (engineMode) return entries;
+    // 캐릭터 자신의 키트는 속성 표기가 카탈로그와 다를 수 있다.
+    // 같은 효과가 여러 속성으로 중복 표기된 경우(예: 얼음/불 피해 +25%) 하나만 고른다.
+    const plain: T[] = [];
+    const groups = new Map<string, T[]>();
+    for (const entry of entries) {
+      if (!entry.elements?.length) {
+        plain.push(entry);
+        continue;
+      }
+      const key = keyOf(entry);
+      const list = groups.get(key) ?? [];
+      list.push(entry);
+      groups.set(key, list);
+    }
+    for (const group of groups.values()) plain.push(group[0]);
+    return plain;
+  }
+  const normalized = normalizeElement(element);
+  if (engineMode) {
+    return entries.filter(
+      (entry) =>
+        !entry.elements?.length ||
+        entry.elements.some((candidate) => normalizeElement(candidate) === normalized),
+    );
+  }
+  const plain: T[] = [];
+  const groups = new Map<string, T[]>();
+  for (const entry of entries) {
+    if (!entry.elements?.length) {
+      plain.push(entry);
+      continue;
+    }
+    const key = keyOf(entry);
+    const list = groups.get(key) ?? [];
+    list.push(entry);
+    groups.set(key, list);
+  }
+  for (const group of groups.values()) {
+    if (group.length === 1) {
+      plain.push(group[0]);
+      continue;
+    }
+    const hit = group.find((entry) =>
+      entry.elements!.some((candidate) => normalizeElement(candidate) === normalized),
+    );
+    plain.push(hit ?? group[0]);
+  }
+  return plain;
+}
+
+function resolveBundle(
+  bundle: PassiveEffectBundle,
+  element: string | undefined,
+  includeConditional: boolean,
+  engineMode: boolean,
+): { stats: EffectStats; mods: PartyBuffMods } {
   const stats: EffectStats = {};
+  const mods: PartyBuffMods = {};
+  const statEntries: PassiveStatEntry[] = [
+    ...bundle.always,
+    ...(includeConditional ? bundle.conditional : []),
+  ];
+  for (const entry of filterEntries(statEntries, element, engineMode, (item) => item.stat)) {
+    if (!(entry.stat in STAT_LABELS)) continue;
+    const stat = entry.stat as BuildStatId;
+    stats[stat] = (stats[stat] ?? 0) + entry.value;
+  }
+  const modEntries = [...bundle.modsAlways, ...(includeConditional ? bundle.modsConditional : [])];
+  for (const entry of filterEntries(modEntries, element, engineMode, (item) => item.mod)) {
+    if (!(entry.mod in MOD_LABELS)) continue;
+    const mod = entry.mod as keyof PartyBuffMods;
+    mods[mod] = (mods[mod] ?? 0) + entry.value;
+  }
+  return { stats, mods };
+}
+
+const fmt = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, ''));
+
+function summarizeEffect(payload: { stats: EffectStats; mods: PartyBuffMods }): string {
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(payload.stats)) {
+    if (value) parts.push(`${STAT_LABELS[key] ?? key} +${fmt(value)}`);
+  }
+  for (const [key, value] of Object.entries(payload.mods)) {
+    if (value) parts.push(`${MOD_LABELS[key as keyof PartyBuffMods] ?? key} +${fmt(value)}`);
+  }
+  return [...new Set(parts)].join(', ');
+}
+
+function accumulate(target: EffectStats, source: EffectStats): void {
+  for (const [key, value] of Object.entries(source)) {
+    if (!Number.isFinite(value)) continue;
+    const stat = key as BuildStatId;
+    target[stat] = (target[stat] ?? 0) + (value as number);
+  }
+}
+
+function accumulateMods(target: PartyBuffMods, source: PartyBuffMods): void {
+  for (const [key, value] of Object.entries(source)) {
+    if (!Number.isFinite(value)) continue;
+    const mod = key as keyof PartyBuffMods;
+    target[mod] = (target[mod] ?? 0) + (value as number);
+  }
+}
+
+export function characterEffects(input: CharacterEffectInput): {
+  stats: EffectStats;
+  mods: PartyBuffMods;
+  notes: string[];
+} {
+  const stats: EffectStats = {};
+  const mods: PartyBuffMods = {};
   const notes: string[] = [];
-  const { characterId, mindscape, coreLevel, additionalAbility, critRate } = input;
+  const { characterId, mindscape, coreLevel, additionalAbility, critRate, element } = input;
   const includeConditional = input.includeConditional !== false;
 
   if (characterId === 'secillia') {
@@ -85,35 +256,88 @@ export function characterEffects(input: CharacterEffectInput): { stats: EffectSt
     }
   }
 
+  // 노르마 핵심 패시브: 초기 치확 50% 초과분 1%당 치명타 피해 증가(단계별 배율/상한).
+  if (characterId === 'norma' && coreLevel > 0 && includeConditional) {
+    const idx = Math.max(1, Math.min(6, Math.round(coreLevel))) - 1;
+    const per = [1, 1.14, 1.28, 1.42, 1.56, 1.7][idx];
+    const cap = [50, 57, 64, 71, 78, 85][idx];
+    const bonus = Math.min(cap, Math.max(0, critRate - 50) * per);
+    if (bonus > 0) {
+      stats.critDmg = (stats.critDmg ?? 0) + bonus;
+      notes.push(`노르마 핵심 패시브: 치명타 확률 50% 초과분으로 치명타 피해 +${bonus.toFixed(1)}%`);
+    }
+  }
+
+  // 선브링어·클라렛 핵심 패시브: 초기 치명타 피해 1%당 치명타 확률 +0.35%.
+  if (
+    (characterId === 'sunbringer' || characterId === 'claret') &&
+    coreLevel > 0 &&
+    includeConditional &&
+    input.critDmg != null
+  ) {
+    const bonus = Math.round(Math.max(0, input.critDmg) * 0.35 * 10) / 10;
+    if (bonus > 0) {
+      stats.critRate = (stats.critRate ?? 0) + bonus;
+      notes.push(
+        `${characterId === 'sunbringer' ? '선브링어' : '클라렛'} 핵심 패시브: 치명타 피해 ${fmt(input.critDmg)}% 기준 치명타 확률 +${fmt(bonus)}%`,
+      );
+    }
+  }
+
+  const data = CHARACTER_PASSIVES[characterId];
+  if (data) {
+    const applyBundle = (label: string, bundle: PassiveEffectBundle | undefined) => {
+      if (!bundle) return;
+      const resolved = resolveBundle(bundle, element, includeConditional, false);
+      accumulate(stats, resolved.stats);
+      accumulateMods(mods, resolved.mods);
+      const summary = summarizeEffect(resolved);
+      if (summary) notes.push(`${label}: ${summary}`);
+    };
+    const core = Math.max(0, Math.min(6, Math.round(coreLevel || 0)));
+    if (core > 0) {
+      applyBundle('핵심 패시브', data.core[core] ?? EMPTY_BUNDLE);
+    }
+    if (additionalAbility) {
+      applyBundle('추가 능력', data.additional);
+    }
+    const ms = Math.max(0, Math.min(6, Math.round(mindscape || 0)));
+    for (let i = 0; i < ms; i++) {
+      applyBundle(`돌파 ${i + 1}`, data.mindscapes[i] ?? EMPTY_BUNDLE);
+    }
+  }
+
   const potential = potentialSelfEffects({
     characterId,
     potential: input.potential,
     additionalAbility,
     energyRegen: input.energyRegen,
   });
-  for (const [key, value] of Object.entries(potential.stats)) {
-    const stat = key as BuildStatId;
-    stats[stat] = (stats[stat] ?? 0) + (value as number);
-  }
+  accumulate(stats, potential.stats as EffectStats);
   notes.push(...potential.notes);
 
-  return { stats, notes };
+  return { stats, mods, notes };
 }
 
 /**
- * W-엔진 패시브 중 총스탯에 직접 닿는 효과.
- * 14167은 2스택 기준이다. 조건부 효과는 기본 발동으로 계산한다.
+ * W-엔진 패시브 중 총스탯·자체 피해 수정치에 직접 닿는 효과.
+ * 14167/14130/14138은 기존 수동 구현을 유지한다.
+ * 13021은 치명타 확률 100% 초과분을 동적으로 계산한다.
  */
 export function engineEffects(
   engineId: string | null | undefined,
   rank: number,
   characterId: string | undefined,
   includeConditional: boolean = true,
-): { stats: EffectStats; notes: string[] } {
+  element: string = '',
+  critRate: number = 0,
+): { stats: EffectStats; mods: PartyBuffMods; notes: string[] } {
   const stats: EffectStats = {};
+  const mods: PartyBuffMods = {};
   const notes: string[] = [];
-  if (!engineId) return { stats, notes };
+  if (!engineId) return { stats, mods, notes };
   const r = Math.max(1, Math.min(5, Math.round(rank || 1)));
+  const legacyStats = ['14130', '14138'].includes(engineId) || (engineId === '14167' && characterId === 'secillia');
 
   if (engineId === '14167' && characterId === 'secillia') {
     const atkPct = [10, 11.5, 13, 14.5, 16][r - 1];
@@ -127,9 +351,15 @@ export function engineEffects(
   }
 
   if (engineId === '14130') {
-    const critRate = [20, 23, 26, 29, 32][r - 1];
-    stats.critRate = (stats.critRate ?? 0) + critRate;
-    notes.push(`소란한 총성과 화염 ${r}재: 치명타 확률 +${critRate}%`);
+    const critRateValue = [20, 23, 26, 29, 32][r - 1];
+    stats.critRate = (stats.critRate ?? 0) + critRateValue;
+    const defShred = [30, 34.4, 39, 43.4, 48][r - 1];
+    if (includeConditional) {
+      mods.defShredPct = (mods.defShredPct ?? 0) + defShred;
+      notes.push(`소란한 총성과 화염 ${r}재: 치명타 확률 +${critRateValue}%, 방어력 무시 +${defShred}%(2스택)`);
+    } else {
+      notes.push(`소란한 총성과 화염 ${r}재: 치명타 확률 +${critRateValue}%`);
+    }
   }
 
   if (engineId === '14138') {
@@ -150,5 +380,33 @@ export function engineEffects(
     }
   }
 
-  return { stats, notes };
+  const data = ENGINE_PASSIVES[engineId];
+  if (data) {
+    const bundle = data.ranks[r - 1] ?? data.ranks[0];
+    if (legacyStats) {
+      // 기존 수동 스탯과 중복되지 않게 수정치만 합산한다. 14130 수정치는 위에서 이미 넣었다.
+      if (engineId !== '14130') {
+        const resolved = resolveBundle(bundle, element, includeConditional, true);
+        accumulateMods(mods, resolved.mods);
+      }
+    } else {
+      const resolved = resolveBundle(bundle, element, includeConditional, true);
+      accumulate(stats, resolved.stats);
+      accumulateMods(mods, resolved.mods);
+      const summary = summarizeEffect(resolved);
+      if (summary) notes.push(`${data.name} ${r}재: ${summary}`);
+    }
+  }
+
+  if (engineId === '13021' && includeConditional && critRate > 100) {
+    const per = [0.48, 0.56, 0.64, 0.72, 0.8][r - 1];
+    const cap = [24, 28, 32, 36, 40][r - 1];
+    const bonus = Math.min(cap, (critRate - 100) * per);
+    if (bonus > 0) {
+      stats.dmgPct = (stats.dmgPct ?? 0) + bonus;
+      notes.push(`블러드메로우 코퍼 ${r}재: 치명타 확률 100% 초과분으로 피해 +${bonus.toFixed(1)}%`);
+    }
+  }
+
+  return { stats, mods, notes };
 }
