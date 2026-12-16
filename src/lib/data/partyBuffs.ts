@@ -1,5 +1,6 @@
-// 캐릭터가 파티원에게 주는 팀 버프(기본 키트 기준).
+// 캐릭터가 파티원에게 주는 팀 버프(기본 키트 + 돌파 효과 기준).
 // value는 시너지 점수에 쓰는 가중치다. stats는 이득을 보는 스탯 묶음이다.
+// 돌파 효과는 ZZZLore(3.4까지), Gachabase·Icy Veins(3.5 베타/카프카)에서 2026-12-16 확인했다.
 
 export type BuffGate =
   | { type: 'none' }
@@ -8,13 +9,37 @@ export type BuffGate =
   | { type: 'attribute' }
   | { type: 'or'; gates: BuffGate[] };
 
+export interface PartyBuffMods {
+  /** 피해 증가(%) */
+  dmgPct?: number;
+  /** 적 방어력 감소(%) */
+  defShredPct?: number;
+  /** 적 속성 저항 감소(%) */
+  resShredPct?: number;
+  /** 적 속성 저항 무시(%) */
+  resIgnorePct?: number;
+  /** 적이 받는 피해 증가(%) */
+  receivedIncreasePct?: number;
+  /** 스턴 피해 배율 증가(%)p. 그로기 기본 150%에 더한다. */
+  stunDmgPct?: number;
+  /** 이상 피해 배율 증가(%). 디스오더 등 이상 피해 근사에 쓴다. */
+  anomalyDmgMultPct?: number;
+}
+
 export interface PartyBuff {
   name: string;
-  kind: 'core' | 'additional';
+  kind: 'core' | 'additional' | 'mindscape';
+  /** 돌파 버프를 얻는 최소 돌파 단계(1~6). */
+  mindscape?: number;
   gate: BuffGate;
   value: number;
   stats: string[];
+  /** 이 속성의 공격자만 받는다. 비어 있으면 모든 속성. */
+  elements?: string[];
+  /** 이 역할의 캐릭터만 받는다. 비어 있으면 모든 역할. */
+  roles?: string[];
   effects?: Partial<Record<import('../types').BuildStatId, number>>;
+  mods?: PartyBuffMods;
   note: string;
 }
 
@@ -193,4 +218,175 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   'anby': [],
   'belina': [],
   'starlight-billy': [],
+};
+
+// 돌파(마인드스케이프)로 얻는 파티 버프·약화·협동 공격.
+// 적중·상태 유지 같은 조건은 기본 키트 버프와 같이 발동 상태로 계산한다.
+export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
+  alice: [
+    { name: '적 방어력 -20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { defShredPct: 20 }, note: 'M1: 어설트 적중 시 30초' },
+    { name: '어설트/물리 디스오더 피해 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['anomaly'], effects: { dmgPct: 15 }, note: 'M2: 아군 어설트 피해와 물리 이상 디스오더 피해' },
+    { name: '승리 상태 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 적중 시 앨리스 추가 공격' },
+  ],
+  anton: [
+    { name: '치명타 확률 +10%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 10, stats: ['universal'], effects: { critRate: 10 }, note: 'M4: 콤보/궁극기 후 12초' },
+  ],
+  astra: [
+    { name: '적 모든 속성 저항 -18%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resShredPct: 18 }, note: 'M1: 6%×3중첩, 30초' },
+    { name: '공격력 버프 +19%p', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], effects: { atkPct: 19 }, note: 'M2: 공격력 +35%→+54%, 상한 +400' },
+    { name: '특성별 퀵 어시스트 강화', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M4: 강공 추가 피해·이상 축적·격파 그로기 강화' },
+  ],
+  'ban-yak': [
+    { name: '적 불 저항 -10%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 8, stats: ['universal'], elements: ['불'], mods: { resShredPct: 10 }, note: 'M1: 불 속성 피해만, 30초' },
+  ],
+  burnice: [
+    { name: '관통률 +20%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { penRate: 20 }, note: 'M2: 열침투 5중첩 시 아군 공격' },
+  ],
+  caesar: [
+    { name: '적 속성 피해 저항 -15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 12, stats: ['universal'], mods: { resShredPct: 15 }, note: 'M1: 방패 주변 5m' },
+    { name: '방패 주인 공격력 +500', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 10, stats: ['atk', 'universal'], effects: { atkFlat: 500 }, note: 'M2: 기존 +1000을 150%로' },
+  ],
+  secillia: [
+    { name: '모든 속성 저항 무시 +15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resIgnorePct: 15 }, note: 'M1: 아군 전체, 추가 협동 공격 포함' },
+    { name: '피해량 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { dmgPct: 15 }, note: 'M2: 버프 상태 중 아군 전체' },
+    { name: '팀 공격력 보너스 +35%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], effects: { atkFlat: 420 }, note: 'M2: 코어 팀 공격력 보너스 +35%(최대 +420 가정)' },
+    { name: '궁극기 후 피해량 +30%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 16, stats: ['universal'], effects: { dmgPct: 30 }, note: 'M4: 50초' },
+    { name: '합창 상태 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 10, stats: ['universal'], note: 'M6: 아군 공격 시 바람 피해 450% 추가' },
+  ],
+  sicia: [
+    { name: '전기 저항 무시 +5%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 6, stats: ['universal'], elements: ['전기'], mods: { resIgnorePct: 5 }, note: 'M1: 아군 전체' },
+    { name: '부식골 추가 발동', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 공격 시 추가 부식골' },
+  ],
+  corin: [
+    { name: '적 물리 저항 -10%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 8, stats: ['universal'], elements: ['물리'], mods: { resShredPct: 10 }, note: 'M2: 0.5%×20중첩, 5초' },
+  ],
+  dialyn: [
+    { name: '모든 속성 저항 무시 +15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resIgnorePct: 15 }, note: 'M1: 압도적 긍정 상태' },
+    { name: '피해량 +15% / 스턴 피해 배율 +20%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 20, stats: ['universal'], effects: { dmgPct: 15 }, mods: { stunDmgPct: 20 }, note: 'M2: 악성 불만 대상' },
+    { name: '애프터톤 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 궁극기 후 추가 공격' },
+  ],
+  grace: [
+    { name: '적 전기 저항 -8.5%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 8, stats: ['universal'], elements: ['전기'], mods: { resShredPct: 8.5 }, note: 'M2: 8초' },
+  ],
+  jane: [
+    { name: '방어력 무시 +15% / 어설트 치명타 피해 +50%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 16, stats: ['universal'], mods: { defShredPct: 15 }, note: 'M2: 물린 상처 대상' },
+    { name: '이상 피해 +18%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 14, stats: ['anomaly'], effects: { dmgPct: 18 }, note: 'M4: 아군 어설트/디스오더 발동 후 15초' },
+    { name: '추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 어설트 치명타 시 제인 추가 공격' },
+  ],
+  jufufu: [
+    { name: '스턴 피해 배율 +35%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { stunDmgPct: 35 }, note: 'M1: 스턴 적에게 체인 공격 적중, 30초' },
+    { name: '치명타 피해 +22%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 14, stats: ['universal'], effects: { critDmg: 22 }, note: 'M2: 호랑이 포효 상태' },
+  ],
+  kafka: [
+    { name: '디스오더 피해 +25%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['anomaly'], mods: { anomalyDmgMultPct: 25 }, note: 'M1: 아군 전체 디스오더 피해' },
+    { name: '라이트닝 서지 추가 발동', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M4: 아군 체인 공격 시 디스오더 피해 60% 추가' },
+  ],
+  lighter: [
+    { name: '얼음/불 저항 -10% 추가', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 8, stats: ['universal'], elements: ['얼음', '불'], mods: { resShredPct: 10 }, note: 'M1: 붕괴 효과 강화(스턴 +5초 포함)' },
+    { name: '스턴 피해 배율 +25%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], mods: { stunDmgPct: 25 }, note: 'M2: 붕괴 적 스턴 피해 배율 +25%' },
+    { name: '얼음·불 피해 증가 120%로 상향', kind: 'mindscape', mindscape: 2, gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }] }, value: 10, stats: ['universal'], elements: ['얼음', '불'], effects: { elementDmg: 15 }, note: 'M2: 엘레이션 피해 증가 120%, 최대 75%→90%' },
+  ],
+  lucia: [
+    { name: '관입 피해 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { dmgPct: 15 }, note: 'M2: 다크브레이커 상태, 에테르 베일: 샘물 안' },
+  ],
+  lucy: [
+    { name: '치명타 피해 +10%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 10, stats: ['universal'], effects: { critDmg: 10 }, note: 'M4: 응원 상태 아군' },
+    { name: '멧돼지 추가 폭발', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 EX Special 시 추가 폭발 및 응원 연장' },
+  ],
+  miyabi: [
+    { name: '이상 축적 효율 +20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 8, stats: ['anomaly'], note: 'M1: 서리 연소 제거 시 아군 전체 10초' },
+  ],
+  'nangong-wu': [
+    { name: '적 모든 속성 저항 -18%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resShredPct: 18 }, note: 'M1: 40초' },
+    { name: '스턴 피해 배율 +30%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], mods: { stunDmgPct: 30 }, note: 'M2: 추가 능력 스턴 배율 상향' },
+  ],
+  nicole: [
+    { name: '치명타 확률 +15%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { critRate: 15 }, note: 'M6: 에너지 장 적중 시 1.5%×10중첩, 12초' },
+  ],
+  norma: [
+    { name: '적 모든 속성 저항 -15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 12, stats: ['universal'], mods: { resShredPct: 15 }, note: 'M1: 15초' },
+    { name: '스턴 피해 배율 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['명파'] }, { type: 'faction' }] }, value: 8, stats: ['universal'], mods: { stunDmgPct: 15 }, note: 'M2: 테크 디바이드 스턴 배율 6%로 증가' },
+    { name: '미사일 폭격 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 10, stats: ['universal'], note: 'M6: 아군 스턴 시 6초간 폭격' },
+  ],
+  orphie: [
+    { name: '피해량 +20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], effects: { dmgPct: 20 }, note: 'M1: 제로인 에이전트' },
+  ],
+  'pan-yinhu': [
+    { name: '피해량 +10%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['universal'], effects: { dmgPct: 10 }, note: 'M1: 기력 고갈 대상' },
+  ],
+  promia: [
+    { name: '방어력 무시 +20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['anomaly'], mods: { defShredPct: 20 }, note: 'M1: 죄책감 대상, 아군 Abloom 시' },
+  ],
+  pulchra: [
+    { name: '속박 함정 모든 피해 +30%', kind: 'mindscape', mindscape: 6, gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }, { type: 'roles', roles: ['명파'] }] }, value: 20, stats: ['universal'], mods: { receivedIncreasePct: 30 }, note: 'M6: 추가 공격 외 모든 피해에도 적용' },
+  ],
+  qingyi: [
+    { name: '적 방어력 -15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 12, stats: ['universal'], mods: { defShredPct: 15 }, note: 'M1: EX 기본 공격 적중 시 15초' },
+    { name: '스턴 피해 배율 +28%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], mods: { stunDmgPct: 28 }, note: 'M2: 토벌 스택 배율 135%로 증가' },
+    { name: '적 속성 피해 저항 -20%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resShredPct: 20 }, note: 'M6: 15초' },
+  ],
+  remiel: [
+    { name: '이상 피해 +10%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['anomaly'], effects: { dmgPct: 10 }, note: 'M1: 위상 흐름 상태, 다른 아군 전체' },
+    { name: '방어력 무시 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['anomaly'], mods: { defShredPct: 15 }, note: 'M2: 각성 대상, 이상 캐릭터 공격' },
+  ],
+  rina: [
+    { name: '관통률 버프 130%로 증가', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['universal'], effects: { penRate: 9 }, note: 'M1: 기존 30% 기준 +9%p, 지속 +5.5초' },
+    { name: '전기 피해 +15%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 12, stats: ['universal'], elements: ['전기'], effects: { elementDmg: 15 }, note: 'M6: 8초' },
+  ],
+  robin: [
+    { name: '방어력 무시 +20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 16, stats: ['universal'], mods: { defShredPct: 20 }, note: 'M1: 액센트 비트 소모 시 80초' },
+    { name: '모든 속성 저항 무시 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resIgnorePct: 15 }, note: 'M2: 추가 공격 후 20초' },
+    { name: '예리 피해 +15%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 10, stats: ['universal'], roles: ['단조'], effects: { dmgPct: 15 }, note: 'M6: 가디언 아리아 적용 단조 캐릭터' },
+  ],
+  roxy: [
+    { name: '적 모든 속성 저항 -15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resShredPct: 15 }, note: 'M1: 50초' },
+    { name: '스턴 피해 배율 +30%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { stunDmgPct: 30 }, note: 'M2: EX Special 적중 시 스턴 종료까지' },
+  ],
+  seed: [
+    { name: '방어력 무시 +20%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { defShredPct: 20 }, note: 'M2: 포위 상태 아군' },
+  ],
+  seth: [
+    { name: '이상 마스터리 버프 지속 +10초', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 5, stats: ['anomaly'], note: 'M1: 보호막 종료 후 지속' },
+  ],
+  soukaku: [
+    { name: '버프 지속 시간 +8초', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 5, stats: ['universal'], note: 'M1: 깃발/추가 능력 지속' },
+    { name: '적 얼음 저항 -10%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 8, stats: ['universal'], elements: ['얼음'], mods: { resShredPct: 10 }, note: 'M4: 깃발 적중 시 8초' },
+  ],
+  sunbringer: [
+    { name: 'Maim/엠버마크 축적 +35%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 10, stats: ['universal'], note: 'M2: 아군 Maim 피해·엠버마크 축적' },
+  ],
+  suna: [
+    { name: '적 방어력 -21%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 15, stats: ['universal'], mods: { defShredPct: 21 }, note: 'M1: 고양이 시선 7%×3중첩, 40초' },
+    { name: '공격력 +10%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { atkPct: 10 }, note: 'M2: 에테르 베일 안 아군 전체' },
+    { name: '피해량 +18%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 16, stats: ['universal'], effects: { dmgPct: 18 }, note: 'M4: 궁극기 후 60초' },
+    { name: '고양이 시선 피해 +50%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 12, stats: ['universal'], note: 'M6: 집중 창작 상태' },
+  ],
+  trigger: [
+    { name: '스턴 피해 배율 +20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 12, stats: ['universal'], mods: { stunDmgPct: 20 }, note: 'M1: 코어 패시브 추가' },
+    { name: '치명타 피해 +24%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 16, stats: ['universal'], effects: { critDmg: 24 }, note: 'M2: 헌터의 시선 6%×4중첩, 10초' },
+    { name: '협조 지원 추가 공격', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M4: 아군 기본 공격 시 추가 피해/그로기' },
+  ],
+  belina: [
+    { name: '바람 저항 무시 +20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['universal'], elements: ['바람'], mods: { resIgnorePct: 20 }, note: 'M1: 아군 윈드스웹 피해' },
+    { name: '윈드스웹/보텍스 피해 증가 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], note: 'M2: 추가 능력 피해 증가 효과 상향' },
+  ],
+  vivian: [
+    { name: '이상/디스오더 피해 +16%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['anomaly'], effects: { dmgPct: 16 }, note: 'M1: 예언 상태 적이 받는 피해' },
+  ],
+  yanagi: [
+    { name: '관통률 +16%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { penRate: 16 }, note: 'M4: 노출 상태 적 공격 시 15초' },
+  ],
+  yixuan: [
+    { name: '천둥 추가 공격', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M1: 아군 적중 시 추가 번개(6초마다)' },
+  ],
+  yuzuha: [
+    { name: '적 모든 속성 저항 -10%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['universal'], mods: { resShredPct: 10 }, note: 'M1: 달콤한 겁 상태' },
+    { name: '이상/디스오더 피해 버프 +6%p', kind: 'mindscape', mindscape: 1, gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] }, value: 8, stats: ['anomaly'], effects: { dmgPct: 6 }, note: 'M1: 추가 능력 버프 130%로 증가' },
+    { name: '피해량 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 16, stats: ['universal'], effects: { dmgPct: 15 }, note: 'M2: 40초, 이상 축적 +15% 포함' },
+    { name: '디스오더 피해 배율 +315%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 20, stats: ['anomaly'], mods: { anomalyDmgMultPct: 315 }, note: 'M6: 강력한 포탄 적중 시 105%×3중첩, 40초' },
+  ],
+  zhao: [
+    { name: '모든 속성 저항 무시 +15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resIgnorePct: 15 }, note: 'M1: 교대 후 50초' },
+    { name: '공격력 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 14, stats: ['universal'], effects: { atkPct: 15 }, note: 'M2: 체력 회복 시 다른 아군 50초' },
+  ],
 };

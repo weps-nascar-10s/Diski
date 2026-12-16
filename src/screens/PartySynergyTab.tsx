@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Button, Card, Chip, EmptyState, Field } from '../components/ui';
 import { characterById, type Account, type AccountPreset } from '../lib/account';
-import { computeSynergy, type SynergyResult } from '../lib/partySynergy';
+import { computeSynergy, MINDSCAPE_BUFF_CAP, type SynergyResult } from '../lib/partySynergy';
 import { PARTY_BUFFS } from '../lib/data/partyBuffs';
 
 const NUM = (v: number) => Math.round(v).toLocaleString('ko-KR');
@@ -96,6 +96,7 @@ export default function PartySynergyTab({ account }: { account: Account }) {
               <div className="chip-row">
                 <Chip tone="ok" title="추가 능력 발동 수">추가 능력 {result.activeCount}/3</Chip>
                 <Chip title="받을 수 있는 팀 버프">버프 {result.buffScore}</Chip>
+                <Chip title="돌파로 얻는 파티 버프">돌파 버프 {result.mindscapeBuffScore}/{MINDSCAPE_BUFF_CAP}</Chip>
                 <Chip title="속성/진영 겹침">겹침 {result.overlapScore}/15</Chip>
                 <Chip title="역할 구성">역할 {result.roleScore}/15</Chip>
                 <Chip title="피해 지수">피해 {result.damageScore}/20</Chip>
@@ -139,11 +140,19 @@ export default function PartySynergyTab({ account }: { account: Account }) {
                   {n}
                 </p>
               ))}
+              {result.mindscapeNotes.map((n, i) => (
+                <p key={`ms-${i}`} className="field-hint" style={{ margin: 0 }}>
+                  돌파 버프 반영: {n}
+                </p>
+              ))}
             </div>
 
             <div className="stack" style={{ gap: 4 }}>
               <p className="field-hint" style={{ margin: 0 }}>
-                점수는 추가 능력(20점), 받을 수 있는 팀 버프(최대 32점), 속성/진영 겹침(15점), 역할 구성(15점), 피해 지수(최대 30점)를 합산한 값입니다.
+                점수는 추가 능력(20점), 받을 수 있는 팀 버프(최대 32점), 돌파 파티 버프(최대 {MINDSCAPE_BUFF_CAP}점), 속성/진영 겹침(15점), 역할 구성(15점), 피해 지수(최대 30점)를 합산한 뒤 100점으로 제한한 값입니다.
+              </p>
+              <p className="field-hint" style={{ margin: 0 }}>
+                돌파 버프는 프리셋에 저장된 캐릭터 돌파 단계와 진영·속성·역할 조건을 확인해 반영합니다.
               </p>
               <p className="field-hint" style={{ margin: 0 }}>
                 버프 점수는 버프가 존재하는지보다 다른 파티원이 그 버프를 받을 수 있는지에 더 큰 가중치를 둡니다.

@@ -6,6 +6,7 @@ import { buildWithSets, characterById, statsForBuild } from './account';
 import { calcAnomaly, calcAssault, calcDanjo, calcMyeongpa, type DamageResult } from './damage';
 import { normalizeDisk } from './build';
 import type { MyDisk } from './account';
+import type { PartyBuffMods } from './data/partyBuffs';
 import type { DiskState, PresetBuild } from './types';
 
 export const DEALER_ROLES = ['단조', '강공', '명파', '이상'] as const;
@@ -25,8 +26,10 @@ export interface DealerDamage {
   result: DamageResult;
 }
 
-function sharedDamageInput(build: PresetBuild) {
+function sharedDamageInput(build: PresetBuild, mods?: PartyBuffMods) {
   const stats = statsForBuild(build);
+  const modDmg = mods?.dmgPct ?? 0;
+  const modResIgnore = mods?.resIgnorePct ?? 0;
   return {
     stats,
     base: {
@@ -47,20 +50,20 @@ function sharedDamageInput(build: PresetBuild) {
       gimmickCritDmgPct: 0,
       enemyDef: 952.8,
       defIncreasePct: 0,
-      defDecreasePct: 0,
+      defDecreasePct: mods?.defShredPct ?? 0,
       penRatePct: stats.base.penRate,
       penFlat: stats.base.penFlat,
-      selfDmgPct: stats.offense.dmgPct + stats.offense.elementDmg,
+      selfDmgPct: stats.offense.dmgPct + stats.offense.elementDmg + modDmg,
       support1DmgPct: 0,
       support2DmgPct: 0,
       assaultDmgPct: 0,
       otherDmgPct: 0,
       baseResPct: 0,
-      resDownPct: 0,
-      resIgnorePct: 0,
+      resDownPct: mods?.resShredPct ?? 0,
+      resIgnorePct: modResIgnore,
       baseGrompyPct: 150,
-      addGrompyPct: 0,
-      receivedIncreasePct: 0,
+      addGrompyPct: mods?.stunDmgPct ?? 0,
+      receivedIncreasePct: mods?.receivedIncreasePct ?? 0,
       receivedDecreasePct: 0,
       manualTownAtk: stats.base.atk,
       manualCombatAtk: stats.base.atk,
@@ -73,9 +76,10 @@ export function damageForBuild(
   build: PresetBuild,
   role: string | null | undefined,
   enemyDef = 952.8,
+  mods?: PartyBuffMods,
 ): DealerDamage | null {
   if (!isDealerRole(role)) return null;
-  const { stats, base } = sharedDamageInput(build);
+  const { stats, base } = sharedDamageInput(build, mods);
   try {
     if (role === '강공') {
       const result = calcAssault({ ...base, enemyDef });
@@ -141,13 +145,13 @@ export function damageForBuild(
     const result = calcAnomaly({
       ...base,
       enemyDef,
-      anomalyDmgMult: 1,
       assaultResDownPct: 0,
       baseMastery: stats.base.anomalyProficiency,
       selfMastery: 0,
       partyMastery: 0,
       assaultMastery: 0,
       anomalyCoefPct: 635,
+      anomalyDmgMult: 1 + (mods?.anomalyDmgMultPct ?? 0) / 100,
       additionalMultiplier: 1,
       level: 60,
       lumenEnabled: false,

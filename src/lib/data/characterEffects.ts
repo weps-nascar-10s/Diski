@@ -31,7 +31,7 @@ export function characterEffects(input: CharacterEffectInput): { stats: EffectSt
     const CORE_CAP = [585, 665, 750, 835, 915, 1000];
     if (coreLevel > 0) {
       const idx = Math.max(1, Math.min(6, Math.round(coreLevel))) - 1;
-      const mult = mindscape >= 1 ? 1.3 : 1;
+      const mult = mindscape >= 2 ? 1.35 : 1;
       const baseFlat = CORE_BASE[idx] * mult;
       stats.atkFlat = (stats.atkFlat ?? 0) + baseFlat;
       if (includeConditional) {
@@ -40,13 +40,13 @@ export function characterEffects(input: CharacterEffectInput): { stats: EffectSt
         stats.atkFlat = (stats.atkFlat ?? 0) + excess;
         notes.push(
           `세실리아 코어 패시브: 고정 공격력 +${(baseFlat + excess).toFixed(1)}${
-            mindscape >= 1 ? ' (1돌 팀 공격력 +30% 반영)' : ''
+            mindscape >= 2 ? ' (2돌 팀 공격력 +35% 반영)' : ''
           }`,
         );
       } else {
         notes.push(
           `세실리아 코어 패시브: 고정 공격력 +${baseFlat.toFixed(1)}${
-            mindscape >= 1 ? ' (1돌 팀 공격력 +30% 반영)' : ''
+            mindscape >= 2 ? ' (2돌 팀 공격력 +35% 반영)' : ''
           }`,
         );
       }
@@ -57,8 +57,8 @@ export function characterEffects(input: CharacterEffectInput): { stats: EffectSt
       stats.anomalyMastery = (stats.anomalyMastery ?? 0) + mastery;
       if (mastery > 0) notes.push(`세실리아 추가 능력: 이상 장악력 +${mastery.toFixed(1)}`);
     }
-    // 1돌: 받는 피해 증가는 총스탯에 넣지 않고 피해 계산용 메모만 남긴다.
-    if (mindscape >= 1) notes.push('세실리아 1돌: 피해 증가 15%는 총스탯 밖 피해 계산에 포함하세요.');
+    // 1돌: 아군 모든 속성 저항 무시는 총스탯이 아니라 시너지 계산에서 다룬다.
+    if (mindscape >= 1) notes.push('세실리아 1돌: 아군 모든 속성 저항 무시 15%는 파티 시너지 계산에 반영합니다.');
   }
 
   if (characterId === 'zero-anby') {

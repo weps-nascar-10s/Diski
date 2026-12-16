@@ -3,7 +3,7 @@
 
 import { characterById } from './account';
 import { damageForBuild, isDealerRole, roleOfPreset } from './diskCompare';
-import { PARTY_BUFFS, type BuffGate } from './data/partyBuffs';
+import { MINDSCAPE_PARTY_BUFFS, PARTY_BUFFS, type BuffGate, type PartyBuff } from './data/partyBuffs';
 import { scalingOf } from './data/characterScaling';
 import type { Account, AccountPreset } from './account';
 import type { PresetBuild, BuildStatId } from './types';
@@ -23,13 +23,22 @@ export interface SynergyResult {
   score: number;
   abilityScore: number;
   buffScore: number;
+  /** 돌파로 얻는 파티 버프 점수. */
+  mindscapeBuffScore: number;
   overlapScore: number;
   roleScore: number;
   damageScore: number;
   activeCount: number;
   members: SynergyMember[];
+  /** 실제로 반영된 돌파 버프 목록. */
+  mindscapeNotes: string[];
   notes: string[];
 }
+
+/** 돌파 파티 버프 점수의 상한. */
+export const MINDSCAPE_BUFF_CAP = 32;
+/** 돌파 버프 원점수를 최종 점수에 반영하는 배율. */
+const MINDSCAPE_BUFF_SCALE = 0.5;
 
 const ATTRIBUTE_BASE: Record<string, string> = {
   '서리': '얼음',
@@ -59,6 +68,23 @@ const ROLE_REQUIREMENT: Record<string, string> = {
   'zhu-yuan': '지원',
   'jane': '강공',
 };
+
+function baseBuffsFor(characterId: string): PartyBuff[] {
+  return (PARTY_BUFFS[characterId] ?? []).filter((buff) => buff.kind !== 'mindscape');
+}
+
+function mindscapeBuffsFor(characterId: string): PartyBuff[] {
+  return MINDSCAPE_PARTY_BUFFS[characterId] ?? [];
+}
+
+function buffMatchesTarget(
+  buff: PartyBuff,
+  character: { element: string; role: string } | null | undefined,
+): boolean {
+  if (buff.elements && (!character || !buff.elements.includes(character.element))) return false;
+  if (buff.roles && (!character || !buff.roles.includes(character.role))) return false;
+  return true;
+}
 
 function isActive(memberPreset: AccountPreset | null, all: (AccountPreset | null)[]): boolean {
   if (!memberPreset) return false;
@@ -107,9 +133,11 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   const activeCount = activeFlags.filter(Boolean).length;
   const abilityScore = Math.round((activeCount / 3) * 20);
 
-  const hasBuffs = presets.some((p) => !!p && (PARTY_BUFFS[p.characterId] ?? []).length > 0);
+  const hasBuffs = presets.some((p) => !!p && baseBuffsFor(p.characterId).length > 0);
   // 받을 수 있는 팀 버프 점수. 버프를 받는 파티원이 실제로 이득을 보는지 확인한다.
-  let buffPoints = 0;
+  let baseBuffPoints = 0;
+  let mindscapeBuffPoints = 0;
+  const mindscapeApplied = new Map<string, Set<string>>();
   const memberCount = presets.filter(Boolean).length;
   const scalingMap = new Map<string, string[]>();
   for (const p of presets) {
@@ -119,26 +147,45 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   }
   for (const preset of presets) {
     if (!preset) continue;
-    let buffs = PARTY_BUFFS[preset.characterId] ?? [];
+    let buffs = baseBuffsFor(preset.characterId);
     const ch = characterById(preset.characterId);
     if (buffs.length === 0 && (ch?.role === '지원' || ch?.role === '방어')) {
-      buffs = [{ name: '지원 버프', kind: 'core', gate: { type: 'none' }, value: 8, stats: ['universal'], note: '역할 기반 추정' }];
+      buffs = [
+        {
+          name: '지원 버프',
+          kind: 'core',
+          gate: { type: 'none' },
+          value: 8,
+          stats: ['universal'],
+          note: '역할 기반 추정',
+        },
+      ];
     }
-    for (const buff of buffs) {
-      if (buff.kind === 'additional' && !gateMet(buff.gate, preset.characterId, presets)) continue;
+    const mindscape = preset.build.mindscape ?? 0;
+    const allBuffs = [
+      ...buffs,
+      ...mindscapeBuffsFor(preset.characterId).filter((buff) => mindscape >= (buff.mindscape ?? 1)),
+    ];
+    for (const buff of allBuffs) {
+      if (buff.gate.type !== 'none' && !gateMet(buff.gate, preset.characterId, presets)) continue;
       if (memberCount < 2) continue;
       // 이 버프를 받는 다른 파티원 중 이득을 보는 사람이 있는지 확인한다.
-      const beneficiaryList = presets.filter(
-        (p): p is AccountPreset =>
-          !!p &&
-          p.characterId !== preset.characterId &&
-          (buff.stats.includes('universal') ||
-            (scalingMap.get(p.characterId) ?? []).some((s) => buff.stats.includes(s))),
-      );
+      const beneficiaryList = presets.filter((p): p is AccountPreset => {
+        if (!p || p.characterId === preset.characterId) return false;
+        if (!buffMatchesTarget(buff, characterById(p.characterId))) return false;
+        return (
+          buff.stats.includes('universal') ||
+          (scalingMap.get(p.characterId) ?? []).some((s) => buff.stats.includes(s))
+        );
+      });
       const beneficiaries = beneficiaryList.length;
+      const hasEffect =
+        (!!buff.effects && Object.keys(buff.effects).length > 0) ||
+        (!!buff.mods && Object.keys(buff.mods).length > 0);
+      let points = 0;
       // 효과가 정의된 버프는 현재 스탯 기준으로 피해 변화를 다시 계산한다.
-      if (buff.effects && Object.keys(buff.effects).length > 0 && beneficiaries > 0) {
-        const effectBuffs: PresetBuff[] = Object.entries(buff.effects).map(([stat, value], idx) => ({
+      if (hasEffect && beneficiaries > 0) {
+        const effectBuffs: PresetBuff[] = Object.entries(buff.effects ?? {}).map(([stat, value], idx) => ({
           id: `party-${preset.characterId}-${idx}`,
           label: buff.name,
           stat: stat as BuildStatId,
@@ -149,11 +196,10 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
           const role = characterById(bp.characterId)?.role ?? '';
           const baseline = damageForBuild(bp.build, role);
           if (!baseline) continue;
-          const modifiedBuild: PresetBuild = {
-            ...bp.build,
-            buffs: [...(bp.build.buffs ?? []), ...effectBuffs],
-          };
-          const modified = damageForBuild(modifiedBuild, role);
+          const modifiedBuild: PresetBuild = effectBuffs.length
+            ? { ...bp.build, buffs: [...(bp.build.buffs ?? []), ...effectBuffs] }
+            : bp.build;
+          const modified = damageForBuild(modifiedBuild, role, 952.8, buff.mods);
           if (!modified || baseline.raw <= 0) {
             impact += buff.value;
             continue;
@@ -161,17 +207,36 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
           const gainPct = ((modified.raw - baseline.raw) / baseline.raw) * 100;
           impact += Math.min(buff.value * 2, Math.max(0, Math.round(gainPct)));
         }
-        buffPoints += impact > 0 ? impact : Math.round(buff.value * 0.3);
+        points = impact > 0 ? impact : Math.round(buff.value * 0.3);
       } else if (beneficiaries === 0) {
-        buffPoints += Math.round(buff.value * 0.3);
+        // 속성·역할 대상이 없으면 점수를 주지 않는다. 기존 전체 대상 버프는 30%만 인정한다.
+        points = buff.elements || buff.roles ? 0 : Math.round(buff.value * 0.3);
       } else {
-        buffPoints += buff.value;
+        points = buff.value;
+      }
+      if (points <= 0) continue;
+      if (buff.kind === 'mindscape') {
+        mindscapeBuffPoints += points;
+        const key = ch?.name ?? preset.characterId;
+        const label = `${buff.mindscape ?? 1}돌 ${buff.name}`;
+        const set = mindscapeApplied.get(key) ?? new Set<string>();
+        set.add(label);
+        mindscapeApplied.set(key, set);
+      } else {
+        baseBuffPoints += points;
       }
     }
   }
-  const buffProviderCount = presets.filter((p) => !!p && (PARTY_BUFFS[p.characterId] ?? []).length > 0).length;
+  const buffProviderCount = presets.filter((p) => !!p && baseBuffsFor(p.characterId).length > 0).length;
   const buffCap = hasBuffs ? (buffProviderCount >= 2 ? 32 : 30) : 12;
-  const buffScore = Math.min(buffCap, buffPoints);
+  const buffScore = Math.min(buffCap, baseBuffPoints);
+  const mindscapeBuffScore = Math.min(
+    MINDSCAPE_BUFF_CAP,
+    Math.round(mindscapeBuffPoints * MINDSCAPE_BUFF_SCALE),
+  );
+  const mindscapeNotes = [...mindscapeApplied.entries()].map(
+    ([name, items]) => `${name} ${[...items].join(', ')}`,
+  );
 
   // 속성/진영 겹침 점수.
   let overlapPairs = 0;
@@ -215,14 +280,30 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   const damageCap = hasBuffs ? (dealerDamages.length >= 2 ? 18 : 20) : 30;
   const damageScore = Math.round(damageCap * (1 - Math.exp(-weightedDamage / 2_000_000)));
 
-  const score = Math.max(0, Math.min(100, abilityScore + buffScore + overlapScore + roleScore + damageScore));
+  const score = Math.max(
+    0,
+    Math.min(100, abilityScore + buffScore + mindscapeBuffScore + overlapScore + roleScore + damageScore),
+  );
 
   const notes: string[] = [];
   notes.push(`추가 능력 ${activeCount}/3 발동`);
   if (buffScore > 0) notes.push(`받을 수 있는 팀 버프 ${buffScore}점`);
+  if (mindscapeBuffScore > 0) notes.push(`돌파 파티 버프 ${mindscapeBuffScore}점`);
   if (overlapPairs > 0) notes.push(`속성/진영 겹침 ${overlapPairs}쌍`);
   if (hasDealer && hasStun && hasSupport) notes.push('역할 구성 양호 (딜러·격파·지원)');
   if (weightedDamage > 0) notes.push(`피해 지수 합 ${Math.round(weightedDamage).toLocaleString('ko-KR')}`);
 
-  return { score, abilityScore, buffScore, overlapScore, roleScore, damageScore, activeCount, members, notes };
+  return {
+    score,
+    abilityScore,
+    buffScore,
+    mindscapeBuffScore,
+    overlapScore,
+    roleScore,
+    damageScore,
+    activeCount,
+    members,
+    mindscapeNotes,
+    notes,
+  };
 }
