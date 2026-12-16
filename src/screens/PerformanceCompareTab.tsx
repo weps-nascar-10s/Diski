@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Chip, Field } from '../components/ui';
 import EfficiencyTable from '../components/EfficiencyTable';
+import DamageSteps from '../components/DamageSteps';
+import SkillContributionCard from '../components/SkillContributionCard';
+import BuildOptimizerCard from '../components/BuildOptimizerCard';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
 import { mainStatLabel, substatLabel } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
@@ -17,7 +20,7 @@ import {
   roleOfPreset,
 } from '../lib/diskCompare';
 import { useToast } from '../lib/toast';
-import type { DiskState, PresetBuild } from '../lib/types';
+import type { DiskState, PresetBuild, SubstatId } from '../lib/types';
 
 const NUM = (v: number, digits = 0) =>
   Number.isFinite(v) ? v.toLocaleString('ko-KR', { maximumFractionDigits: digits }) : '0';
@@ -62,6 +65,7 @@ interface PresetOption {
   characterName: string;
   role: string;
   build: PresetBuild;
+  valid: SubstatId[];
 }
 
 const roleOrder = (role: string) => {
@@ -80,6 +84,7 @@ function presetOptions(account: Account): PresetOption[] {
       characterName: draftCharacter.name,
       role: draftRole,
       build: account.draft,
+      valid: account.valid,
     });
   }
   for (const preset of account.presets as AccountPreset[]) {
@@ -92,6 +97,7 @@ function presetOptions(account: Account): PresetOption[] {
       characterName: character.name,
       role,
       build: preset.build,
+      valid: preset.valid,
     });
   }
   return options.sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || a.characterName.localeCompare(b.characterName, 'ko'));
@@ -116,11 +122,13 @@ export default function PerformanceCompareTab({
   initialDiskId,
   initialState,
   onStateChange,
+  onApplyBuild,
 }: {
   account: Account;
   initialDiskId?: string | null;
   initialState?: CompareViewState | null;
   onStateChange?: (state: CompareViewState) => void;
+  onApplyBuild?: (presetId: string, nextBuild: PresetBuild, label: string) => void;
 }) {
   const options = useMemo(() => presetOptions(account), [account]);
   const [presetId, setPresetId] = useState<string>(initialState?.presetId ?? '__draft__');
@@ -166,14 +174,20 @@ export default function PerformanceCompareTab({
     }
   }, [candidates, replacementId]);
 
-  const build = selected ? buildWithSets(selected.build) : null;
+  const build = useMemo(() => (selected ? buildWithSets(selected.build) : null), [selected]);
   const character = selected ? characterById(selected.build.characterId) : null;
   const role = selected ? roleOfPreset(selected.build) : undefined;
   const baseDisk = build ? normalizeDisk(build.disks?.[slot - 1], slot) : null;
   const replacementIssue = replacement
     ? substatCountIssue(replacement.level, replacement.substats.length)
     : null;
-  const newBuild = build && replacement && !replacementIssue ? replacePresetDisk(build, myDiskState(replacement)) : null;
+  const newBuild = useMemo(
+    () =>
+      build && replacement && !replacementIssue
+        ? replacePresetDisk(build, myDiskState(replacement))
+        : null,
+    [build, replacement, replacementIssue],
+  );
   const newDisk = newBuild ? normalizeDisk(newBuild.disks?.[slot - 1], slot) : null;
   const multiNewBuild = useMemo(() => {
     if (!multiMode || !build) return null;
@@ -191,8 +205,14 @@ export default function PerformanceCompareTab({
     return any ? nb : build;
   }, [multiMode, build, multiRepl, account.myDisks]);
   const activeNewBuild = multiMode ? (build ? (multiNewBuild ?? build) : null) : newBuild;
-  const baseDamage = build ? damageForBuild(build, role, enemyDef) : null;
-  const newDamage = activeNewBuild ? damageForBuild(activeNewBuild, role, enemyDef) : null;
+  const baseDamage = useMemo(
+    () => (build ? damageForBuild(build, role, enemyDef) : null),
+    [build, role, enemyDef],
+  );
+  const newDamage = useMemo(
+    () => (activeNewBuild ? damageForBuild(activeNewBuild, role, enemyDef) : null),
+    [activeNewBuild, role, enemyDef],
+  );
   const sameDisk = !multiMode && baseDisk && newDisk ? diskSignature(baseDisk) === diskSignature(newDisk) : false;
   const diffPct =
     baseDamage && newDamage && baseDamage.raw > 0
@@ -206,8 +226,11 @@ export default function PerformanceCompareTab({
         : newDamage.raw >= baseDamage.raw
           ? 'B'
           : 'A';
-  const statsA = build ? statsForBuild(build).base : null;
-  const statsB = activeNewBuild ? statsForBuild(activeNewBuild).base : null;
+  const statsA = useMemo(() => (build ? statsForBuild(build).base : null), [build]);
+  const statsB = useMemo(
+    () => (activeNewBuild ? statsForBuild(activeNewBuild).base : null),
+    [activeNewBuild],
+  );
 
   const copyResult = async () => {
     if (!selected || !character || !role || !baseDamage || !newDamage || !statsA || !statsB) return;
@@ -447,6 +470,7 @@ export default function PerformanceCompareTab({
                     </tbody>
                   </table>
                 </div>
+                <DamageSteps base={baseDamage.result} next={newDamage.result} nextLabel="B 교체 후" />
                 <p className="field-hint" style={{ margin: 0 }}>
                   피해 지수는 기존 강습전 계산기와 같은 공식에 프리셋의 현재 전투 스탯을 넣고, 스킬 계수·파티 버프는
                   양쪽에 같은 값으로 둔 상대값입니다. 그래서 두 값의 차이는 디스크 교체 효과만 반영합니다.
@@ -579,6 +603,7 @@ export default function PerformanceCompareTab({
                         </tbody>
                       </table>
                     </div>
+                    <DamageSteps base={baseDamage.result} next={newDamage.result} nextLabel="B 교체 후" />
                   </>
                 ) : (
                   <div className="warn-box">
@@ -590,6 +615,30 @@ export default function PerformanceCompareTab({
           </div>
         )}
       </Card>
+
+      {selected && build && role && isDealerRole(role) && baseDamage ? (
+        <>
+          <SkillContributionCard
+            role={role}
+            characterName={selected.characterName}
+            presetName={selected.name}
+            baseRaw={baseDamage.raw}
+            nextRaw={newDamage && activeNewBuild && activeNewBuild !== build ? newDamage.raw : null}
+            nextLabel="B 교체 후"
+          />
+          <BuildOptimizerCard
+            key={selected.id}
+            build={build}
+            role={role}
+            characterName={selected.characterName}
+            presetName={selected.name}
+            presetId={selected.id}
+            enemyDef={enemyDef}
+            validSubstats={selected.valid}
+            onApply={onApplyBuild}
+          />
+        </>
+      ) : null}
 
       <Card title="강습전 보스 참고" subtitle="Lv.70 강습전 보스 값입니다.">
         <div className="table-wrap">

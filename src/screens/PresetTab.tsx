@@ -29,6 +29,7 @@ import {
 } from '../lib/account';
 import { useToast } from '../lib/toast';
 import { saveMyDisk } from '../lib/myDisks';
+import { createPresetShareToken, importPresetShareToken } from '../lib/share';
 import type { DiskState, MainStatId, PresetBuild, SubstatId } from '../lib/types';
 
 const NUM = (v: number, digits = 0) => (Number.isFinite(v) ? v : 0).toLocaleString('ko-KR', { maximumFractionDigits: digits });
@@ -80,6 +81,8 @@ export default function PresetTab({
   const [deleteTarget, setDeleteTarget] = useState<AccountPreset | null>(null);
   const [pendingCharacter, setPendingCharacter] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<Account | null>(null);
+  const [shareText, setShareText] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
 
   const build = account.draft;
   const character = characterById(build.characterId);
@@ -282,6 +285,35 @@ export default function PresetTab({
     toast.show(`'${copy.name}' 프리셋을 만들었습니다.`);
   };
 
+  const sharePreset = async (preset: AccountPreset) => {
+    let token = '';
+    try {
+      token = createPresetShareToken(preset);
+    } catch (error) {
+      toast.show((error as Error).message, 'error');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(token);
+      toast.show(`'${preset.name}' 공유 코드를 복사했습니다.`);
+    } catch {
+      setShareText(token);
+      setShareOpen(true);
+      toast.show('클립보드에 복사하지 못해 공유 코드 상자에 넣었습니다. 펼쳐서 직접 복사하세요.', 'error');
+    }
+  };
+
+  const importSharedPreset = () => {
+    try {
+      const imported = importPresetShareToken(account, shareText);
+      onChange({ presets: imported.account.presets });
+      setShareText('');
+      toast.show(`'${imported.preset.name}' 프리셋을 가져왔습니다.`);
+    } catch (error) {
+      toast.show((error as Error).message, 'error');
+    }
+  };
+
   const exportBackup = () => {
     const data = JSON.stringify(
       {
@@ -292,6 +324,7 @@ export default function PresetTab({
         valid: account.valid,
         goals: account.goals,
         presets: account.presets,
+        parties: account.parties,
         myDisks: account.myDisks,
         validBundles: account.validBundles,
         recentCharacters: account.recentCharacters,
@@ -327,6 +360,7 @@ export default function PresetTab({
       valid: next.valid,
       goals: next.goals,
       presets: next.presets,
+      parties: next.parties,
       myDisks: next.myDisks,
       validBundles: next.validBundles,
       recentCharacters: next.recentCharacters,
@@ -335,7 +369,7 @@ export default function PresetTab({
     });
     setSavedAt(Date.now());
     setPendingImport(null);
-    toast.show('파일에서 프리셋과 마이 디스크를 가져왔습니다.');
+    toast.show('파일에서 프리셋·파티·마이 디스크를 가져왔습니다.');
   };
 
   const copyStats = async () => {
@@ -459,6 +493,9 @@ export default function PresetTab({
                         <Button size="sm" variant="ghost" onClick={() => duplicatePreset(preset)}>
                           복제
                         </Button>
+                        <Button size="sm" variant="ghost" onClick={() => void sharePreset(preset)}>
+                          공유
+                        </Button>
                         <Button size="sm" variant="ghost" onClick={() => renamePreset(preset)}>
                           이름
                         </Button>
@@ -490,6 +527,47 @@ export default function PresetTab({
             }}
           />
         </div>
+
+        <details
+          className="calc-advanced"
+          open={shareOpen}
+          onToggle={(event) => setShareOpen(event.currentTarget.open)}
+          style={{ marginTop: 10 }}
+        >
+          <summary>
+            <span>공유 코드로 프리셋 가져오기</span>
+            <small>프리셋 하나만 추가</small>
+          </summary>
+          <div className="stack">
+            <Field
+              label="프리셋 공유 코드"
+              hint="복사한 공유 코드를 붙여 넣으세요. 기존 프리셋은 그대로 두고 새 프리셋으로 추가합니다."
+            >
+              <textarea
+                className="input share-code-input"
+                rows={3}
+                value={shareText}
+                onChange={(event) => setShareText(event.target.value)}
+                placeholder="DISKI-SHARE-1...."
+              />
+            </Field>
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={importSharedPreset}
+                disabled={!shareText.trim()}
+              >
+                공유 코드 가져오기
+              </Button>
+              {shareText ? (
+                <Button size="sm" variant="ghost" onClick={() => setShareText('')}>
+                  지우기
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </details>
         {savedAt ? <p className="field-hint">저장됨 · {new Date(savedAt).toLocaleTimeString('ko-KR')}</p> : null}
       </Card>
       ) : (
@@ -984,7 +1062,7 @@ export default function PresetTab({
         title="백업 가져오기"
         message={
           pendingImport
-            ? `이 파일의 프리셋 ${pendingImport.presets.length}개, 마이 디스크 ${pendingImport.myDisks.length}개로 바꿉니다. 기기에 저장된 내용은 덮어씁니다.`
+            ? `이 파일의 프리셋 ${pendingImport.presets.length}개, 파티 ${pendingImport.parties.length}개, 마이 디스크 ${pendingImport.myDisks.length}개로 바꿉니다. 기기에 저장된 내용은 덮어씁니다.`
             : ''
         }
         confirmLabel="덮어쓰기"

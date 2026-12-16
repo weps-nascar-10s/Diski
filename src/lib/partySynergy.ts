@@ -3,7 +3,13 @@
 
 import { characterById, statsForBuild } from './account';
 import { damageForBuild, isDealerRole, roleOfPreset } from './diskCompare';
-import { MINDSCAPE_PARTY_BUFFS, PARTY_BUFFS, type BuffGate, type PartyBuff } from './data/partyBuffs';
+import {
+  MINDSCAPE_PARTY_BUFFS,
+  PARTY_BUFFS,
+  type BuffGate,
+  type PartyBuff,
+  type PartyBuffMods,
+} from './data/partyBuffs';
 import { POTENTIAL_BUFF_CAP, POTENTIAL_BUFF_SCALE, potentialPartyBuffs } from './data/potential';
 import { scalingOf } from './data/characterScaling';
 import type { Account, AccountPreset } from './account';
@@ -17,7 +23,14 @@ export interface SynergyMember {
   additionalAbility: boolean;
   active: boolean;
   reason: string;
+  /** 팀 버프 적용 전 기본 피해 지수. */
   damageRaw: number;
+  /** 파티원 모두의 팀 버프(수치 효과)를 합산해 다시 계산한 피해 지수. */
+  teamDamageRaw: number;
+  /** 팀 버프 적용 후 피해 지수 증가율(%). */
+  teamGainPct: number;
+  /** 이 파티원에게 적용 대상인 팀 버프 이름 목록. */
+  teamBuffNames: string[];
 }
 
 export interface SynergyResult {
@@ -31,6 +44,12 @@ export interface SynergyResult {
   overlapScore: number;
   roleScore: number;
   damageScore: number;
+  /** 팀 버프 적용 전 딜러 피해 지수 합. */
+  teamBaseDamageRaw: number;
+  /** 팀 버프 적용 후 딜러 피해 지수 합. */
+  teamDamageRaw: number;
+  /** 팀 버프 적용 후 피해 지수 증가율(%). */
+  teamGainPct: number;
   activeCount: number;
   members: SynergyMember[];
   /** 실제로 반영된 돌파 버프 목록. */
@@ -51,6 +70,27 @@ const ATTRIBUTE_BASE: Record<string, string> = {
 
 function baseAttr(element: string): string {
   return ATTRIBUTE_BASE[element] ?? element;
+}
+
+/** 여러 파티 버프의 수치 수정치를 하나로 합친다. */
+function mergeModsList(list: PartyBuffMods[]): PartyBuffMods | undefined {
+  if (list.length === 0) return undefined;
+  const merged: PartyBuffMods = {};
+  for (const mods of list) {
+    for (const key of [
+      'dmgPct',
+      'defShredPct',
+      'resShredPct',
+      'resIgnorePct',
+      'receivedIncreasePct',
+      'stunDmgPct',
+      'anomalyDmgMultPct',
+    ] as const) {
+      const value = mods[key];
+      if (value != null) merged[key] = (merged[key] ?? 0) + value;
+    }
+  }
+  return merged;
 }
 
 function gateMet(gate: BuffGate, providerId: string, all: (AccountPreset | null)[]): boolean {
@@ -86,7 +126,14 @@ function buffMatchesTarget(
   buff: PartyBuff,
   character: { element: string; role: string } | null | undefined,
 ): boolean {
-  if (buff.elements && (!character || !buff.elements.includes(character.element))) return false;
+  if (
+    buff.elements &&
+    (!character ||
+      (!buff.elements.includes(character.element) &&
+        !buff.elements.includes(baseAttr(character.element))))
+  ) {
+    return false;
+  }
   if (buff.roles && (!character || !buff.roles.includes(character.role))) return false;
   return true;
 }
@@ -123,6 +170,9 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
       active: false,
       reason: '',
       damageRaw: damage,
+      teamDamageRaw: 0,
+      teamGainPct: 0,
+      teamBuffNames: [],
     };
   });
 
@@ -145,6 +195,12 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   let potentialBuffPoints = 0;
   const mindscapeApplied = new Map<string, Set<string>>();
   const potentialApplied = new Map<string, Set<string>>();
+  // 파티원별로 실제 적용 대상인 팀 버프를 모아 둔다. 팀 피해 지수는 이걸 한꺼번에 적용해 계산한다.
+  const teamContrib = new Map<
+    string,
+    { effects: PresetBuff[]; mods: PartyBuffMods[]; names: Set<string> }
+  >();
+  let teamEffectSeq = 0;
   const memberCount = presets.filter(Boolean).length;
   const scalingMap = new Map<string, string[]>();
   for (const p of presets) {
@@ -196,6 +252,26 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
         );
       });
       const beneficiaries = beneficiaryList.length;
+      for (const bp of beneficiaryList) {
+        const entry = teamContrib.get(bp.id) ?? {
+          effects: [],
+          mods: [],
+          names: new Set<string>(),
+        };
+        entry.names.add(buff.name);
+        if (buff.effects) {
+          for (const [stat, value] of Object.entries(buff.effects)) {
+            entry.effects.push({
+              id: `team-${teamEffectSeq++}`,
+              label: buff.name,
+              stat: stat as BuildStatId,
+              value: value as number,
+            });
+          }
+        }
+        if (buff.mods) entry.mods.push(buff.mods);
+        teamContrib.set(bp.id, entry);
+      }
       const hasEffect =
         (!!buff.effects && Object.keys(buff.effects).length > 0) ||
         (!!buff.mods && Object.keys(buff.mods).length > 0);
@@ -269,6 +345,40 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
     ([name, items]) => `${name} ${[...items].join(', ')}`,
   );
 
+  // 팀 버프를 모두 합산한 딜러 피해 지수.
+  for (const m of members) {
+    const preset = m.preset;
+    if (!preset) continue;
+    const entry = teamContrib.get(preset.id);
+    m.teamBuffNames = entry ? [...entry.names] : [];
+    const memberRole = characterById(preset.characterId)?.role ?? '';
+    if (m.damageRaw <= 0 || !isDealerRole(memberRole)) {
+      m.teamDamageRaw = 0;
+      m.teamGainPct = 0;
+      continue;
+    }
+    if (!entry || (entry.effects.length === 0 && entry.mods.length === 0)) {
+      m.teamDamageRaw = m.damageRaw;
+      m.teamGainPct = 0;
+      continue;
+    }
+    const modifiedBuild: PresetBuild = entry.effects.length
+      ? { ...preset.build, buffs: [...(preset.build.buffs ?? []), ...entry.effects] }
+      : preset.build;
+    const modified = damageForBuild(modifiedBuild, memberRole, 952.8, mergeModsList(entry.mods));
+    if (modified) {
+      m.teamDamageRaw = modified.raw;
+      m.teamGainPct = ((modified.raw - m.damageRaw) / m.damageRaw) * 100;
+    } else {
+      m.teamDamageRaw = m.damageRaw;
+      m.teamGainPct = 0;
+    }
+  }
+  const teamBaseDamageRaw = members.reduce((sum, m) => sum + m.damageRaw, 0);
+  const teamDamageRaw = members.reduce((sum, m) => sum + m.teamDamageRaw, 0);
+  const teamGainPct =
+    teamBaseDamageRaw > 0 ? ((teamDamageRaw - teamBaseDamageRaw) / teamBaseDamageRaw) * 100 : 0;
+
   // 속성/진영 겹침 점수.
   let overlapPairs = 0;
   for (let i = 0; i < 3; i++) {
@@ -327,6 +437,11 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   if (overlapPairs > 0) notes.push(`속성/진영 겹침 ${overlapPairs}쌍`);
   if (hasDealer && hasStun && hasSupport) notes.push('역할 구성 양호 (딜러·격파·지원)');
   if (weightedDamage > 0) notes.push(`피해 지수 합 ${Math.round(weightedDamage).toLocaleString('ko-KR')}`);
+  if (teamBaseDamageRaw > 0 && Math.abs(teamGainPct) >= 0.005) {
+    notes.push(
+      `팀 버프 적용 후 피해 지수 ${teamGainPct > 0 ? '+' : ''}${teamGainPct.toFixed(2)}%`,
+    );
+  }
 
   return {
     score,
@@ -337,6 +452,9 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
     overlapScore,
     roleScore,
     damageScore,
+    teamBaseDamageRaw,
+    teamDamageRaw,
+    teamGainPct,
     activeCount,
     members,
     mindscapeNotes,

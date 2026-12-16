@@ -15,6 +15,7 @@ import { Button } from './components/ui';
 import DialNav from './components/DialNav';
 import { detectPlatform, loadMenuMode, saveMenuMode, type MenuMode, type Platform } from './lib/menuMode';
 import { loadAccount, saveAccount, saveSettings, type Account } from './lib/account';
+import type { PresetBuild } from './lib/types';
 import {
   HomeIcon,
   PresetIcon,
@@ -355,6 +356,19 @@ export default function App() {
   };
 
   const patch = (next: Partial<Account>) => setAccount((cur) => ({ ...cur, ...next }));
+  const applyCompareBuild = (presetId: string, nextBuild: PresetBuild) => {
+    setAccount((cur) => {
+      if (presetId === '__draft__') return { ...cur, draft: nextBuild };
+      return {
+        ...cur,
+        presets: cur.presets.map((preset) =>
+          preset.id === presetId
+            ? { ...preset, build: nextBuild, updatedAt: Date.now() }
+            : preset,
+        ),
+      };
+    });
+  };
   const restoreLabel = restorePrompt
     ? TABS.find((item) => item.id === restorePrompt.tab)?.label ?? '이전 화면'
     : '';
@@ -602,6 +616,7 @@ export default function App() {
             initialDiskId={compareDiskId}
             initialState={compareState}
             onStateChange={setCompareState}
+            onApplyBuild={applyCompareBuild}
           />
         ) : null}
         {tab === 'history' ? <HistoryTab account={account} /> : null}

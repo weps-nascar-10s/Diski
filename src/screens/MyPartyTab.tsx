@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Button, Card, Chip, EmptyState, Field } from '../components/ui';
 import { characterById, newId, type Account, type AccountPreset } from '../lib/account';
+import { createPartyShareToken, importPartyShareToken } from '../lib/share';
+import { useToast } from '../lib/toast';
 import type { Party } from '../lib/types';
 
 export default function MyPartyTab({
@@ -18,6 +20,9 @@ export default function MyPartyTab({
   const [sortBy, setSortBy] = useState<'recent' | 'name'>('recent');
   const [renameId, setRenameId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  const [shareText, setShareText] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+  const toast = useToast();
 
   const presetName = (id: string | null) => {
     if (!id) return '비어 있음';
@@ -68,6 +73,35 @@ export default function MyPartyTab({
       ),
     });
     setRenameId(null);
+  };
+
+  const shareParty = async (party: Party) => {
+    let token = '';
+    try {
+      token = createPartyShareToken(account, party);
+    } catch (error) {
+      toast.show((error as Error).message, 'error');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(token);
+      toast.show(`'${party.name}' 공유 코드를 복사했습니다.`);
+    } catch {
+      setShareText(token);
+      setShareOpen(true);
+      toast.show('클립보드에 복사하지 못해 공유 코드 상자에 넣었습니다. 펼쳐서 직접 복사하세요.', 'error');
+    }
+  };
+
+  const importSharedParty = () => {
+    try {
+      const imported = importPartyShareToken(account, shareText);
+      onChange({ presets: imported.account.presets, parties: imported.account.parties });
+      setShareText('');
+      toast.show(`'${imported.party.name}' 파티와 프리셋 ${imported.presets.length}개를 가져왔습니다.`);
+    } catch (error) {
+      toast.show((error as Error).message, 'error');
+    }
   };
 
   return (
@@ -154,7 +188,7 @@ export default function MyPartyTab({
                   ) : (
                     <b>{party.name}</b>
                   )}
-                  <div className="row" style={{ gap: 6 }}>
+                  <div className="row party-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -174,6 +208,9 @@ export default function MyPartyTab({
                     <Button size="sm" variant="ghost" onClick={() => duplicateParty(party)}>
                       복제
                     </Button>
+                    <Button size="sm" variant="ghost" onClick={() => void shareParty(party)}>
+                      공유
+                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => deleteParty(party)}>
                       삭제
                     </Button>
@@ -191,6 +228,47 @@ export default function MyPartyTab({
             ))}
           </div>
         )}
+        <details
+          className="calc-advanced"
+          open={shareOpen}
+          onToggle={(event) => setShareOpen(event.currentTarget.open)}
+          style={{ marginTop: 10 }}
+        >
+          <summary>
+            <span>공유 코드로 파티 가져오기</span>
+            <small>파티와 멤버 프리셋을 함께 추가</small>
+          </summary>
+          <div className="stack">
+            <p className="field-hint" style={{ margin: 0 }}>
+              파티를 공유하려면 각 파티의 '공유' 버튼을 누르세요. 받은 코드를 아래에 붙여 넣으면 파티와
+              멤버 프리셋을 새로 추가합니다. 기존 파티와 프리셋은 그대로 남습니다.
+            </p>
+            <Field label="파티 공유 코드">
+              <textarea
+                className="input share-code-input"
+                rows={3}
+                value={shareText}
+                onChange={(event) => setShareText(event.target.value)}
+                placeholder="DISKI-SHARE-1...."
+              />
+            </Field>
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={importSharedParty}
+                disabled={!shareText.trim()}
+              >
+                공유 코드 가져오기
+              </Button>
+              {shareText ? (
+                <Button variant="ghost" size="sm" onClick={() => setShareText('')}>
+                  지우기
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </details>
       </Card>
     </div>
   );

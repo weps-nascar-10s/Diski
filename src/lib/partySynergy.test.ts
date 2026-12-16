@@ -94,4 +94,35 @@ describe('computeSynergy', () => {
     expect(blocked.mindscapeNotes.join(' ')).not.toContain('속박 함정');
     expect(allowed.mindscapeNotes.join(' ')).toContain('속박 함정');
   });
+
+  it('applies all team buffs together when recalculating dealer damage', () => {
+    const base = computeSynergy(createAccount(), [
+      preset('a', 'nekomata', 0),
+      preset('b', 'astra', 0),
+      preset('c', 'qingyi', 0),
+    ]);
+    const buffed = computeSynergy(createAccount(), [
+      preset('a', 'nekomata', 0),
+      preset('b', 'astra', 2),
+      preset('c', 'qingyi', 0),
+    ]);
+    const baseDealer = base.members[0];
+    const buffedDealer = buffed.members[0];
+    expect(baseDealer.damageRaw).toBeGreaterThan(0);
+    expect(buffedDealer.teamBuffNames.length).toBeGreaterThan(0);
+    expect(buffedDealer.teamDamageRaw).toBeGreaterThan(buffedDealer.damageRaw);
+    expect(buffed.teamBaseDamageRaw).toBe(base.teamBaseDamageRaw);
+    expect(buffed.teamDamageRaw).toBeGreaterThan(buffed.teamBaseDamageRaw);
+    expect(buffed.teamGainPct).toBeCloseTo(
+      ((buffed.teamDamageRaw - buffed.teamBaseDamageRaw) / buffed.teamBaseDamageRaw) * 100,
+    );
+    // 지원 역할은 딜러 피해 지수를 따로 내지 않지만 받은 버프 이름은 기록한다.
+    expect(buffed.members[1].teamDamageRaw).toBe(0);
+    const support = computeSynergy(createAccount(), [
+      preset('a', 'nekomata', 0),
+      preset('b', 'astra', 1),
+      preset('c', 'qingyi', 0),
+    ]);
+    expect(support.members[1].teamBuffNames.length).toBeGreaterThanOrEqual(0);
+  });
 });

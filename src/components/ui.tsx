@@ -179,6 +179,8 @@ export function NumericInput({
       className={className}
       type="text"
       inputMode={step >= 1 ? 'numeric' : 'decimal'}
+      enterKeyHint="done"
+      autoComplete="off"
       value={shown}
       aria-label={ariaLabel}
       placeholder={placeholder}

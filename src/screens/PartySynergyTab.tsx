@@ -23,6 +23,20 @@ export default function PartySynergyTab({ account }: { account: Account }) {
 
   const result: SynergyResult = useMemo(() => computeSynergy(account, presets), [account, presets]);
 
+  // 저장된 파티 비교는 파티 선택을 바꿀 때마다 다시 계산하지 않는다.
+  const partyResults = useMemo(
+    () =>
+      account.parties
+        .map((party) => {
+          const partyPresets = party.presetIds.map((id) =>
+            id ? account.presets.find((x) => x.id === id) ?? null : null,
+          );
+          return { party, result: computeSynergy(account, partyPresets) };
+        })
+        .sort((a, b) => b.result.score - a.result.score),
+    [account],
+  );
+
   return (
     <div className="stack">
       <Card title="파티 선택" subtitle="저장된 파티 또는 직접 3명을 고릅니다.">
@@ -105,6 +119,25 @@ export default function PartySynergyTab({ account }: { account: Account }) {
               </div>
             </div>
 
+            {result.teamBaseDamageRaw > 0 ? (
+              <div className="team-damage-grid">
+                <div className="hint-box">
+                  <span className="small muted">팀 버프 전 피해 지수 합</span>
+                  <br />
+                  <b>{NUM(result.teamBaseDamageRaw)}</b>
+                </div>
+                <div className="hint-box">
+                  <span className="small muted">팀 버프 후 피해 지수 합</span>
+                  <br />
+                  <b>{NUM(result.teamDamageRaw)}</b>{' '}
+                  <Chip tone={result.teamGainPct > 0 ? 'ok' : undefined}>
+                    {result.teamGainPct > 0 ? '+' : ''}
+                    {result.teamGainPct.toFixed(2)}%
+                  </Chip>
+                </div>
+              </div>
+            ) : null}
+
             <div className="table-wrap">
               <table className="table">
                 <thead>
@@ -113,22 +146,43 @@ export default function PartySynergyTab({ account }: { account: Account }) {
                     <th>캐릭터</th>
                     <th>역할</th>
                     <th>추가 능력</th>
-                    <th className="num">피해 지수</th>
+                    <th className="num">기본 피해</th>
+                    <th className="num">팀 버프 후</th>
+                    <th className="num">증가율</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.members.map((m, i) => (
                     <tr key={i}>
                       <td>{i + 1}번</td>
-                      <td>{m.characterName}</td>
+                      <td>
+                        {m.characterName}
+                        {m.teamBuffNames.length > 0 ? (
+                          <div className="field-hint" style={{ margin: 0 }}>
+                            받은 버프: {m.teamBuffNames.join(', ')}
+                          </div>
+                        ) : null}
+                      </td>
                       <td>{m.role || '-'}</td>
                       <td>{m.preset ? (m.active ? '발동' : '미발동') : '-'}</td>
                       <td className="num">{m.damageRaw > 0 ? NUM(m.damageRaw) : '-'}</td>
+                      <td className="num">{m.teamDamageRaw > 0 ? NUM(m.teamDamageRaw) : '-'}</td>
+                      <td className="num">
+                        {m.damageRaw > 0
+                          ? `${m.teamGainPct > 0 ? '+' : ''}${m.teamGainPct.toFixed(2)}%`
+                          : '-'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            <p className="field-hint" style={{ margin: 0 }}>
+              팀 버프 후 피해 지수는 파티원 모두의 기본 키트·돌파·잠재력 버프 중 수치 효과가 등록된 것을
+              합산해 다시 계산한 값입니다. 범위 효과는 최대값으로 가정하며, 추가 공격처럼 수치화되지 않은 버프는
+              받은 버프 목록과 시너지 점수에만 반영됩니다.
+            </p>
 
             <p className="field-hint" style={{ margin: 0 }}>
               추가 능력 발동은 진영/속성 일치 또는 예외 규칙을 따릅니다.
@@ -184,27 +238,26 @@ export default function PartySynergyTab({ account }: { account: Account }) {
                   <th>파티</th>
                   <th className="num">점수</th>
                   <th className="num">추가 능력</th>
+                  <th className="num">팀 피해 지수</th>
+                  <th className="num">버프 증가</th>
                 </tr>
               </thead>
               <tbody>
-                {account.parties
-                  .map((p) => {
-                    const ps = p.presetIds.map((id) =>
-                      id ? account.presets.find((x) => x.id === id) ?? null : null,
-                    );
-                    const r = computeSynergy(account, ps);
-                    return { party: p, result: r };
-                  })
-                  .sort((a, b) => b.result.score - a.result.score)
-                  .map(({ party, result }) => (
-                    <tr key={party.id}>
-                      <td>{party.name}</td>
-                      <td className="num">{result.score}</td>
-                      <td className="num">
-                        {result.activeCount}/3
-                      </td>
-                    </tr>
-                  ))}
+                {partyResults.map(({ party, result }) => (
+                  <tr key={party.id}>
+                    <td>{party.name}</td>
+                    <td className="num">{result.score}</td>
+                    <td className="num">{result.activeCount}/3</td>
+                    <td className="num">
+                      {result.teamBaseDamageRaw > 0 ? NUM(result.teamDamageRaw) : '-'}
+                    </td>
+                    <td className="num">
+                      {result.teamBaseDamageRaw > 0
+                        ? `${result.teamGainPct > 0 ? '+' : ''}${result.teamGainPct.toFixed(2)}%`
+                        : '-'}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

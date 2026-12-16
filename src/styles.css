@@ -8440,3 +8440,177 @@ html[data-motion='reduced'] .dial-knob::after {
   color: var(--text-muted, #666);
   font-size: 11px;
 }
+
+/* 스킬 기여도·계산 과정·최적화·공유 UI */
+.share-code-input {
+  width: 100%;
+  min-height: 78px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.skill-share-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+.skill-share-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.skill-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.skill-share-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.skill-share-input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  text-align: right;
+}
+
+.skill-bar {
+  display: block;
+  height: 5px;
+  min-width: 56px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 72%, transparent);
+  overflow: hidden;
+}
+
+.skill-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.damage-steps-grid.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.damage-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.damage-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.damage-step-no {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.damage-step > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.damage-step .mono {
+  font-family: var(--mono);
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.damage-step-notes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.team-damage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.optimizer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+}
+
+.optimizer-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.optimizer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .damage-steps-grid.two {
+    grid-template-columns: 1fr;
+  }
+  .skill-share-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .optimizer-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .optimizer-actions .btn {
+    flex: 1 1 auto;
+  }
+  .preset-row .preset-actions .btn,
+  .party-actions .btn {
+    min-height: 38px;
+  }
+  .damage-step {
+    padding: 8px 9px;
+  }
+}
