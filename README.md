@@ -9,7 +9,8 @@
 
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
-| 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
+| 웹 (Production) | 브라우저에서 바로 사용 | https://diski-net-wd40q1.freebuff.site/ |
+| 웹 (Preview) | 최신 미리보기 | https://diski-net-wd40q1-preview.freebuff.site/ |
 | Windows (EXE) | Diski-0.9.95-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.95/Diski-0.9.95-setup.exe |
 | Android (APK) | Diski-0.9.95.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.95/Diski-0.9.95.apk |
 
