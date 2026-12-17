@@ -95,8 +95,8 @@ export default function SettingsTab({
   platform,
   menuMode,
   onMenuModeChange,
-  simpleBlink,
-  onSimpleBlinkDone,
+  simpleShake,
+  onSimpleShakeDone,
 }: {
   account: Account;
   onChange: (patch: Partial<Account>) => void;
@@ -107,8 +107,8 @@ export default function SettingsTab({
   platform: Platform;
   menuMode: MenuMode;
   onMenuModeChange: (next: MenuMode) => void;
-  simpleBlink?: boolean;
-  onSimpleBlinkDone?: () => void;
+  simpleShake?: boolean;
+  onSimpleShakeDone?: () => void;
 }) {
   const [restorePreview, setRestorePreview] = useState<{ data: Account; fileName: string } | null>(null);
   const [ocrCoordsOpen, setOcrCoordsOpen] = useState(false);
@@ -144,17 +144,17 @@ export default function SettingsTab({
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(readLastBackup);
   const [canUndo, setCanUndo] = useState<boolean>(() => !!readResetSnapshot());
   const [notice, setNotice] = useState<string | null>(null);
-  const [blinkSimple, setBlinkSimple] = useState(false);
+  const [shakeSimple, setShakeSimple] = useState(false);
 
   useEffect(() => {
-    if (!simpleBlink) return;
-    setBlinkSimple(true);
+    if (!simpleShake) return;
+    setShakeSimple(true);
     const timer = window.setTimeout(() => {
-      setBlinkSimple(false);
-      onSimpleBlinkDone?.();
+      setShakeSimple(false);
+      onSimpleShakeDone?.();
     }, 1800);
     return () => window.clearTimeout(timer);
-  }, [simpleBlink, onSimpleBlinkDone]);
+  }, [simpleShake, onSimpleShakeDone]);
   const importRef = useRef<HTMLInputElement>(null);
   const autoDetectRef = useRef<HTMLInputElement>(null);
   const [autoDetectBusy, setAutoDetectBusy] = useState(false);
@@ -320,7 +320,7 @@ export default function SettingsTab({
 
       <Card title="사용 편의" subtitle="처음이면 간단 모드를 켜 두세요.">
         <div className="stack">
-          <div style={blinkSimple ? { animation: 'simpleShake 0.6s ease 3', borderRadius: 10, padding: 4 } : undefined}>
+          <div style={shakeSimple ? { animation: 'simpleShake 0.6s ease 3', borderRadius: 10, padding: 4 } : undefined}>
             <Toggle
               label="간단 모드 (초보자 추천)"
               hint="목표 명중의 고급 설정을 숨기고, 목표는 자동으로 맞춥니다. 이 설정을 끄면 더 많은 탭을 볼 수 있습니다."

@@ -8752,8 +8752,6 @@ html[data-motion='reduced'] .dial-knob::after {
   }
 }
 
-@keyframes simpleBlink {
-  0
 @keyframes simpleShake {
   0%, 100% { transform: translateY(0); }
   25% { transform: translateY(-6px); }

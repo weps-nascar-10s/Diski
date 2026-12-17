@@ -155,7 +155,7 @@ export default function App() {
       ? account.settings.customTopbarTabs.filter(isTabId)
       : TABS.map((tabItem) => tabItem.id);
   const [topbarAddOpen, setTopbarAddOpen] = useState(false);
-  const [simpleBlink, setSimpleBlink] = useState(false);
+  const [simpleShake, setSimpleShake] = useState(false);
   const hoverTimer = useRef<number | null>(null);
   const moreSheetRef = useRef<HTMLDivElement | null>(null);
   const moreTouchStartY = useRef<number | null>(null);
@@ -683,7 +683,7 @@ export default function App() {
                   type="button"
                   className="nav-item"
                   onClick={() => {
-                    setSimpleBlink(true);
+                    setSimpleShake(true);
                     setTab('settings');
                     setDrawerOpen(false);
                   }}
@@ -691,7 +691,6 @@ export default function App() {
                   <span className="nav-ico" aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>
                     +
                   </span>
-                  <span>설정</span>
                 </button>
               ) : null}
             </nav>
@@ -770,8 +769,8 @@ export default function App() {
             platform={platform}
             menuMode={menuMode}
             onMenuModeChange={changeMenuMode}
-            simpleBlink={simpleBlink}
-            onSimpleBlinkDone={() => setSimpleBlink(false)}
+            simpleShake={simpleShake}
+            onSimpleShakeDone={() => setSimpleShake(false)}
           />
         ) : null}
         </div>
@@ -811,7 +810,7 @@ export default function App() {
                   className="bottom-nav-btn"
                   aria-label="설정 열기"
                   onClick={() => {
-                    setSimpleBlink(true);
+                    setSimpleShake(true);
                     setTab('settings');
                   }}
                 >
