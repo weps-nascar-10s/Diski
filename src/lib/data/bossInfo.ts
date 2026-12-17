@@ -235,4 +235,15 @@ export const BOSS_INFO: BossInfo[] = [
     weakness: '불',
     resistance: '-',
   },
+  {
+    id: '69045201',
+    name: '통합・파에톤',
+    hp: 360736662,
+    atk: 4108,
+    defense: 952,
+    stun: 17585,
+    anomaly: 10,
+    weakness: '전기',
+    resistance: '물리',
+  },
 ];
