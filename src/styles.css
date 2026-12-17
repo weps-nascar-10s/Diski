@@ -8754,9 +8754,11 @@ html[data-motion='reduced'] .dial-knob::after {
 
 @keyframes simpleBlink {
   0
-@keyframes simpleBlink {
-  0%, 100% { background: transparent; box-shadow: none; }
-  50% { background: color-mix(in srgb, var(--warn) 18%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 60%, transparent); }
+@keyframes simpleShake {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-6px); }
+  50% { transform: translateY(6px); }
+  75% { transform: translateY(-3px); }
 }
 
 /* ===== UI 자연스러운 동작 ===== */

@@ -53,7 +53,7 @@ const TAB_ACCENT: Record<TabId, string> = {
 };
 
 const SIMPLE_TABS = new Set<TabId>([
-  'home', 'preset', 'party', 'calc', 'disks', 'settings',
+  'home', 'preset', 'party', 'calc', 'disks',
 ]);
 
 const CUSTOM_TABS_KEY = 'diski.customTopbarTabs.v1';
@@ -785,7 +785,7 @@ export default function App() {
         <>
       <nav className="bottom-nav" aria-label="주 메뉴">
         {(() => {
-          const primary = account.settings.simpleMode ? visibleTabs : visibleTabs.slice(0, 5);
+          const primary = visibleTabs.slice(0, 5);
           const hasMore = visibleTabs.length > 5;
           return (
             <>
@@ -818,7 +818,6 @@ export default function App() {
                   <span className="nav-ico" aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>
                     +
                   </span>
-                  <span>설정</span>
                 </button>
               ) : null}
               {!account.settings.simpleMode && hasMore ? (
