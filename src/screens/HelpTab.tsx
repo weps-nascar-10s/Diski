@@ -96,8 +96,8 @@ const SECTIONS: { title: string; body: string[]; image?: string }[] = [
     title: '다운로드',
     body: [
       '웹: https://weps-nascar-10s.github.io/Diski/',
-      'Windows (EXE): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.93/Diski-0.9.93-setup.exe',
-      'Android (APK): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.93/Diski-0.9.93.apk',
+      'Windows (EXE): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.94/Diski-0.9.94-setup.exe',
+      'Android (APK): https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.94/Diski-0.9.94.apk',
       '모든 빌드 파일: https://github.com/weps-nascar-10s/Diski/releases',
     ],
   },

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, Segment, Stat } from '../components/ui';
 import { MAIN_STAT_MAX } from '../lib/damageImport';
 import { SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatMeta } from '../lib/defs';
@@ -13,6 +13,7 @@ import {
   rollsUsed,
   simHits,
   simMaxRolls,
+  substatPool,
   substatRows,
   type SimEvent,
 } from '../lib/diskSim';
@@ -30,7 +31,13 @@ export default function SimulationTab({ initialValid }: { initialValid?: Substat
   const [disk, setDisk] = useState<DiskState | null>(null);
   const [log, setLog] = useState<SimEvent[]>([]);
   const [valid, setValid] = useState<SubstatId[]>(() => (initialValid?.length ? initialValid : DEFAULT_VALID));
+  const [customSubs, setCustomSubs] = useState<SubstatId[]>([]);
   const rngRef = useRef<() => number>(mulberry32(Date.now() & 0x7fffffff));
+
+  // 슬롯이나 주옵션이 바뀌면 직접 고른 부옵션을 초기화한다.
+  useEffect(() => {
+    setCustomSubs([]);
+  }, [slot, mainStat]);
 
   const mainChoices = slot === 'random' ? [] : SLOT_MAIN_STATS[slot];
 
@@ -46,6 +53,7 @@ export default function SimulationTab({ initialValid }: { initialValid?: Substat
             mainStat: mainStat === 'random' ? pickRandom(rng, SLOT_MAIN_STATS[slot]) : mainStat,
             initialLines: lines,
             level: startLevel,
+            substats: customSubs,
           };
     const made = makeDisk(setup, rng);
     setDisk(made.disk);
@@ -161,6 +169,40 @@ export default function SimulationTab({ initialValid }: { initialValid?: Substat
             ariaLabel="처음 부옵션 줄 수"
           />
         </Field>
+
+        {slot !== 'random' && mainStat !== 'random' ? (
+          <Field
+            label="부옵션 직접 선택"
+            hint="선택하지 않으면 무작위로 고릅니다. 선택한 개수만큼 고정하고 나머지는 무작위로 채웁니다."
+          >
+            <div className="chip-row">
+              {substatPool(mainStat).map((id) => {
+                const meta = substatMeta(id);
+                const active = customSubs.includes(id);
+                return (
+                  <Chip
+                    key={id}
+                    tone="default"
+                    active={active}
+                    onClick={() =>
+                      setCustomSubs((prev) =>
+                        active ? prev.filter((x) => x !== id) : [...prev, id],
+                      )
+                    }
+                    title={meta.label}
+                  >
+                    {meta.short}
+                  </Chip>
+                );
+              })}
+            </div>
+            {customSubs.length > 0 ? (
+              <p className="field-hint" style={{ marginTop: 6 }}>
+                {customSubs.length}개 선택됨
+              </p>
+            ) : null}
+          </Field>
+        ) : null}
 
         <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
           <Button variant="primary" onClick={roll}>

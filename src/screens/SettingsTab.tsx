@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, Modal, Segment, Stat, Toggle } from '../components/ui';
 import { TutorialButton, TutorialModal } from '../components/TutorialModal';
 import { autoDetectOcrCrops } from '../lib/ocrAutoDetect';
@@ -95,6 +95,8 @@ export default function SettingsTab({
   platform,
   menuMode,
   onMenuModeChange,
+  simpleBlink,
+  onSimpleBlinkDone,
 }: {
   account: Account;
   onChange: (patch: Partial<Account>) => void;
@@ -105,6 +107,8 @@ export default function SettingsTab({
   platform: Platform;
   menuMode: MenuMode;
   onMenuModeChange: (next: MenuMode) => void;
+  simpleBlink?: boolean;
+  onSimpleBlinkDone?: () => void;
 }) {
   const [restorePreview, setRestorePreview] = useState<{ data: Account; fileName: string } | null>(null);
   const [ocrCoordsOpen, setOcrCoordsOpen] = useState(false);
@@ -140,6 +144,17 @@ export default function SettingsTab({
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(readLastBackup);
   const [canUndo, setCanUndo] = useState<boolean>(() => !!readResetSnapshot());
   const [notice, setNotice] = useState<string | null>(null);
+  const [blinkSimple, setBlinkSimple] = useState(false);
+
+  useEffect(() => {
+    if (!simpleBlink) return;
+    setBlinkSimple(true);
+    const timer = window.setTimeout(() => {
+      setBlinkSimple(false);
+      onSimpleBlinkDone?.();
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [simpleBlink, onSimpleBlinkDone]);
   const importRef = useRef<HTMLInputElement>(null);
   const autoDetectRef = useRef<HTMLInputElement>(null);
   const [autoDetectBusy, setAutoDetectBusy] = useState(false);
@@ -305,12 +320,14 @@ export default function SettingsTab({
 
       <Card title="사용 편의" subtitle="처음이면 간단 모드를 켜 두세요.">
         <div className="stack">
-          <Toggle
-            label="간단 모드 (초보자 추천)"
-            hint="명중 계산의 고급 설정을 숨기고, 목표는 자동으로 맞춥니다."
-            checked={settings.simpleMode}
-            onChange={(value) => patchSettings({ simpleMode: value })}
-          />
+          <div style={blinkSimple ? { animation: 'simpleBlink 0.6s ease 3', borderRadius: 10, padding: 4 } : undefined}>
+            <Toggle
+              label="간단 모드 (초보자 추천)"
+              hint="명중 계산의 고급 설정을 숨기고, 목표는 자동으로 맞춥니다. 이 설정을 끄면 더 많은 탭을 볼 수 있습니다."
+              checked={settings.simpleMode}
+              onChange={(value) => patchSettings({ simpleMode: value })}
+            />
+          </div>
           <Toggle
             label="자동 저장"
             hint="끄면 프리셋과 마이 디스크 변경이 바로 저장되지 않습니다."
@@ -422,12 +439,6 @@ export default function SettingsTab({
             checked={settings.chartAnimate}
             onChange={(value) => patchSettings({ chartAnimate: value })}
           />
-        </div>
-      </Card>
-
-      <Card title="사진 읽기" subtitle="사진은 이 기기 안에서만 읽습니다.">
-        <div className="hint-box" style={{ margin: 0 }}>
-          <b>사진을 서버로 보내지 않습니다.</b> 인터넷이 없어도 읽습니다.
         </div>
       </Card>
 

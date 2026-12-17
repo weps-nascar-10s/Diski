@@ -334,6 +334,8 @@ export interface Settings {
   fontSize: 'small' | 'medium' | 'large';
   /** 초보자 모드: 자주 쓰는 메뉴만 보여 준다. */
   simpleMode: boolean;
+  /** 커스텀 모드에서 보여 줄 탭 목록. */
+  customTopbarTabs?: string[];
 }
 
 export interface Meta {

@@ -9,7 +9,7 @@ import {
   CompareIcon,
 } from '../components/TabIcons';
 
-type HomeTabId = 'preset' | 'calc' | 'disks' | 'enhance' | 'compare';
+type HomeTabId = 'preset' | 'calc' | 'disks' | 'enhance' | 'compare' | 'settings';
 
 const ACTIONS: {
   tab: HomeTabId;
@@ -128,6 +128,11 @@ export default function HomeTab({
             <Button variant="ghost" onClick={() => onNavigate('preset')}>
               직접 입력
             </Button>
+            {account.settings.simpleMode ? (
+              <Button variant="ghost" onClick={() => onNavigate('settings')}>
+                설정
+              </Button>
+            ) : null}
           </div>
         </div>
         <div className="hub-stats">

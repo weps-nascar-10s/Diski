@@ -283,6 +283,9 @@ function normalizeSettings(raw: unknown): Settings {
     showEstChips: bool(r.showEstChips, base.showEstChips),
     reducedMotion: bool(r.reducedMotion, base.reducedMotion),
     simpleMode: bool(r.simpleMode, base.simpleMode),
+    customTopbarTabs: Array.isArray(r.customTopbarTabs)
+      ? r.customTopbarTabs.filter((id): id is string => typeof id === 'string')
+      : undefined,
     fontSize: r.fontSize === 'small' || r.fontSize === 'large' ? r.fontSize : 'medium',
   };
 }

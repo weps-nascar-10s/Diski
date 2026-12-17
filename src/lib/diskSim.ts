@@ -38,6 +38,8 @@ export interface MakeDiskOptions {
   initialLines: 3 | 4;
   /** 0, 3, 6, 9, 12, 15 중 하나. */
   level: number;
+  /** 직접 고른 부옵션. 비어 있으면 무작위로 고른다. */
+  substats?: SubstatId[];
 }
 
 /** 강화 기록 1칸. */
@@ -98,11 +100,16 @@ export function makeDisk(
   const lines: 3 | 4 = options.initialLines === 3 ? 3 : 4;
   const count = lines === 4 ? 4 : 3;
   const pool = substatPool(mainStat);
-  const picked: SubstatId[] = [];
-  for (let i = 0; i < count && pool.length > 0; i += 1) {
-    const index = randomInt(rng, pool.length);
-    picked.push(pool[index]);
-    pool.splice(index, 1);
+  // 직접 고른 부옵션이 있으면 그것을 우선 사용한다. 부족하면 무작위로 채운다.
+  const custom = (options.substats ?? [])
+    .filter((id, index, list) => pool.includes(id) && list.indexOf(id) === index)
+    .slice(0, count);
+  const picked: SubstatId[] = [...custom];
+  const remainingPool = pool.filter((id) => !picked.includes(id));
+  for (let i = picked.length; i < count && remainingPool.length > 0; i += 1) {
+    const index = randomInt(rng, remainingPool.length);
+    picked.push(remainingPool[index]);
+    remainingPool.splice(index, 1);
   }
   let disk: DiskState = {
     slot,

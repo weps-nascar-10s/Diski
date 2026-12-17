@@ -13,8 +13,8 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
   native: [
     {
       value: 'topbar',
-      label: '위쪽 탭 바',
-      hint: '머리글 아래 탭 줄에서 모든 메뉴를 고릅니다.',
+      label: '커스텀',
+      hint: '머리글 아래 탭을 직접 고릅니다. +로 탭을 더하고, x로 탭을 뺍니다.',
     },
     {
       value: 'bottom',
@@ -35,8 +35,8 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
   electron: [
     {
       value: 'topbar',
-      label: '위쪽 탭 바',
-      hint: '머리글 아래 탭 줄에서 모든 메뉴를 고릅니다.',
+      label: '커스텀',
+      hint: '머리글 아래 탭을 직접 고릅니다. +로 탭을 더하고, x로 탭을 뺍니다.',
     },
     {
       value: 'sidebar',

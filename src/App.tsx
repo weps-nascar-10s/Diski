@@ -50,8 +50,22 @@ const TAB_ACCENT: Record<TabId, string> = {
 };
 
 const SIMPLE_TABS = new Set<TabId>([
-  'home', 'preset', 'party', 'synergy', 'calc', 'disks', 'enhance', 'compare', 'help', 'settings',
+  'home', 'preset', 'party', 'calc', 'disks',
 ]);
+
+const CUSTOM_TABS_KEY = 'diski.customTopbarTabs.v1';
+
+function loadCustomTopbarTabs(): TabId[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TABS_KEY);
+    if (!raw) return TABS.map((tab) => tab.id);
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every((value) => isTabId(value))) return parsed as TabId[];
+  } catch {
+    // 저장이 막힌 브라우저에서는 기본 탭을 씁니다.
+  }
+  return TABS.map((tab) => tab.id);
+}
 
 const TABS: {
   id: TabId;
@@ -132,6 +146,12 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hoverOpen, setHoverOpen] = useState(false);
   const [hoverPinned, setHoverPinned] = useState(false);
+  const customTopbarTabs: TabId[] =
+    account.settings.customTopbarTabs && account.settings.customTopbarTabs.length > 0
+      ? account.settings.customTopbarTabs.filter(isTabId)
+      : TABS.map((tabItem) => tabItem.id);
+  const [topbarAddOpen, setTopbarAddOpen] = useState(false);
+  const [simpleBlink, setSimpleBlink] = useState(false);
   const hoverTimer = useRef<number | null>(null);
   const moreSheetRef = useRef<HTMLDivElement | null>(null);
   const moreTouchStartY = useRef<number | null>(null);
@@ -170,9 +190,35 @@ export default function App() {
     root.style.fontSize = `${scale * 100}%`;
   }, [account.settings]);
 
+  // 간단 모드에서도 설정 화면은 열 수 있어야 한다.
   useEffect(() => {
-    if (account.settings.simpleMode && !SIMPLE_TABS.has(tab)) setTab('home');
+    if (account.settings.simpleMode && !SIMPLE_TABS.has(tab) && tab !== 'settings') setTab('home');
   }, [account.settings.simpleMode, tab]);
+
+  // 이전 버전에서 브라우저에 따로 저장한 탭 구성을 계정으로 한 번 옮긴다.
+  useEffect(() => {
+    if (account.settings.customTopbarTabs !== undefined) return;
+    try {
+      const raw = localStorage.getItem(CUSTOM_TABS_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.every((value) => isTabId(value))) {
+        patch({ settings: { ...account.settings, customTopbarTabs: parsed } });
+      }
+    } catch {
+      // 옮기기에 실패해도 기본 탭을 그대로 씁니다.
+    }
+  }, [account.settings.customTopbarTabs]);
+
+  useEffect(() => {
+    if (!topbarAddOpen) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('.topnav-add-wrap')) setTopbarAddOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [topbarAddOpen]);
 
   // 새로고침은 sessionStorage 표시로 구분한다. 새로고침에서는 이전 화면을 복원하지 않는다.
   useEffect(() => {
@@ -356,6 +402,10 @@ export default function App() {
   };
 
   const patch = (next: Partial<Account>) => setAccount((cur) => ({ ...cur, ...next }));
+  const updateCustomTopbarTabs = (next: TabId[] | ((prev: TabId[]) => TabId[])) => {
+    const resolved = typeof next === 'function' ? next(customTopbarTabs) : next;
+    patch({ settings: { ...account.settings, customTopbarTabs: resolved } });
+  };
   const applyCompareBuild = (presetId: string, nextBuild: PresetBuild) => {
     setAccount((cur) => {
       if (presetId === '__draft__') return { ...cur, draft: nextBuild };
@@ -374,6 +424,11 @@ export default function App() {
     : '';
 
   const visibleTabs = account.settings.simpleMode ? TABS.filter((item) => SIMPLE_TABS.has(item.id)) : TABS;
+  const topbarVisibleTabs = customTopbarTabs
+    .map((id) => visibleTabs.find((tabItem) => tabItem.id === id))
+    .filter((item): item is (typeof TABS)[number] => Boolean(item));
+  const topbarShownTabs = topbarVisibleTabs.length > 0 ? topbarVisibleTabs : visibleTabs;
+  const topbarAvailableTabs = visibleTabs.filter((item) => !topbarShownTabs.some((shown) => shown.id === item.id));
   const primaryTabs = visibleTabs.slice(0, 5);
   const showTopnav = menuMode === 'topbar';
   const showHovernav = menuMode === 'hover';
@@ -434,8 +489,70 @@ export default function App() {
           </span>
         </a>
         {showTopnav ? (
-          <nav className="topnav" aria-label="주 메뉴">
-            {renderNavItems('topnav-item')}
+          <nav className="topnav custom-topbar" aria-label="주 메뉴">
+            {topbarShownTabs.map((item) => (
+              <div key={item.id} className={`topnav-tab ${tab === item.id ? 'active' : ''}`} style={{ ['--nav-accent' as string]: TAB_ACCENT[item.id], display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                <button
+                  type="button"
+                  className="topnav-item"
+                  aria-current={tab === item.id ? 'page' : undefined}
+                  onClick={() => selectTab(item.id)}
+                >
+                  <span className="nav-ico" aria-hidden="true">
+                    <item.Icon />
+                  </span>
+                  <span>{item.label}</span>
+                  {item.beta ? <span className="beta-tag">BETA</span> : null}
+                </button>
+                <button
+                  type="button"
+                  className="topnav-close"
+                  aria-label={`${item.label} 탭 닫기`}
+                  style={{ marginLeft: 4, border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-dim)', fontSize: 16, lineHeight: 1, padding: 0 }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    const remaining = topbarShownTabs.filter((shown) => shown.id !== item.id);
+                    updateCustomTopbarTabs((prev) => prev.filter((id) => id !== item.id));
+                    if (tab === item.id) setTab(remaining[0]?.id ?? 'home');
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <div className="topnav-add-wrap" style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="topnav-add"
+                aria-label="탭 추가"
+                aria-expanded={topbarAddOpen}
+                style={{ border: '1px dashed var(--border)', background: 'transparent', cursor: 'pointer', color: 'var(--text-dim)', borderRadius: 8, padding: '4px 8px', fontSize: 16, lineHeight: 1 }}
+                onClick={() => setTopbarAddOpen((value) => !value)}
+              >
+                +
+              </button>
+              {topbarAddOpen && topbarAvailableTabs.length > 0 ? (
+                <div className="topnav-add-menu" role="menu" aria-label="탭 추가" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, padding: 6, display: 'flex', flexDirection: 'column', gap: 4, zIndex: 50, minWidth: 160 }}>
+                  {topbarAvailableTabs.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitem"
+                      className="topnav-add-item"
+                      onClick={() => {
+                        updateCustomTopbarTabs((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+                        setTopbarAddOpen(false);
+                      }}
+                    >
+                      <span className="nav-ico" aria-hidden="true">
+                        <item.Icon />
+                      </span>
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </nav>
         ) : null}
         {showHovernav ? (
@@ -557,6 +674,22 @@ export default function App() {
                 </button>
               </div>
               {renderNavItems('nav-item')}
+              {account.settings.simpleMode ? (
+                <button
+                  type="button"
+                  className="nav-item"
+                  onClick={() => {
+                    setSimpleBlink(true);
+                    setTab('settings');
+                    setDrawerOpen(false);
+                  }}
+                >
+                  <span className="nav-ico" aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>
+                    +
+                  </span>
+                  <span>설정</span>
+                </button>
+              ) : null}
             </nav>
             {drawerOpen ? <div className="nav-backdrop" role="presentation" onClick={() => setDrawerOpen(false)} /> : null}
           </>
@@ -632,6 +765,8 @@ export default function App() {
             platform={platform}
             menuMode={menuMode}
             onMenuModeChange={changeMenuMode}
+            simpleBlink={simpleBlink}
+            onSimpleBlinkDone={() => setSimpleBlink(false)}
           />
         ) : null}
         </div>
@@ -665,6 +800,22 @@ export default function App() {
                   {item.beta ? <span className="beta-tag">BETA</span> : null}
                 </button>
               ))}
+              {account.settings.simpleMode ? (
+                <button
+                  type="button"
+                  className="bottom-nav-btn"
+                  aria-label="설정 열기"
+                  onClick={() => {
+                    setSimpleBlink(true);
+                    setTab('settings');
+                  }}
+                >
+                  <span className="nav-ico" aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>
+                    +
+                  </span>
+                  <span>설정</span>
+                </button>
+              ) : null}
               {hasMore ? (
                 <button
                   type="button"
