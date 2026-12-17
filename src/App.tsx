@@ -508,7 +508,7 @@ export default function App() {
                   type="button"
                   className="topnav-close"
                   aria-label={`${item.label} 탭 닫기`}
-                  style={{ marginLeft: 4, border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-dim)', fontSize: 16, lineHeight: 1, padding: 0 }}
+                  style={{ marginLeft: 4, border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-dim)', fontSize: 18, lineHeight: 1, padding: '2px 6px', borderRadius: 6, minWidth: 24, minHeight: 24 }}
                   onClick={(event) => {
                     event.stopPropagation();
                     const remaining = topbarShownTabs.filter((shown) => shown.id !== item.id);
