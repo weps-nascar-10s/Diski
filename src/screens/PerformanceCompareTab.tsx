@@ -9,7 +9,7 @@ import { mainStatLabel, substatLabel } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
 import { buildWithSets, characterById, statsForBuild, type Account, type AccountPreset } from '../lib/account';
 import { substatCountIssue } from '../lib/recognition';
-import { ASSAULT_DEFENSES, NANOKA_ASSAULT_BOSSES } from '../lib/data/assaultBosses';
+import { ASSAULT_DEFENSES } from '../lib/data/assaultBosses';
 import {
   DEALER_ROLES,
   damageForBuild,
@@ -640,28 +640,6 @@ export default function PerformanceCompareTab({
         </>
       ) : null}
 
-      <Card title="강습전 보스 참고" subtitle="Lv.70 강습전 보스 값입니다.">
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>보스</th>
-                <th className="num">HP</th>
-                <th className="num">방어력</th>
-              </tr>
-            </thead>
-            <tbody>
-              {NANOKA_ASSAULT_BOSSES.map((boss) => (
-                <tr key={boss.id}>
-                  <td>{boss.name}</td>
-                  <td className="num">{NUM(boss.hp)}</td>
-                  <td className="num">{boss.defense}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
 
       <EfficiencyTable
         key={enemyDef}
