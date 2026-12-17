@@ -69,7 +69,7 @@ export default function PresetTab({
   const [ocrSlot, setOcrSlot] = useState<number | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
-  const [saveToMyDisks, setSaveToMyDisks] = useState(true);
+  const [saveToMyDisks, setSaveToMyDisks] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [presetQuery, setPresetQuery] = useState('');
   const [presetView, setPresetView] = useState<'list' | 'make'>('make');
@@ -185,7 +185,7 @@ export default function PresetTab({
     const now = Date.now();
     const existing = new Set(account.myDisks.map(diskKey));
     const added: MyDisk[] = disks
-      .filter((disk) => !existing.has(diskKey(disk)))
+      .filter((disk) => disk.setId != null && !existing.has(diskKey(disk)))
       .map((disk, index) => ({
         id: newId('disk'),
         name: DISC_SET_EFFECTS.find((s) => s.id === disk.setId)?.name ?? `${disk.slot}번 디스크`,
@@ -249,6 +249,7 @@ export default function PresetTab({
 
   const requestSave = () => {
     setSaveName(character?.name ?? '');
+    setSaveToMyDisks(false);
     setSaveOpen(true);
   };
 
@@ -377,6 +378,9 @@ export default function PresetTab({
     for (const row of BASE_ROWS) {
       const now = (total.base[row.key] as number) ?? 0;
       lines.push(`${row.label} ${NUM(now, row.digits)}${row.suffix ?? ''}`);
+    }
+    for (const line of total.lines.slice(BASE_ROWS.length)) {
+      lines.push(`${line.label} ${NUM(line.value, 1)}${line.unit ?? ''}`);
     }
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -595,6 +599,7 @@ export default function PresetTab({
                 <div className="chip-row" style={{ marginTop: 6 }}>
                   {character ? <span className="chip tiny">{character.role}</span> : null}
                   {character ? <span className="chip tiny">{character.element}</span> : null}
+                  {character?.beta ? <span className="chip chip-warn tiny">3.5 베타 · 미출시</span> : null}
                 </div>
               </div>
               <Button size="sm" variant="good" onClick={() => setCharOpen(true)}>
@@ -610,7 +615,11 @@ export default function PresetTab({
                 <div className="small muted">W-엔진</div>
                 <b>{engine?.name ?? '엔진 없음'}</b>
                 <div className="chip-row" style={{ marginTop: 6 }}>
-                  {engine ? <span className="chip tiny">기본 공격력 {engine.baseAtk}</span> : null}
+                  {engine ? (
+                    <span className="chip tiny">
+                      {engine.baseStat === 'def' ? '기본 방어력' : '기본 공격력'} {engine.baseAtk}
+                    </span>
+                  ) : null}
                 </div>
               </div>
               <div className="row">
@@ -796,7 +805,8 @@ export default function PresetTab({
                   </div>
                 )}
 
-                <IssueList issues={validateDisk(disk)} />
+                {/* 새 프리셋의 빈 디스크에는 경고를 띄우지 않는다. 부옵션을 넣기 시작하면 검사한다. */}
+                {disk.substats.length > 0 ? <IssueList issues={validateDisk(disk)} /> : null}
                 <div className="row" style={{ marginTop: 4 }}>
                   <Button size="sm" variant="primary" onClick={() => setOcrSlot(disk.slot)}>
                     카메라로 읽기
@@ -856,6 +866,18 @@ export default function PresetTab({
           <Stat label="치명타 피해" value={`${NUM(total.base.critDmg, 1)}%`} />
           <Stat label="관통률" value={`${NUM(total.base.penRate, 1)}%`} />
           <Stat label="에너지 회복" value={NUM(total.base.energyRegen, 2)} />
+          <Stat label="속성 피해" value={`${NUM(total.offense.elementDmg, 1)}%`} />
+          <Stat label="피해 증가" value={`${NUM(total.offense.dmgPct, 1)}%`} />
+          {total.base.sheerDmg > 0 ? (
+            <Stat
+              label="절단 피해"
+              value={`${NUM(total.base.sheerDmg + total.offense.lacerationPct, 1)}%`}
+            />
+          ) : null}
+          {total.base.impulsePower > 0 ? <Stat label="관입력" value={NUM(total.base.impulsePower)} /> : null}
+          {total.offense.sharpDmgPct > 0 ? (
+            <Stat label="예리 피해 보너스" value={`${NUM(total.offense.sharpDmgPct, 1)}%`} />
+          ) : null}
         </div>
         <div className="table-wrap" style={{ marginTop: 12 }}>
           <table className="table">
@@ -884,11 +906,33 @@ export default function PresetTab({
             </tbody>
           </table>
         </div>
+        <div className="table-wrap" style={{ marginTop: 12 }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>전투 보너스</th>
+                <th className="num">실제</th>
+              </tr>
+            </thead>
+            <tbody>
+              {total.lines.slice(BASE_ROWS.length).map((line, i) => (
+                <tr key={`${line.label}-${i}`}>
+                  <td>
+                    {line.label}
+                    {line.note ? <div className="field-hint" style={{ margin: 0 }}>{line.note}</div> : null}
+                  </td>
+                  <td className="num"><b>{NUM(line.value, 1)}{line.unit ?? ''}</b></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <div className="stat-note">
           <div><b>기초</b> — 캐릭터가 가진 기본 스탯입니다.</div>
           <div><b>마을</b> — 기초에 조건 없이 항상 적용되는 효과를 더한 값입니다. 엔진·디스크·세트와 코어 스킬 F단계가 여기에 들어갑니다.</div>
           <div><b>실제</b> — 마을 값에 조건부 효과(스택·발동 조건)를 최대로 적용한 전투 값입니다.</div>
           <div>퍼센트 증가는 기초값을 기준으로 계산합니다. 게임 표시 방식과 달라 조금의 오차가 있을 수 있습니다.</div>
+          <div>스탯으로 표시되는 패시브·엔진·세트 효과만 반영합니다. 전용 게이지, 추가 공격, 별도 조건이 있는 메커니즘은 총스탯 숫자에 넣지 않습니다.</div>
         </div>
       </Card>
       </>
@@ -951,7 +995,29 @@ export default function PresetTab({
         title="프리셋 저장"
         onClose={() => setSaveOpen(false)}
         footer={
-          <div className="row" style={{ marginLeft: 'auto' }}>
+          <div className="row" style={{ marginLeft: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {sameCharacterPresets.length === 0 ? (
+              <Button onClick={() => writePreset('new')}>저장</Button>
+            ) : (
+              <>
+                <Button onClick={() => writePreset('overwrite')}>덮어쓰기</Button>
+                <Button variant="ghost" onClick={() => writePreset('new')}>
+                  새로 만들기
+                </Button>
+              </>
+            )}
+            {isDealerRole(character?.role) ? (
+              <Button
+                variant="ghost"
+                title="저장하지 않고 현재 입력으로 비교합니다."
+                onClick={() => {
+                  setSaveOpen(false);
+                  onNavigate?.('compare', { draft: true });
+                }}
+              >
+                디스크 비교 해보기
+              </Button>
+            ) : null}
             <Button variant="ghost" onClick={() => setSaveOpen(false)}>
               취소
             </Button>
@@ -993,33 +1059,9 @@ export default function PresetTab({
             />
             <span>
               <b>마이디스크에도 저장하기</b>
-              <small>프리셋의 6개 디스크를 마이디스크에 담습니다. 기본값은 켜짐입니다.</small>
+              <small>세트를 고른 디스크만 마이디스크에 담습니다. 기본값은 꺼짐입니다.</small>
             </span>
           </label>
-          <div className="row">
-            {sameCharacterPresets.length === 0 ? (
-              <Button onClick={() => writePreset('new')}>저장</Button>
-            ) : (
-              <>
-                <Button onClick={() => writePreset('overwrite')}>덮어쓰기</Button>
-                <Button variant="ghost" onClick={() => writePreset('new')}>
-                  새로 만들기
-                </Button>
-              </>
-            )}
-            {isDealerRole(character?.role) ? (
-              <Button
-                variant="ghost"
-                title="저장하지 않고 현재 입력으로 비교합니다."
-                onClick={() => {
-                  setSaveOpen(false);
-                  onNavigate?.('compare', { draft: true });
-                }}
-              >
-                디스크 비교 해보기
-              </Button>
-            ) : null}
-          </div>
         </div>
       </Modal>
 

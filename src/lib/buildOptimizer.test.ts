@@ -35,7 +35,7 @@ describe('build optimizer', () => {
     const build = dealerBuild();
     build.disks = (build.disks ?? []).map((disk, i) =>
       i === 0
-        ? { ...disk, substats: [{ id: 'hpFlat', rolls: 2 }, { id: 'defFlat', rolls: 1 }] }
+        ? { ...disk, substats: [{ id: 'defFlat', rolls: 2 }, { id: 'atkFlat', rolls: 1 }] }
         : disk,
     );
     const result = optimizeBuild(build, ROLE, 952.8, {

@@ -76,9 +76,22 @@ describe('computeSynergy', () => {
     // 로빈의 공격력 버프는 격파 전용이라 선브링어는 받지 않는다.
     expect(sun.teamBuffNames.join(' ')).not.toContain('스턴 캐릭터 공격력 +800');
     expect(roxy.teamBuffNames.join(' ')).toContain('스턴 캐릭터 공격력 +800');
-    // 선브링어의 Laceration 버프는 단조 전용이라 다른 역할에게 붙지 않는다.
-    expect(roxy.teamBuffNames.join(' ')).not.toContain('Laceration 피해 +25%');
-    expect(robin.teamBuffNames.join(' ')).not.toContain('Laceration 피해 +25%');
+    // 선브링어의 절단 피해 버프는 단조 전용이라 다른 역할에게 붙지 않는다.
+    expect(roxy.teamBuffNames.join(' ')).not.toContain('절단 피해 +25%');
+    expect(robin.teamBuffNames.join(' ')).not.toContain('절단 피해 +25%');
+    expect(sun.teamGainPct).toBeGreaterThan(0);
+  });
+
+  it('uses the Claret additional ability gate and shares Laceration with Armorer teammates', () => {
+    // 엽빛나는 명파이지 격파·단조·전기 캐릭터가 아니므로 클라렛 추가 능력이 꺼진다.
+    expect(team('claret', 'yixuan', 'soukaku').members[0].active).toBe(false);
+    // 전기 속성 공유(세스) 또는 격파(록시)로 발동한다.
+    expect(team('claret', 'seth', 'soukaku').members[0].active).toBe(true);
+    expect(team('claret', 'roxy', 'soukaku').members[0].active).toBe(true);
+
+    const doubleArmorer = team('sunbringer', 'claret', 'roxy');
+    const [sun] = doubleArmorer.members;
+    expect(sun.teamBuffNames.join(' ')).toContain('절단 피해 +25%');
     expect(sun.teamGainPct).toBeGreaterThan(0);
   });
 
@@ -94,6 +107,19 @@ describe('computeSynergy', () => {
   it('buff score is capped', () => {
     const r = team('zhao', 'suna', 'astra');
     expect(r.buffScore).toBeLessThanOrEqual(32);
+  });
+
+  it('scales Zhao team ATK buff with her core skill level', () => {
+    const withZhaoCore = (coreLevel: number) => {
+      const zhao = { ...preset('z', 'zhao'), build: { ...defaultBuild('zhao'), coreLevel } };
+      const r = computeSynergy(createAccount(), [zhao, preset('y', 'ye-shining'), preset('s', 'suna')]);
+      return r.members[1].teamBuffNames.join(' ');
+    };
+    expect(withZhaoCore(6)).toContain('공격력 +1000');
+    expect(withZhaoCore(1)).toContain('공격력 +250');
+    expect(withZhaoCore(1)).not.toContain('공격력 +1000');
+    expect(withZhaoCore(0)).not.toContain('공격력 +250');
+    expect(withZhaoCore(0)).not.toContain('공격력 +1000');
   });
 
   it('damage score cap is shown for the current party', () => {
@@ -144,6 +170,29 @@ describe('computeSynergy', () => {
     ]);
     expect(blocked.mindscapeNotes.join(' ')).not.toContain('속박 함정');
     expect(allowed.mindscapeNotes.join(' ')).toContain('속박 함정');
+  });
+
+  it('does not apply Yanagi disorder amplification to generic anomaly damage', () => {
+    const r = team('grace', 'yanagi', 'billy');
+    const grace = r.members[0];
+    expect(grace.damageRaw).toBeGreaterThan(0);
+    expect(grace.teamBuffNames.join(' ')).toContain('무질서 피해 배율 +250%');
+    expect(grace.teamDamageRaw).toBeCloseTo(grace.damageRaw, 6);
+    expect(grace.teamGainPct).toBe(0);
+  });
+
+  it('does not list Miyabi self passive as a team buff', () => {
+    const r = team('miyabi', 'yanagi', 'soukaku');
+    for (const member of r.members) {
+      expect(member.teamBuffNames.join(' ')).not.toContain('서리 축적');
+    }
+  });
+
+  it('gives meaningful non-zero damage score below the cap', () => {
+    const r = team('nekomata', 'astra', 'qingyi');
+    expect(r.teamBaseDamageRaw).toBeGreaterThan(0);
+    expect(r.damageScore).toBeGreaterThan(0);
+    expect(r.damageScore).toBeLessThan(r.damageScoreCap);
   });
 
   it('applies all team buffs together when recalculating dealer damage', () => {

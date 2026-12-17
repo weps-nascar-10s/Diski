@@ -64,7 +64,9 @@ describe('potential vision', () => {
     expect(potentialPartyBuffs('vivian', 1)).toHaveLength(0);
     const buffs = potentialPartyBuffs('vivian', 6);
     expect(buffs.find((b) => b.name.includes('전체 피해'))?.effects?.dmgPct).toBe(21);
-    expect(buffs.find((b) => b.name.includes('디스오더'))?.mods?.anomalyDmgMultPct).toBe(15);
+    const disorder = buffs.find((b) => b.name.includes('디스오더'));
+    expect(disorder?.mods?.disorderDmgMultPct).toBe(15);
+    expect(disorder?.mods?.anomalyDmgMultPct).toBeUndefined();
   });
 
   it('calculates Rina party ATK/DEF from current PEN ratio', () => {

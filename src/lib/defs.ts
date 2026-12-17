@@ -255,19 +255,13 @@ export function makeStopRules(): StopRules {
 export function makeDisk(preset?: Preset | null): DiskState {
   const slot = 4;
   const mainStat: MainStatId = 'critRate';
-  const defaults: SubstatId[] = [];
-  for (const s of SUBSTAT_IDS) {
-    if (s === mainStat) continue;
-    if (defaults.length >= 4) break;
-    defaults.push(s);
-  }
   return {
     slot,
     mainStat,
     level: 0,
     initialLines: 4,
     setId: preset?.setIds[0] ?? null,
-    substats: defaults.map((id) => ({ id, rolls: 0 })),
+    substats: [],
   };
 }
 

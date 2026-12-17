@@ -22,8 +22,10 @@ export interface PartyBuffMods {
   receivedIncreasePct?: number;
   /** 스턴 피해 배율 증가(%)p. 그로기 기본 150%에 더한다. */
   stunDmgPct?: number;
-  /** 이상 피해 배율 증가(%). 디스오더 등 이상 피해 근사에 쓴다. */
+  /** 이상 피해 배율 증가(%). 일반 이상 피해 근사에 쓴다. */
   anomalyDmgMultPct?: number;
+  /** 무질서 피해 배율 증가(%). 무질서에만 적용하고 일반 이상 피해에는 쓰지 않는다. */
+  disorderDmgMultPct?: number;
 }
 
 export interface PartyBuff {
@@ -40,7 +42,11 @@ export interface PartyBuff {
   elements?: string[];
   /** 이 역할의 캐릭터만 받는다. 비어 있으면 모든 역할. */
   roles?: string[];
+  /** 착용(제공) 캐릭터 자신에게만 적용되는 자기 버프. 팀 버프 목록·점수에서 뺀다. */
+  selfOnly?: boolean;
   effects?: Partial<Record<import('../types').BuildStatId, number>>;
+  /** 코어 스킬 1~6단계에 따라 달라지는 effects 수치. 제공 캐릭터의 코어 단계가 0이면 적용하지 않는다. */
+  coreLevelEffects?: { stat: import('../types').BuildStatId; values: number[] };
   mods?: PartyBuffMods;
   note: string;
 }
@@ -48,11 +54,11 @@ export interface PartyBuff {
 export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   zhao: [
     { name: '최대 HP +5%', kind: 'core', gate: { type: 'none' }, value: 5, stats: ['hp', 'universal'], effects: { hpPct: 5 }, note: '에테르 베일: 샘물 활성 중' },
-    { name: '공격력 +1000', kind: 'core', gate: { type: 'none' }, value: 8, stats: ['atk', 'universal'], effects: { atkFlat: 1000 }, note: '에테르 베일 발동 시' },
+    { name: '공격력 +1000', kind: 'core', gate: { type: 'none' }, value: 8, stats: ['atk', 'universal'], coreLevelEffects: { stat: 'atkFlat', values: [250, 400, 550, 700, 850, 1000] }, note: '에테르 베일 발동 시 · 코어 스킬 단계 반영' },
     { name: '피해량 +10~40%', kind: 'additional', gate: { type: 'roles', roles: ['강공', '이상', '지원'] }, value: 25, stats: ['universal'], note: '에테르 베일 안에서 (최대 40% 가정)' },
   ],
   suna: [
-    { name: '공격력 +30%(상한 1050)', kind: 'core', gate: { type: 'none' }, value: 18, stats: ['atk', 'universal'], note: '엔젤릭 코드 (상한 1050 가정)' },
+    { name: '수나 공격력의 30%만큼 공격력 증가(상한 1050)', kind: 'core', gate: { type: 'none' }, value: 18, stats: ['atk', 'universal'], note: '천사의 하모니 · 초기 공격력 비례 (수치 계산 제외)' },
     { name: '공격력 +50', kind: 'core', gate: { type: 'none' }, value: 3, stats: ['atk', 'universal'], effects: { atkFlat: 50 }, note: '에테르 베일: 망상 재현' },
     { name: '스턴 피해 배율 +30%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'faction' }] }, value: 15, stats: ['universal'], mods: { stunDmgPct: 30 }, note: '에테르 베일 안에서 공격 시' },
   ],
@@ -60,20 +66,20 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '피해량 +18%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], effects: { dmgPct: 18 }, note: '파워 20스택 이상' },
   ],
   astra: [
-    { name: '공격력 +35%(상한 1200)', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['atk', 'universal'], note: 'Idyllic Cadenza (상한 1200 가정)' },
+    { name: '아스트라 공격력의 35%만큼 공격력 증가(상한 1200)', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['atk', 'universal'], note: 'Idyllic Cadenza · 전환 캐릭터와 아스트라 (수치 계산 제외)' },
     { name: '피해량 +20% / 치명타 피해 +25%', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['universal'], effects: { dmgPct: 20, critDmg: 25 }, note: 'Special/Chain/Ultimate 상태' },
   ],
   rina: [
     { name: '관통률 +25~30%', kind: 'core', gate: { type: 'none' }, value: 12, stats: ['atk', 'crit', 'universal'], note: '드루실라/아나스텔라 공격 시 (최대 30% 가정)' },
-    { name: '쇼크 지속 +3초 / 전기 피해 +10%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 10, stats: ['universal'], elements: ['전기'], effects: { dmgPct: 10 }, note: '쇼크 상태 적 존재 (전기 공격자)' },
+    { name: '쇼크 지속 +3초 / 전기 피해 +10%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 10, stats: ['universal'], elements: ['전기'], effects: { elementDmg: 10 }, note: '쇼크 상태 적 존재 (전기 공격자)' },
   ],
   nicole: [
     { name: '방어력 -20~-40%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['universal'], note: '에너지 필드 적중 (최대 40% 가정)' },
-    { name: '에테르 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['에테르'], effects: { dmgPct: 25 }, note: '방어력 감소 적용 시 (에테르 공격자)' },
+    { name: '에테르 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['에테르'], effects: { elementDmg: 25 }, note: '방어력 감소 적용 시 (에테르 공격자)' },
   ],
   soukaku: [
     { name: '공격력 +500~1000', kind: 'core', gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], note: 'Fly the Flag (최대 1000 가정)' },
-    { name: '얼음 피해 +20%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['얼음'], effects: { dmgPct: 20 }, note: '보텍스 소모 시 (얼음 공격자)' },
+    { name: '얼음 피해 +20%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['얼음'], effects: { elementDmg: 20 }, note: '보텍스 소모 시 (얼음 공격자)' },
   ],
   lucy: [
     { name: '공격력 +600(상한)', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['atk', 'universal'], note: 'Cheer On! (EX Special, 상한 600 가정)' },
@@ -112,10 +118,10 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '피해량 +40%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공', '명파'] }] }, value: 18, stats: ['universal'], effects: { dmgPct: 40 }, note: 'Overwhelmingly Positive' },
   ],
   yanagi: [
-    { name: '무질서 피해 배율 +250%', kind: 'core', gate: { type: 'none' }, value: 22, stats: ['universal'], mods: { anomalyDmgMultPct: 250 }, note: 'Lunar Eclipse' },
+    { name: '무질서 피해 배율 +250%', kind: 'core', gate: { type: 'none' }, value: 22, stats: ['universal'], mods: { disorderDmgMultPct: 250 }, note: 'Lunar Eclipse · 무질서 한정' },
   ],
   miyabi: [
-    { name: '서리 축적에 치명타 확률 반영', kind: 'core', gate: { type: 'none' }, value: 10, stats: ['crit', 'anomaly'], note: 'Searing Cold' },
+    { name: '서리 축적에 치명타 확률 반영', kind: 'core', gate: { type: 'none' }, value: 10, stats: ['crit', 'anomaly'], note: 'Searing Cold · 자신 전용', selfOnly: true },
   ],
   grace: [
     { name: '쇼크 피해 +18~36%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], elements: ['전기'], note: 'AA: EX Special 적중 (최대 36% 가정)' },
@@ -125,7 +131,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   'alice': [],
   'anton': [
-    { name: '치명타 확률 +10%', kind: 'core', gate: { type: 'none' }, value: 8, stats: ['crit', 'universal'], effects: { critRate: 10 }, note: '콤보스킬/궁극기 사용 시' },
+    { name: '치명타 확률 +10%', kind: 'core', gate: { type: 'none' }, value: 8, stats: ['crit', 'universal'], effects: { critRate: 10 }, note: '콤보스킬/궁극기 사용 시 · 자신 전용', selfOnly: true },
   ],
   'aria': [
     { name: '팀 공격력 +50', kind: 'core', gate: { type: 'none' }, value: 8, stats: ['atk', 'universal'], effects: { atkFlat: 50 }, note: 'Ether Veil 발동' },
@@ -136,7 +142,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   'billy': [],
   'claret': [
-    { name: 'Laceration 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['명파'] }, { type: 'attribute' }] }, value: 15, stats: ['universal'], note: 'Remnant Edge' },
+    { name: '절단 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['단조'] }, { type: 'attribute' }] }, value: 15, stats: ['universal'], roles: ['단조'], effects: { lacerationPct: 25 }, note: 'Bloodline Legacy · Remnant Edge' },
   ],
   'corin': [],
   'ellen': [],
@@ -149,7 +155,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: 'Disorder 피해 크리티컬', kind: 'core', gate: { type: 'none' }, value: 10, stats: ['universal'], note: '코어 패시브' },
   ],
   'koleda': [
-    { name: '콤보스킬 피해량 +35%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], effects: { dmgPct: 35 }, note: '그로기 후' },
+    { name: '콤보스킬 피해량 +35%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'attribute' }, { type: 'faction' }] }, value: 12, stats: ['universal'], note: '그로기 후 (콤보스킬 한정, 피해 지수 제외)' },
   ],
   'manato': [],
   'nangong-wu': [
@@ -180,7 +186,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '스턴 피해 배율 +80%', kind: 'core', gate: { type: 'none' }, value: 15, stats: ['universal'], mods: { stunDmgPct: 80 }, note: 'Subjugation 20스택' },
   ],
   'remiel': [
-    { name: '팀 공격력 +1600', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] }, value: 20, stats: ['atk', 'universal'], effects: { atkFlat: 1600 }, note: '3 이상 캐릭터 시' },
+    { name: '팀 공격력 +6/12/40%(레미엘 공격력 비례, 상한 1600)', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] }, value: 20, stats: ['atk', 'universal'], note: '이상 1/2/3명 시, 레미엘 초기 공격력 기준 (수치 계산 제외)' },
     { name: '이상 축적 효율 +15%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] }, value: 10, stats: ['anomaly', 'universal'], note: 'Prismatic' },
   ],
   'robin': [
@@ -191,7 +197,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '스턴 피해 배율 +30% / 스턴 지속 +2초', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['명파'] }, { type: 'roles', roles: ['단조'] }] }, value: 15, stats: ['universal'], mods: { stunDmgPct: 30 }, note: '추가 능력' },
   ],
   'secillia': [
-    { name: '팀 공격력 +400~1600', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['atk', 'universal'], note: '코어 패시브 (최대 1600 가정)' },
+    { name: '팀 공격력 +400~1600', kind: 'core', gate: { type: 'none' }, value: 20, stats: ['atk', 'universal'], note: '3.5 베타 코어: 기본 400, 초기 치확 50% 초과 1%당 +24, 최대 1600 (범위 버프는 수치 계산 제외)' },
     { name: '스턴 피해 배율 +30%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['격파'] }, { type: 'faction' }] }, value: 12, stats: ['universal'], mods: { stunDmgPct: 30 }, note: 'EX Special 적중' },
     { name: '팀 피해량 +15%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['강공'] }, { type: 'roles', roles: ['격파'] }, { type: 'faction' }] }, value: 10, stats: ['universal'], effects: { dmgPct: 15 }, note: 'Cleanse 발동' },
   ],
@@ -204,10 +210,10 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   'sigrid': [],
   'soldier-11': [],
   'sunbringer': [
-    { name: 'Laceration 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['방어'] }, { type: 'roles', roles: ['단조'] }] }, value: 15, stats: ['universal'], roles: ['단조'], note: 'All Wishes United' },
+    { name: '절단 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['방어'] }, { type: 'roles', roles: ['단조'] }] }, value: 15, stats: ['universal'], roles: ['단조'], effects: { lacerationPct: 25 }, note: 'Mark of a Leader · All Wishes United' },
   ],
   'vivian': [
-    { name: '침식/혼돈 피해 +12%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'attribute' }] }, value: 8, stats: ['universal'], effects: { dmgPct: 12 }, note: '추가 능력' },
+    { name: '침식/혼돈 피해 +12%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'attribute' }] }, value: 8, stats: ['anomaly'], elements: ['에테르'], mods: { anomalyDmgMultPct: 12 }, note: '추가 능력: 침식 피해와 침식 디스오더 피해 한정' },
   ],
   'ye-shining': [],
   'yixuan': [],
@@ -227,7 +233,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
 export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
   alice: [
     { name: '적 방어력 -20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { defShredPct: 20 }, note: 'M1: 어설트 적중 시 30초' },
-    { name: '어설트/물리 디스오더 피해 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['anomaly'], effects: { dmgPct: 15 }, note: 'M2: 아군 어설트 피해와 물리 이상 디스오더 피해' },
+    { name: '어설트/물리 디스오더 피해 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['anomaly'], elements: ['물리'], mods: { anomalyDmgMultPct: 15 }, note: 'M2: 아군 어설트 피해와 물리 이상 디스오더 피해' },
     { name: '승리 상태 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 적중 시 앨리스 추가 공격' },
   ],
   anby: [
@@ -238,7 +244,7 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   astra: [
     { name: '적 모든 속성 저항 -18%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resShredPct: 18 }, note: 'M1: 6%×3중첩, 30초' },
-    { name: '공격력 버프 +19%p', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], effects: { atkPct: 19 }, note: 'M2: 공격력 +35%→+54%, 상한 +400' },
+    { name: '공격력 버프 강화(35%→54%, 상한 1200→1600)', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], note: 'M2: 아스트라 공격력 비례 (수치 계산 제외)' },
     { name: '특성별 퀵 어시스트 강화', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M4: 강공 추가 피해·이상 축적·격파 그로기 강화' },
   ],
   'ban-yak': [
@@ -254,7 +260,7 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
   secillia: [
     { name: '모든 속성 저항 무시 +15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resIgnorePct: 15 }, note: 'M1: 아군 전체, 추가 협동 공격 포함' },
     { name: '피해량 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { dmgPct: 15 }, note: 'M2: 버프 상태 중 아군 전체' },
-    { name: '팀 공격력 보너스 +35%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], effects: { atkFlat: 420 }, note: 'M2: 코어 팀 공격력 보너스 +35%(최대 +420 가정)' },
+    { name: '팀 공격력 보너스 +35%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['atk', 'universal'], note: 'M2: 3.5 베타 코어 팀 공격력 보너스 +35% (범위 버프는 수치 계산 제외)' },
     { name: '궁극기 후 피해량 +30%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 16, stats: ['universal'], effects: { dmgPct: 30 }, note: 'M4: 50초' },
     { name: '합창 상태 추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 10, stats: ['universal'], note: 'M6: 아군 공격 시 바람 피해 450% 추가' },
   ],
@@ -276,7 +282,7 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   jane: [
     { name: '방어력 무시 +15% / 어설트 치명타 피해 +50%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 16, stats: ['universal'], mods: { defShredPct: 15 }, note: 'M2: 물린 상처 대상' },
-    { name: '이상 피해 +18%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 14, stats: ['anomaly'], effects: { dmgPct: 18 }, note: 'M4: 아군 어설트/디스오더 발동 후 15초' },
+    { name: '이상 피해 +18%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 14, stats: ['anomaly'], mods: { anomalyDmgMultPct: 18 }, note: 'M4: 아군 어설트/디스오더 발동 후 15초' },
     { name: '추가 공격', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M6: 아군 어설트 치명타 시 제인 추가 공격' },
   ],
   jufufu: [
@@ -284,7 +290,7 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '치명타 피해 +22%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 14, stats: ['universal'], effects: { critDmg: 22 }, note: 'M2: 호랑이 포효 상태' },
   ],
   kafka: [
-    { name: '디스오더 피해 +25%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['anomaly'], mods: { anomalyDmgMultPct: 25 }, note: 'M1: 아군 전체 디스오더 피해' },
+    { name: '디스오더 피해 +25%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['anomaly'], mods: { disorderDmgMultPct: 25 }, note: 'M1: 아군 전체 디스오더 피해' },
     { name: '라이트닝 서지 추가 발동', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 8, stats: ['universal'], note: 'M4: 아군 체인 공격 시 디스오더 피해 60% 추가' },
   ],
   lighter: [
@@ -294,7 +300,7 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   lucia: [
     { name: '꿈의 자장가 재적용', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 6, stats: ['universal'], note: 'M1: 아군 전체 지속 시간 연장 및 디시벨 생성 효율' },
-    { name: '관입 피해 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { dmgPct: 15 }, note: 'M2: 다크브레이커 상태, 에테르 베일: 샘물 안' },
+    { name: '관입 피해 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], roles: ['명파'], effects: { sheerDmgPct: 15 }, note: 'M2: 다크브레이커 상태, 에테르 베일: 샘물 안' },
     { name: '아군 전체 디시벨 +100', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 4, stats: ['universal'], note: 'M4: 에테르 베일 활성/연장 시 15초마다' },
   ],
   lucy: [
@@ -336,17 +342,17 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '적 속성 피해 저항 -20%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resShredPct: 20 }, note: 'M6: 15초' },
   ],
   remiel: [
-    { name: '이상 피해 +10%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['anomaly'], effects: { dmgPct: 10 }, note: 'M1: 위상 흐름 상태, 다른 아군 전체' },
+    { name: '이상 피해 +10%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['anomaly'], mods: { anomalyDmgMultPct: 10 }, note: 'M1: 위상 흐름 상태, 다른 아군 전체' },
     { name: '방어력 무시 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['anomaly'], mods: { defShredPct: 15 }, note: 'M2: 각성 대상, 이상 캐릭터 공격' },
   ],
   rina: [
-    { name: '관통률 버프 130%로 증가', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['universal'], effects: { penRate: 9 }, note: 'M1: 기존 30% 기준 +9%p, 지속 +5.5초' },
+    { name: '관통률 버프 130%로 증가', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['universal'], note: 'M1: 기존 관통률 버프의 130%, 최대 30%→39%, 지속 +5.5초 (수치 계산 제외)' },
     { name: '전기 피해 +15%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 12, stats: ['universal'], elements: ['전기'], effects: { elementDmg: 15 }, note: 'M6: 8초' },
   ],
   robin: [
     { name: '방어력 무시 +20%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 16, stats: ['universal'], mods: { defShredPct: 20 }, note: 'M1: 액센트 비트 소모 시 80초' },
     { name: '모든 속성 저항 무시 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resIgnorePct: 15 }, note: 'M2: 추가 공격 후 20초' },
-    { name: '예리 피해 +15%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 10, stats: ['universal'], roles: ['단조'], effects: { dmgPct: 15 }, note: 'M6: 가디언 아리아 적용 단조 캐릭터' },
+    { name: '예리 피해 +15%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 10, stats: ['universal'], roles: ['단조'], effects: { sharpDmgPct: 15 }, note: 'M6: 가디언 아리아 적용 단조 캐릭터' },
   ],
   roxy: [
     { name: '적 모든 속성 저항 -15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resShredPct: 15 }, note: 'M1: 50초' },
@@ -381,7 +387,7 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
     { name: '윈드스웹/보텍스 피해 증가 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 12, stats: ['universal'], note: 'M2: 추가 능력 피해 증가 효과 상향' },
   ],
   vivian: [
-    { name: '이상/디스오더 피해 +16%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['anomaly'], effects: { dmgPct: 16 }, note: 'M1: 예언 상태 적이 받는 피해' },
+    { name: '이상/디스오더 피해 +16%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['anomaly'], mods: { anomalyDmgMultPct: 16 }, note: 'M1: 예언 상태 적이 받는 피해' },
   ],
   yanagi: [
     { name: '관통률 +16%', kind: 'mindscape', mindscape: 4, gate: { type: 'none' }, value: 12, stats: ['universal'], effects: { penRate: 16 }, note: 'M4: 노출 상태 적 공격 시 15초' },
@@ -391,9 +397,9 @@ export const MINDSCAPE_PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   yuzuha: [
     { name: '적 모든 속성 저항 -10%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 10, stats: ['universal'], mods: { resShredPct: 10 }, note: 'M1: 달콤한 겁 상태' },
-    { name: '이상/디스오더 피해 버프 +6%p', kind: 'mindscape', mindscape: 1, gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] }, value: 8, stats: ['anomaly'], effects: { dmgPct: 6 }, note: 'M1: 추가 능력 버프 130%로 증가' },
+    { name: '이상/디스오더 피해 버프 +6%p', kind: 'mindscape', mindscape: 1, gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'faction' }] }, value: 8, stats: ['anomaly'], mods: { anomalyDmgMultPct: 6 }, note: 'M1: 추가 능력 버프 130%로 증가' },
     { name: '피해량 +15%', kind: 'mindscape', mindscape: 2, gate: { type: 'none' }, value: 16, stats: ['universal'], effects: { dmgPct: 15 }, note: 'M2: 40초, 이상 축적 +15% 포함' },
-    { name: '디스오더 피해 배율 +315%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 20, stats: ['anomaly'], mods: { anomalyDmgMultPct: 315 }, note: 'M6: 강력한 포탄 적중 시 105%×3중첩, 40초' },
+    { name: '디스오더 피해 배율 +315%', kind: 'mindscape', mindscape: 6, gate: { type: 'none' }, value: 20, stats: ['anomaly'], mods: { disorderDmgMultPct: 315 }, note: 'M6: 강력한 포탄 적중 시 105%×3중첩, 40초' },
   ],
   zhao: [
     { name: '모든 속성 저항 무시 +15%', kind: 'mindscape', mindscape: 1, gate: { type: 'none' }, value: 14, stats: ['universal'], mods: { resIgnorePct: 15 }, note: 'M1: 교대 후 50초' },

@@ -8072,7 +8072,7 @@ export const ENGINE_PASSIVES: Record<string, EnginePassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 15,
             "elements": [
               "전기"
@@ -8101,7 +8101,7 @@ export const ENGINE_PASSIVES: Record<string, EnginePassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 17,
             "elements": [
               "전기"
@@ -8130,7 +8130,7 @@ export const ENGINE_PASSIVES: Record<string, EnginePassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 20,
             "elements": [
               "전기"
@@ -8159,7 +8159,7 @@ export const ENGINE_PASSIVES: Record<string, EnginePassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 22,
             "elements": [
               "전기"
@@ -8188,7 +8188,7 @@ export const ENGINE_PASSIVES: Record<string, EnginePassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 24,
             "elements": [
               "전기"

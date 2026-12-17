@@ -163,6 +163,7 @@ export function CharacterCatalogPicker({
                     <div className="chip-row" style={{ marginTop: 6 }}>
                       <span className="chip">{c.element}</span>
                       <span className="chip">{c.faction}</span>
+                      {c.beta ? <span className="chip chip-warn">3.5 베타 · 미출시</span> : null}
                     </div>
                   </div>
                 </div>
@@ -369,7 +370,9 @@ export function EngineCatalogPicker({
                       {item.name}{' '}
                       {item.id === signatureEngineId ? <span className="chip tiny chip-ok">전용</span> : null}
                     </strong>
-                    <span className="chip tiny">{item.baseAtk}</span>
+                    <span className="chip tiny">
+                      {item.baseStat === 'def' ? '기본 방어력' : '기본 공격력'} {item.baseAtk}
+                    </span>
                   </div>
                   <div className="chip-row" style={{ marginTop: 6 }}>
                     <span className="chip">{{ ATK: '공격력', 'CRIT Rate': '치명타 확률', 'CRIT DMG': '치명타 피해', 'Energy Regen': '에너지 자동 회복', HP: 'HP', Impact: '충격력', DEF: '방어력', 'Anomaly Proficiency': '이상 마스터리', 'PEN Ratio': '관통률', 'Anomaly Mastery': '이상 장악력' }[item.secondary.name] ?? item.secondary.name}</span>

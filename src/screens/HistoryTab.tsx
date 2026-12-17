@@ -1,8 +1,16 @@
 import type { Account } from '../lib/account';
+import { setEffectLabel } from '../lib/build';
+import { mainStatLabel } from '../lib/defs';
 
 export default function HistoryTab({ account }: { account: Account }) {
   const disks = account.myDisks;
   const presets = account.presets;
+  const lastSavedAt = Math.max(
+    ...disks.map((d) => d.createdAt),
+    ...presets.map((p) => p.updatedAt),
+    ...account.parties.map((p) => p.updatedAt),
+  );
+  const hasLastSaved = [disks, presets, account.parties].some((list) => list.length > 0);
 
   // 슬롯별 개수
   const bySlot = [1, 2, 3, 4, 5, 6].map((slot) => ({
@@ -13,7 +21,7 @@ export default function HistoryTab({ account }: { account: Account }) {
   // 세트별 개수
   const setCounts = new Map<string, number>();
   for (const d of disks) {
-    const key = d.setId ?? '미지정';
+    const key = d.setId ? setEffectLabel(d.setId) : '미지정';
     setCounts.set(key, (setCounts.get(key) ?? 0) + 1);
   }
   const setRows = [...setCounts.entries()].sort((a, b) => b[1] - a[1]);
@@ -21,7 +29,8 @@ export default function HistoryTab({ account }: { account: Account }) {
   // 주옵션별 개수
   const mainCounts = new Map<string, number>();
   for (const d of disks) {
-    mainCounts.set(d.mainStat, (mainCounts.get(d.mainStat) ?? 0) + 1);
+    const key = mainStatLabel(d.mainStat);
+    mainCounts.set(key, (mainCounts.get(key) ?? 0) + 1);
   }
   const mainRows = [...mainCounts.entries()].sort((a, b) => b[1] - a[1]);
 
@@ -63,7 +72,7 @@ export default function HistoryTab({ account }: { account: Account }) {
             <div className="stat">
               <div className="stat-label">마지막 저장</div>
               <div className="stat-value" style={{ fontSize: 14 }}>
-                {disks.length ? formatDate(Math.max(...disks.map((d) => d.createdAt))) : '-'}
+                {hasLastSaved ? formatDate(lastSavedAt) : '-'}
               </div>
             </div>
           </div>

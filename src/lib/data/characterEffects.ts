@@ -54,6 +54,9 @@ const STAT_LABELS: Record<string, string> = {
   energyFlat: '에너지 자동 회복',
   dmgPct: '피해 증가',
   normalDmgPct: '일반 공격 피해',
+  lacerationPct: '절단 피해',
+  sharpDmgPct: '예리 피해 보너스',
+  sheerDmgPct: '관입 피해',
   dazePct: '그로기 수치',
   elementDmg: '속성 피해 보너스',
 };
@@ -66,12 +69,15 @@ const MOD_LABELS: Record<keyof PartyBuffMods, string> = {
   receivedIncreasePct: '받는 피해 증가',
   stunDmgPct: '스턴 피해 배율',
   anomalyDmgMultPct: '이상 피해 배율',
+  disorderDmgMultPct: '무질서 피해 배율',
 };
 
 const normalizeElement = (element?: string): string | undefined => {
   if (!element) return undefined;
   if (element === '서리') return '얼음';
   if (element === '현묵') return '에테르';
+  if (element === '요원') return '불';
+  if (element === '서슬') return '물리';
   return element;
 };
 
@@ -200,32 +206,14 @@ export function characterEffects(input: CharacterEffectInput): {
   const includeConditional = input.includeConditional !== false;
 
   if (characterId === 'secillia') {
-    // Nanoka 1671 코어 패시브 1~6단계. 6단계: 팀 공격력 +200,
-    // 치확 50% 초과분 1%당 +20, 추가 공격력 최대 +1000.
-    const CORE_BASE = [117, 133, 150, 167, 183, 200];
-    const CORE_PER_CRIT = [11.7, 13.3, 15, 16.7, 18.3, 20];
-    const CORE_CAP = [585, 665, 750, 835, 915, 1000];
+    // 3.5 베타 코어 패시브는 아군 전체 공격력 버프다. 자신의 총스탯에 더하지 않고
+    // 파티 시너지의 팀 버프 목록·점수에만 반영한다.
     if (coreLevel > 0) {
-      const idx = Math.max(1, Math.min(6, Math.round(coreLevel))) - 1;
-      const mult = mindscape >= 2 ? 1.35 : 1;
-      const baseFlat = CORE_BASE[idx] * mult;
-      stats.atkFlat = (stats.atkFlat ?? 0) + baseFlat;
-      if (includeConditional) {
-        const over = Math.max(0, critRate - 50);
-        const excess = Math.min(CORE_CAP[idx], over * CORE_PER_CRIT[idx]) * mult;
-        stats.atkFlat = (stats.atkFlat ?? 0) + excess;
-        notes.push(
-          `세실리아 코어 패시브: 고정 공격력 +${(baseFlat + excess).toFixed(1)}${
-            mindscape >= 2 ? ' (2돌 팀 공격력 +35% 반영)' : ''
-          }`,
-        );
-      } else {
-        notes.push(
-          `세실리아 코어 패시브: 고정 공격력 +${baseFlat.toFixed(1)}${
-            mindscape >= 2 ? ' (2돌 팀 공격력 +35% 반영)' : ''
-          }`,
-        );
-      }
+      notes.push(
+        `세실리아 코어 패시브: 아군 공격력 +400, 초기 치확 50% 초과 1%당 +24 (최대 1600)${
+          mindscape >= 2 ? ' · 2돌 팀 공격력 보너스 +35%' : ''
+        } — 파티 시너지 팀 버프에 반영`,
+      );
     }
     // 추가 능력: 치확 50% 초과분 1%당 이상 장악력 +2, 최대 +100. (조건부)
     if (additionalAbility && includeConditional) {
@@ -249,10 +237,12 @@ export function characterEffects(input: CharacterEffectInput): {
   }
 
   if (characterId === 'orphie') {
-    if (coreLevel > 0) {
-      const value = 25 * Math.min(1, coreLevel / 6);
+    const core = Math.max(0, Math.min(6, Math.round(coreLevel || 0)));
+    if (core > 0) {
+      // 핵심 패시브 1~6단계: 게임 코어 스킬 A~F의 치명타 확률 증가값.
+      const value = [14.6, 16.7, 18.8, 20.8, 22.9, 25][core - 1];
       stats.critRate = (stats.critRate ?? 0) + value;
-      notes.push(`오피 핵심 패시브: 치명타 확률 +${value.toFixed(1)}%`);
+      notes.push(`오피 핵심 패시브: 치명타 확률 +${value}%`);
     }
   }
 
@@ -282,6 +272,14 @@ export function characterEffects(input: CharacterEffectInput): {
         `${characterId === 'sunbringer' ? '선브링어' : '클라렛'} 핵심 패시브: 치명타 피해 ${fmt(input.critDmg)}% 기준 치명타 확률 +${fmt(bonus)}%`,
       );
     }
+  }
+
+  // 선브링어·클라렛 추가 능력: 아군 단조 캐릭터의 절단 피해 +25%.
+  if ((characterId === 'sunbringer' || characterId === 'claret') && additionalAbility && includeConditional) {
+    stats.lacerationPct = (stats.lacerationPct ?? 0) + 25;
+    notes.push(
+      `${characterId === 'sunbringer' ? '선브링어' : '클라렛'} 추가 능력: 단조 절단 피해 +25% (아군 단조 포함)`,
+    );
   }
 
   const data = CHARACTER_PASSIVES[characterId];
@@ -343,11 +341,13 @@ export function engineEffects(
     const atkPct = [10, 11.5, 13, 14.5, 16][r - 1];
     const teamDmg = [24, 27.6, 31.2, 34.8, 38.4][r - 1];
     const selfDmg = [16, 18.4, 20.8, 23.2, 25.6][r - 1];
-    stats.atkPct = (stats.atkPct ?? 0) + atkPct;
-    stats.dmgPct = (stats.dmgPct ?? 0) + teamDmg + selfDmg;
-    notes.push(
-      `바다 심장의 잃어버린 진주 ${r}재: 2스택 공격력 +${atkPct}%, 피해 +${(teamDmg + selfDmg).toFixed(1)}%`,
-    );
+    if (includeConditional) {
+      stats.atkPct = (stats.atkPct ?? 0) + atkPct;
+      stats.dmgPct = (stats.dmgPct ?? 0) + teamDmg + selfDmg;
+      notes.push(
+        `바다 심장의 잃어버린 진주 ${r}재: 2스택 공격력 +${atkPct}%, 피해 +${(teamDmg + selfDmg).toFixed(1)}%`,
+      );
+    }
   }
 
   if (engineId === '14130') {
@@ -395,6 +395,19 @@ export function engineEffects(
       accumulateMods(mods, resolved.mods);
       const summary = summarizeEffect(resolved);
       if (summary) notes.push(`${data.name} ${r}재: ${summary}`);
+    }
+  }
+
+  // 단조 전용 엔진의 예리 피해 보너스. 엔진 패시브 데이터에 없어서 직접 넣는다.
+  if (includeConditional && (engineId === '14160' || engineId === '14161')) {
+    const sharp = [10, 11.5, 13, 14.5, 16][r - 1];
+    const normalized = normalizeElement(element);
+    const match = engineId === '14160' ? normalized === '불' : normalized === '전기';
+    if (match) {
+      stats.sharpDmgPct = (stats.sharpDmgPct ?? 0) + sharp;
+      notes.push(
+        `${engineId === '14160' ? '몽환의 흑염' : '핏빛 갈망'} ${r}재: ${engineId === '14160' ? '불' : '전기'} 속성 예리 피해 +${sharp}%`,
+      );
     }
   }
 

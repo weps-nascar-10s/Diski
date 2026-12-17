@@ -82,7 +82,7 @@ export function TutorialButton({
       type="button"
       onClick={onClick}
       className="btn btn-sm btn-ghost"
-      style={{ minHeight: 30, padding: '0 10px', fontSize: 12 }}
+      style={{ padding: '0 10px', fontSize: 12 }}
       aria-label={label}
     >
       ? {label}

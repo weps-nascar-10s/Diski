@@ -29,6 +29,12 @@ export const MAIN_STAT_MAX: Partial<Record<MainStatId, number>> = {
   energyRegenPct: 60,
 };
 
+const clampDiskLevel = (level: number): number => Math.max(0, Math.min(15, Number.isFinite(level) ? level : 0));
+
+/** 디스크 레벨별 주옵션 수치. +0은 최대값의 25%, +15는 100%다. */
+export const mainStatAtLevel = (max: number, level: number): number =>
+  (max * (clampDiskLevel(level) + 5)) / 20;
+
 export interface DiskContribution {
   sub: Record<SubstatId, number>;
   /** 5번 주옵션 관통률(%) */
@@ -54,7 +60,7 @@ export function diskContribution(disk: DiskState): DiskContribution {
   let penRate = 0;
   let anomalyMasteryPct = 0;
   const max = MAIN_STAT_MAX[disk.mainStat] ?? 0;
-  const mainValue = max * Math.max(0, Math.min(15, disk.level)) / 15;
+  const mainValue = mainStatAtLevel(max, disk.level);
   if (disk.mainStat === 'penRate') penRate += mainValue;
   else if (disk.mainStat === 'anomalyProficiencyPct') anomalyMasteryPct += mainValue;
   else if ((SUBSTAT_IDS as string[]).includes(disk.mainStat)) sub[disk.mainStat as SubstatId] += mainValue;

@@ -311,7 +311,7 @@ export function potentialPartyBuffs(
           value: laceration,
           stats: ['universal'],
           roles: ['단조'],
-          effects: { dmgPct: laceration },
+          effects: { sharpDmgPct: laceration },
           note: `잠재력 ${p}단계`,
         });
       }
@@ -332,8 +332,8 @@ export function potentialPartyBuffs(
           name: '아군 디스오더 피해 +15%',
           gate: { type: 'none' },
           value: 10,
-          stats: ['anomaly', 'universal'],
-          mods: { anomalyDmgMultPct: 15 },
+          stats: ['anomaly'],
+          mods: { disorderDmgMultPct: 15 },
           note: `잠재력 ${p}단계`,
         });
       }

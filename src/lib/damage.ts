@@ -204,7 +204,7 @@ export function calcAssault(i: AssaultInput): DamageResult {
       { label: '받는 피해', value: received, format: 'x' },
     ],
     [
-      '공격력은 시트의 마을 공격력 공식(기본 공격력×(1+엔진 공격력%+디스크 공격력%)+19×고정 공격력 줄+316)을 사용합니다.',
+      '마을 공격력은 기본 공격력에 엔진·디스크의 공격력%와 고정 공격력, 디스크 주옵션을 합쳐 계산합니다.',
       '표기 데미지는 최종값을 올림합니다.',
     ],
     '전투 공격력(컴뱃)',
@@ -354,7 +354,7 @@ export function calcMyeongpa(i: MyeongpaInput): DamageResult {
       { label: '그로기 약화 배율', value: grompy, format: 'x' },
       { label: '받는 피해', value: received, format: 'x' },
     ],
-    ['명파는 시트 구조대로 적 방어력 대신 관입력·관입 피해 증가를 사용합니다.', '표기 데미지는 최종값을 올림합니다.'],
+    ['명파는 적 방어력 대신 관입력과 관입 피해 증가로 피해를 계산합니다.', '표기 데미지는 최종값을 올림합니다.'],
     '관입력',
     penetration,
     raw,
@@ -406,6 +406,8 @@ export interface DanjoInput {
   manualCombatDef?: number;
   /** 0 또는 미입력이면 자동 계산. */
   manualCombatCrit?: number;
+  /** 치명타 확률 설명 문구. 없으면 치명타 피해 환산 문구를 쓴다. */
+  critRateNote?: string;
 }
 
 export const DANJO_SAMPLE: DanjoInput = {
@@ -478,7 +480,8 @@ export function calcDanjo(i: DanjoInput): DamageResult {
         format: 'pct',
         note: i.manualCombatCrit
           ? '직접 입력'
-          : `마을 치명타 피해의 35%를 치명타 확률로 환산: +${(0.35 * i.townCritDmgPct).toFixed(1)}%`,
+          : i.critRateNote ??
+            `마을 치명타 피해의 35%를 치명타 확률로 환산: +${(0.35 * i.townCritDmgPct).toFixed(1)}%`,
       },
       { label: '전투 절단 피해(컴뱃)', value: breakDmg, format: 'pct' },
       { label: '1차 절단', value: rupture1, format: 'x', note: combatCrit > 100 ? '치명타 확률 100% 초과 → 1+절단 피해%' : '치명타 확률×절단 피해' },
@@ -696,13 +699,13 @@ export function calcAnomaly(i: AnomalyInput): DamageResult {
       { label: '유형별 추가 피해', value: typeBonus, format: 'x', note: `${typeBonusPct.toFixed(2)}%` },
       { label: '그로기 약화 배율', value: grompy, format: 'x' },
       { label: '받는 피해', value: received, format: 'x' },
-      { label: '이상 계수', value: coefficient, format: 'x', note: `입력 ${i.anomalyCoefPct}%` },
+      { label: '이상 계수', value: coefficient, format: 'x', note: `계수 ${i.anomalyCoefPct}%` },
       { label: '추가 배율', value: i.additionalMultiplier, format: 'x' },
     ],
     [
-      '이상 피해 증가 배율은 시트의 유형별 최종 배율(예: 풍화난개 2.443)을 그대로 사용합니다.',
+      '이상 피해 증가 배율은 선택한 이상 유형의 최종 배율(예: 풍화난개 2.443)입니다.',
       '유형별 추가 피해는 입력한 경우에만 최종 배율과 별도로 합산합니다.',
-      '이상 계수%는 100으로 나눈 배율로 적용합니다(635% → 6.35).',
+      '이상 계수는 백분율을 배율로 바꿔 적용합니다(예: 635% → 6.35).',
       '표기 데미지는 최종값을 올림합니다.',
     ],
     '이상 마스터리',

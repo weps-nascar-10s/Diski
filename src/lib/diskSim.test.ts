@@ -80,19 +80,19 @@ describe('diskSim', () => {
     }
   });
 
-  it('주옵션 수치는 레벨에 비례한다', () => {
-    expect(mainStatValue('atkFlat', 0)).toBe(0);
+  it('주옵션 수치는 +0에서 25%, +15에서 100%다', () => {
+    expect(mainStatValue('atkFlat', 0)).toBe(79);
     expect(mainStatValue('atkFlat', 15)).toBe(316);
-    expect(mainStatValue('atkFlat', 9)).toBeCloseTo(189.6, 1);
+    expect(mainStatValue('atkFlat', 9)).toBeCloseTo(221.2, 1);
   });
 
-  it('부옵션 값은 롤 횟수 × 대표값이다', () => {
+  it('부옵션 값은 기본 1롤에 강화 횟수를 더한 값이다', () => {
     const rows = substatRows([
       { id: 'critRate', rolls: 2 },
       { id: 'atkFlat', rolls: 1 },
     ]);
-    expect(rows[0]).toMatchObject({ label: '치명타 확률', value: 4.8, percent: true });
-    expect(rows[1]).toMatchObject({ label: '공격력', value: 19, percent: false });
+    expect(rows[0]).toMatchObject({ label: '치명타 확률', value: 7.2, percent: true });
+    expect(rows[1]).toMatchObject({ label: '공격력', value: 38, percent: false });
   });
 
   it('명중은 유효 줄 수 + 유효 롤 수다', () => {

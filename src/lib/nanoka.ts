@@ -11,14 +11,18 @@ export interface NanokaEngineSecondary {
 export interface NanokaEngineBase {
   id: string;
   name: string;
+  /** 기본 공격력. 단조 전용 엔진은 기본 방어력이다(baseStat: 'def'). */
   baseAtk: number;
+  /** 기본 스탯 종류. 없으면 공격력이다. */
+  baseStat?: 'atk' | 'def';
   secondary: NanokaEngineSecondary;
   randRate: number;
 }
 
 export function applyEngineToBase(base: BaseStats, engine: NanokaEngineBase): BaseStats {
   const next: BaseStats = { ...base };
-  next.atk = (next.atk ?? 0) + engine.baseAtk;
+  if (engine.baseStat === 'def') next.def = (next.def ?? 0) + engine.baseAtk;
+  else next.atk = (next.atk ?? 0) + engine.baseAtk;
 
   const isPercent = engine.secondary.format.includes('%');
   const finalSecondary = Math.round(engine.secondary.value * (1 + engine.randRate / 10000));

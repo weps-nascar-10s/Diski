@@ -46,6 +46,8 @@ export interface CharacterCatalogEntry {
   faction: CharacterFaction;
   /** 검색 보조용. 화면에는 표시 이름만 노출한다. */
   aliases?: string[];
+  /** 아직 출시되지 않은 베타 캐릭터. */
+  beta?: boolean;
 }
 
 export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
@@ -88,29 +90,29 @@ export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
   { id: 'pulchra', name: '펄크라 페리니', element: '물리', role: '격파', faction: '칼리돈의 자손', aliases: ['펄크라', 'Pulchra Fellini'] },
   { id: 'pan-yinhu', name: '반인호', element: '물리', role: '방어', faction: '운규산', aliases: ['Pan Yinhu'] },
   // 2.3~3.4 한국어 공식 표기/나무위키 기준 보강
-  { id: 'ye-shining', name: '엽빛나', element: '서슬', role: '강공', faction: '운규산', aliases: ['엽빛나', 'Ye Shining'] },
+  { id: 'ye-shining', name: '엽빛나', element: '서슬', role: '강공', faction: '운규산', aliases: ['엽빛나', 'Ye Shining', 'Ye Shunguang'] },
   { id: 'seed', name: '시드', element: '전기', role: '강공', faction: '오볼로스 소대', aliases: ['Seed'] },
   { id: 'sicia', name: '시시아', element: '전기', role: '강공', faction: '도시 관리부', aliases: ['Sicia'] },
-  { id: 'secillia', name: '세실리아', element: '바람', role: '지원', faction: 'AOD', aliases: ['Secilia', '세실리야'] },
+  { id: 'secillia', name: '세실리아', element: '바람', role: '지원', faction: 'AOD', aliases: ['세실리야', '세실리아 로레이', 'Secilia', 'Cecilia', 'Cecilia Lorei'], beta: true },
   { id: 'pyrois', name: '피로이스', element: '에테르', role: '강공', faction: '파에톤', aliases: ['Pyrois'] },
   { id: 'aria', name: '아리아', element: '에테르', role: '이상', faction: 'AOD', aliases: ['Aria'] },
-  { id: 'nangong-wu', name: '남궁우', element: '에테르', role: '격파', faction: 'AOD', aliases: ['Nangong Wu'] },
+  { id: 'nangong-wu', name: '남궁우', element: '에테르', role: '격파', faction: 'AOD', aliases: ['Nangong Wu', 'Nangong Yu'] },
   { id: 'suna', name: '수나', element: '물리', role: '지원', faction: 'AOD', aliases: ['Suna'] },
   { id: 'ban-yak', name: '반악', element: '불', role: '명파', faction: '크람푸스의 검은 가지', aliases: ['Ban Yue', '半岳'] },
   { id: 'zhao', name: '자오', element: '얼음', role: '방어', faction: '크람푸스의 검은 가지', aliases: ['Zhao'] },
   { id: 'manato', name: '코마노 마나토', element: '불', role: '명파', faction: '괴담방', aliases: ['마나토', 'Manato'] },
   { id: 'dialyn', name: '다이아린', element: '물리', role: '격파', faction: '괴담방', aliases: ['Dialyn'] },
   { id: 'idhari', name: '이드하리', element: '에테르', role: '명파', faction: '괴담방', aliases: ['Idhari'] },
-  { id: 'lucia', name: '루시아', element: '에테르', role: '지원', faction: '오볼로스 소대', aliases: ['Lucia'] },
+  { id: 'lucia', name: '루시아', element: '에테르', role: '지원', faction: '괴담방', aliases: ['Lucia'] },
   { id: 'orphie', name: '오피 & 「도깨비불」', element: '불', role: '강공', faction: '오볼로스 소대', aliases: ['오피', 'Orphie', '도깨비불'] },
-  { id: 'promia', name: '프로미아', element: '얼음', role: '이상', faction: '크람푸스의 검은 가지', aliases: ['Promia'] },
+  { id: 'promia', name: '프로미아', element: '얼음', role: '이상', faction: '크람푸스의 검은 가지', aliases: ['Promia', 'Promeia'] },
   { id: 'starlight-billy', name: '스타라이트·빌리', element: '물리', role: '명파', faction: '교활한 토끼굴', aliases: ['스타라이트 빌리', 'Starlight Billy'] },
   { id: 'sigrid', name: '시그리드·드라주르', element: '얼음', role: '강공', faction: '공역순찰국', aliases: ['시그리드', 'Sigrid'] },
   { id: 'norma', name: '노르마·할로웰', element: '불', role: '격파', faction: '외무전략국', aliases: ['노르마', 'Norma Hollowell'] },
-  { id: 'belina', name: '벨리나·에어기드', element: '바람', role: '이상', faction: '외무전략국', aliases: ['벨리나', 'Belina Aegid'] },
-  { id: 'remiel', name: '레미엘 댄', element: '루멘', role: '이상', faction: '다야트 결사단', aliases: ['레미엘', 'Remiel Dan'] },
+  { id: 'belina', name: '벨리나·에어기드', element: '바람', role: '이상', faction: '외무전략국', aliases: ['벨리나', 'Belina Aegid', 'Velina Airgid'] },
+  { id: 'remiel', name: '레미엘 댄', element: '루멘', role: '이상', faction: '다야트 결사단', aliases: ['레미엘', 'Remiel Dan', 'Remielle Dan'] },
   { id: 'roxy', name: '록시·이프리타·프라이스', element: '바람', role: '격파', faction: '플린트 공방', aliases: ['록시', 'Roxy'] },
-  { id: 'phoenix', name: '피닉스 레파엘라', element: '불', role: '이상', faction: '플린트 공방', aliases: ['피닉스', 'Phoenix Raphael'] },
+  { id: 'phoenix', name: '피닉스 레파엘라', element: '불', role: '이상', faction: '플린트 공방', aliases: ['피닉스', 'Phoenix Raphael', 'Phoenix Reffaella'] },
   { id: 'claret', name: '클라렛·플린트', element: '전기', role: '단조', faction: '플린트 공방', aliases: ['클라렛', 'Claret Flint'] },
   { id: 'severian', name: '세베리안 로웰', element: '바람', role: '강공', faction: '크람푸스의 검은 가지', aliases: ['세베리안', 'Severian Lowell'] },
   { id: 'sunbringer', name: '태양을 가져온 자', element: '요원', role: '단조', faction: '로스캘리퍼', aliases: ['선브링어', 'Sunbringer'] },
@@ -162,7 +164,7 @@ export const SET_CATALOG: SetCatalogEntry[] = [
 ];
 
 export const CATALOG_NOTE =
-  '공식 한국어 홈페이지·한국어 위키/DB에서 확인한 표기입니다(2026-12, 3.4 버전 기준 확인분). 일부 최신 캐릭터는 표기만 확인되어 목록에 없을 수 있으며, 목록에 없는 이름은 직접 입력할 수 있습니다. 세트 태그는 2세트 효과 기반 추정 분류이며, 세트 효과 수치는 미확인이라 표시·저장하지 않습니다.';
+  '공식 한국어 홈페이지·한국어 위키/DB에서 확인한 캐릭터·엔진·세트 이름입니다(2026-12, 3.4 버전 기준 확인분). 최신 캐릭터 일부는 표기가 확인되지 않아 목록에 없을 수 있습니다.';
 
 export function normalizeSearch(value: string): string {
   return value

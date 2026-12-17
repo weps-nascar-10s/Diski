@@ -94,6 +94,9 @@ export const BUILD_STAT_LABELS: Record<string, string> = {
   energyFlat: '에너지 자동 회복',
   dmgPct: '피해 증가',
   normalDmgPct: '일반 공격 피해',
+  lacerationPct: '절단 피해',
+  sharpDmgPct: '예리 피해 보너스',
+  sheerDmgPct: '관입 피해',
   dazePct: '그로기 수치',
   elementDmg: '속성 피해 보너스',
 };
@@ -101,20 +104,13 @@ export const BUILD_STAT_LABELS: Record<string, string> = {
 export function emptyDisk(slot: number): DiskState {
   const safeSlot = Math.max(1, Math.min(6, Math.round(slot)));
   const mainStat = SLOT_MAIN_STATS[safeSlot][0];
-  // 부옵션은 항상 4줄이 기본이므로 4개를 미리 채운다 (주옵션과 중복 제외).
-  const defaults: SubstatId[] = [];
-  for (const s of SUBSTAT_IDS) {
-    if (s === mainStat) continue;
-    if (defaults.length >= 4) break;
-    defaults.push(s);
-  }
   return {
     slot: safeSlot,
     mainStat,
     level: 0,
     initialLines: 4,
     setId: null,
-    substats: defaults.map((id) => ({ id, rolls: 0 })),
+    substats: [],
   };
 }
 

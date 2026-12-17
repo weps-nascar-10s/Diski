@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDisk } from './build';
-import { deriveSets } from './account';
+import { DEFAULT_CHARACTER, characterById, createAccount, deriveSets, draftBuild } from './account';
+import { CHARACTER_CATALOG } from './catalog';
+import { CHARACTER_BASE_STATS } from './data/characterBaseStats';
 
 function disksWith(sets: (string | null)[]): ReturnType<typeof emptyDisk>[] {
   return sets.map((s, i) => {
@@ -30,5 +32,36 @@ describe('deriveSets', () => {
     const r = deriveSets(disks);
     expect(r.set4Id).toBe('A');
     expect(r.set2Ids).toEqual([]);
+  });
+});
+
+describe('default account', () => {
+  it('starts with a released character and no fake disk substats', () => {
+    expect(DEFAULT_CHARACTER).not.toBe('secillia');
+    expect(characterById(DEFAULT_CHARACTER)?.beta).toBeFalsy();
+    const account = createAccount();
+    expect(account.draft.characterId).toBe(DEFAULT_CHARACTER);
+    expect(account.draft.disks?.every((d) => d.substats.length === 0)).toBe(true);
+    expect(emptyDisk(4).substats).toEqual([]);
+  });
+
+  it('ships base stats for every catalog agent', () => {
+    for (const c of CHARACTER_CATALOG) {
+      expect(CHARACTER_BASE_STATS[c.id]?.hp, c.id).toBeGreaterThan(0);
+      expect(CHARACTER_BASE_STATS[c.id]?.atk, c.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('gives a new preset element- and role-appropriate disk main stats', () => {
+    const yanagi = draftBuild('yanagi');
+    expect(yanagi.disks?.map((d) => d.mainStat)).toEqual([
+      'hpFlat', 'atkFlat', 'defFlat', 'anomalyMastery', 'dmgElectric', 'atkPct',
+    ]);
+    const sunbringer = draftBuild('sunbringer');
+    expect(sunbringer.disks?.[4].mainStat).toBe('dmgFire');
+    const soukaku = draftBuild('soukaku');
+    expect(soukaku.disks?.[5].mainStat).toBe('energyRegenPct');
+    const anby = draftBuild('anby');
+    expect(anby.disks?.[5].mainStat).toBe('impactPct');
   });
 });

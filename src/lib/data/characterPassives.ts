@@ -326,7 +326,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
       "always": [],
       "conditional": [
         {
-          "stat": "dmgPct",
+          "stat": "elementDmg",
           "value": 25
         }
       ],
@@ -3682,14 +3682,14 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
     "mindscapes": [
       {
         "always": [],
-        "conditional": [
+        "conditional": [],
+        "modsAlways": [],
+        "modsConditional": [
           {
-            "stat": "dmgPct",
+            "mod": "anomalyDmgMultPct",
             "value": 16
           }
-        ],
-        "modsAlways": [],
-        "modsConditional": []
+        ]
       },
       {
         "always": [],
@@ -3842,12 +3842,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
     ],
     "additional": {
       "always": [],
-      "conditional": [
-        {
-          "stat": "dmgPct",
-          "value": 40
-        }
-      ],
+      "conditional": [],
       "modsAlways": [],
       "modsConditional": []
     },
@@ -4549,7 +4544,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 180
           }
         ]
@@ -4560,7 +4555,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 180
           }
         ]
@@ -4571,7 +4566,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 180
           }
         ]
@@ -4582,7 +4577,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 180
           }
         ]
@@ -4593,7 +4588,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 180
           }
         ]
@@ -4604,7 +4599,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 180
           }
         ]
@@ -4766,7 +4761,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsAlways": [],
         "modsConditional": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 315
           }
         ]
@@ -7135,17 +7130,12 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsConditional": [
           {
             "mod": "defShredPct",
-            "value": 20
+            "value": 12.5
           }
         ]
       },
       {
-        "always": [
-          {
-            "stat": "dmgPct",
-            "value": 20
-          }
-        ],
+        "always": [],
         "conditional": [
           {
             "stat": "critRate",
@@ -7156,17 +7146,12 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsConditional": [
           {
             "mod": "defShredPct",
-            "value": 20
+            "value": 12.5
           }
         ]
       },
       {
-        "always": [
-          {
-            "stat": "dmgPct",
-            "value": 20
-          }
-        ],
+        "always": [],
         "conditional": [
           {
             "stat": "critRate",
@@ -7177,17 +7162,12 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsConditional": [
           {
             "mod": "defShredPct",
-            "value": 20
+            "value": 14
           }
         ]
       },
       {
-        "always": [
-          {
-            "stat": "dmgPct",
-            "value": 20
-          }
-        ],
+        "always": [],
         "conditional": [
           {
             "stat": "critRate",
@@ -7198,17 +7178,12 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsConditional": [
           {
             "mod": "defShredPct",
-            "value": 20
+            "value": 15.5
           }
         ]
       },
       {
-        "always": [
-          {
-            "stat": "dmgPct",
-            "value": 20
-          }
-        ],
+        "always": [],
         "conditional": [
           {
             "stat": "critRate",
@@ -7219,17 +7194,12 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsConditional": [
           {
             "mod": "defShredPct",
-            "value": 20
+            "value": 17
           }
         ]
       },
       {
-        "always": [
-          {
-            "stat": "dmgPct",
-            "value": 20
-          }
-        ],
+        "always": [],
         "conditional": [
           {
             "stat": "critRate",
@@ -7240,17 +7210,12 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsConditional": [
           {
             "mod": "defShredPct",
-            "value": 20
+            "value": 18.5
           }
         ]
       },
       {
-        "always": [
-          {
-            "stat": "dmgPct",
-            "value": 20
-          }
-        ],
+        "always": [],
         "conditional": [
           {
             "stat": "critRate",
@@ -7300,7 +7265,12 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "modsConditional": []
       },
       {
-        "always": [],
+        "always": [
+          {
+            "stat": "dmgPct",
+            "value": 10
+          }
+        ],
         "conditional": [],
         "modsAlways": [],
         "modsConditional": []
@@ -7969,7 +7939,7 @@ export const CHARACTER_PASSIVES: Record<string, CharacterPassiveData> = {
         "conditional": [],
         "modsAlways": [
           {
-            "mod": "anomalyDmgMultPct",
+            "mod": "disorderDmgMultPct",
             "value": 25
           }
         ],

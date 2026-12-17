@@ -25,6 +25,14 @@ describe('한국어 캐릭터·세트 카탈로그', () => {
     expect(filterCharacters({ query: 'Miyabi' }).map((c) => c.name)).toContain('호시미 미야비');
     expect(filterCharacters({ query: '11호' }).map((c) => c.name)).toContain('「11호」');
     expect(filterCharacters({ query: '앤비' }).map((c) => c.name)).toContain('엔비');
+    expect(filterCharacters({ query: 'Cecilia Lorei' }).map((c) => c.id)).toContain('secillia');
+    expect(filterCharacters({ query: 'Velina Airgid' }).map((c) => c.id)).toContain('belina');
+    expect(filterCharacters({ query: 'Remielle Dan' }).map((c) => c.id)).toContain('remiel');
+    expect(filterCharacters({ query: 'Ye Shunguang' }).map((c) => c.id)).toContain('ye-shining');
+    expect(filterCharacters({ query: 'Nangong Yu' }).map((c) => c.id)).toContain('nangong-wu');
+    expect(filterCharacters({ query: 'Phoenix Reffaella' }).map((c) => c.id)).toContain('phoenix');
+    expect(filterCharacters({ query: 'Promeia' }).map((c) => c.id)).toContain('promia');
+    expect(CHARACTER_CATALOG.find((c) => c.id === 'secillia')?.beta).toBe(true);
   });
 
   it('속성·특기·진영 필터가 함께 적용된다', () => {

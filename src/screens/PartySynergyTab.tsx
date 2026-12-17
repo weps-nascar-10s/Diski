@@ -3,7 +3,6 @@ import { Button, Card, Chip, EmptyState, Field } from '../components/ui';
 import { characterById, type Account, type AccountPreset } from '../lib/account';
 import { computeSynergy, MINDSCAPE_BUFF_CAP, type SynergyResult } from '../lib/partySynergy';
 import { POTENTIAL_BUFF_CAP } from '../lib/data/potential';
-import { PARTY_BUFFS } from '../lib/data/partyBuffs';
 
 const NUM = (v: number) => Math.round(v).toLocaleString('ko-KR');
 
@@ -179,16 +178,12 @@ export default function PartySynergyTab({ account }: { account: Account }) {
             </div>
 
             <p className="field-hint" style={{ margin: 0 }}>
-              팀 버프 후 피해 지수는 파티원 모두의 기본 키트·돌파·잠재력 버프 중 단일 확정 수치 효과가 등록된 것을
-              합산해 다시 계산한 값입니다. 범위·상한·조건부 최댓값 근사가 필요한 효과는 수치 계산에서 빼고, 받은 버프
-              목록과 시너지 점수에만 반영합니다. 추가 공격처럼 수치화되지 않은 버프도 목록과 점수에만 반영됩니다.
+              팀 버프 후 피해 지수는 파티원의 기본 키트·돌파·잠재력 버프 중 정확한 수치가 정해진 효과만 합산해 다시 계산합니다.
+              범위·상한·발동 조건이 있는 효과와 추가 공격은 받은 버프 목록과 점수에 반영하고, 피해 지수 숫자에는 넣지 않습니다.
             </p>
 
             <p className="field-hint" style={{ margin: 0 }}>
-              추가 능력 발동은 진영/속성 일치 또는 예외 규칙을 따릅니다.
-            </p>
-            <p className="field-hint" style={{ margin: 0 }}>
-              버프 제공자 {presets.filter((p) => !!p && (PARTY_BUFFS[p.characterId] ?? []).length > 0).length}명 기준으로 점수가 조정됩니다.
+              추가 능력 발동은 진영/속성 일치 또는 역할 조건을 따릅니다.
             </p>
             <div className="stack" style={{ gap: 4 }}>
               {result.notes.map((n, i) => (

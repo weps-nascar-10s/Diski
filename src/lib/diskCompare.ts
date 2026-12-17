@@ -39,15 +39,20 @@ function mergeMods(a?: PartyBuffMods, b?: PartyBuffMods): PartyBuffMods | undefi
     receivedIncreasePct: (a.receivedIncreasePct ?? 0) + (b.receivedIncreasePct ?? 0),
     stunDmgPct: (a.stunDmgPct ?? 0) + (b.stunDmgPct ?? 0),
     anomalyDmgMultPct: (a.anomalyDmgMultPct ?? 0) + (b.anomalyDmgMultPct ?? 0),
+    disorderDmgMultPct: (a.disorderDmgMultPct ?? 0) + (b.disorderDmgMultPct ?? 0),
   };
 }
 
 function sharedDamageInput(build: PresetBuild, mods?: PartyBuffMods) {
   const stats = statsForBuild(build);
+  const raw = stats.raw;
   const modDmg = mods?.dmgPct ?? 0;
   const modResIgnore = mods?.resIgnorePct ?? 0;
+  // 빌드에 적은 파티 방어력 감소도 함께 적용한다.
+  const defShred = (mods?.defShredPct ?? 0) + (build.defShred ?? 0);
   return {
     stats,
+    raw,
     base: {
       charAtk: 0,
       engineAtk: 0,
@@ -57,8 +62,8 @@ function sharedDamageInput(build: PresetBuild, mods?: PartyBuffMods) {
       atkPctBuff: 0,
       flatAtkBuff: 0,
       skillPct: 100,
-      critRatePct: Math.min(100, stats.base.critRate),
-      selfCritDmgPct: stats.base.critDmg,
+      critRatePct: Math.min(100, raw.critRate),
+      selfCritDmgPct: raw.critDmg,
       support1CritDmgPct: 0,
       support2CritDmgPct: 0,
       critDmgReductionPct: 0,
@@ -66,10 +71,11 @@ function sharedDamageInput(build: PresetBuild, mods?: PartyBuffMods) {
       gimmickCritDmgPct: 0,
       enemyDef: 952.8,
       defIncreasePct: 0,
-      defDecreasePct: mods?.defShredPct ?? 0,
-      penRatePct: stats.base.penRate,
-      penFlat: stats.base.penFlat,
-      selfDmgPct: stats.offense.dmgPct + stats.offense.elementDmg + modDmg,
+      defDecreasePct: defShred,
+      penRatePct: raw.penRate,
+      penFlat: raw.penFlat,
+      // 일반 공격 피해 보너스도 피해 증가에 합산한다.
+      selfDmgPct: stats.offense.dmgPct + stats.offense.elementDmg + stats.offense.normalDmgPct + modDmg,
       support1DmgPct: 0,
       support2DmgPct: 0,
       assaultDmgPct: 0,
@@ -81,8 +87,8 @@ function sharedDamageInput(build: PresetBuild, mods?: PartyBuffMods) {
       addGrompyPct: mods?.stunDmgPct ?? 0,
       receivedIncreasePct: mods?.receivedIncreasePct ?? 0,
       receivedDecreasePct: 0,
-      manualTownAtk: stats.base.atk,
-      manualCombatAtk: stats.base.atk,
+      manualTownAtk: raw.atk,
+      manualCombatAtk: raw.atk,
     },
   };
 }
@@ -91,18 +97,19 @@ function sharedDamageInput(build: PresetBuild, mods?: PartyBuffMods) {
 function selfModsForBuild(build: PresetBuild): PartyBuffMods | undefined {
   const includeConditional = build.conditional !== false;
   const stats = statsForBuild(build);
+  const raw = stats.raw;
   const element = characterById(build.characterId)?.element ?? '';
   const charFx = characterEffects({
     characterId: build.characterId ?? '',
     mindscape: build.mindscape ?? 0,
     coreLevel: build.coreLevel ?? 6,
     potential: build.potential ?? 0,
-    energyRegen: stats.base.energyRegen,
+    energyRegen: raw.energyRegen,
     additionalAbility: build.additionalAbility !== false,
-    critRate: stats.base.critRate,
+    critRate: raw.critRate,
     includeConditional,
     element,
-    critDmg: stats.base.critDmg,
+    critDmg: raw.critDmg,
   });
   const engFx = engineEffects(
     build.engineId,
@@ -110,7 +117,7 @@ function selfModsForBuild(build: PresetBuild): PartyBuffMods | undefined {
     build.characterId,
     includeConditional,
     element,
-    stats.base.critRate,
+    raw.critRate,
   );
   return mergeMods(charFx.mods, engFx.mods);
 }
@@ -122,19 +129,39 @@ export function damageForBuild(
   partyMods?: PartyBuffMods,
 ): DealerDamage | null {
   if (!isDealerRole(role)) return null;
+  // 디스크에 저장된 세트 id를 기준으로 계산한다.
+  const effectiveBuild = buildWithSets(build);
   // 잠재력·캐릭터 패시브·엔진 패시브의 자체 수정치를 파티 버프와 합산한다.
   const mods = mergeMods(
     mergeMods(
       partyMods,
-      potentialSelfMods(build.characterId, build.potential, build.additionalAbility !== false),
+      potentialSelfMods(effectiveBuild.characterId, effectiveBuild.potential, effectiveBuild.additionalAbility !== false),
     ),
-    selfModsForBuild(build),
+    selfModsForBuild(effectiveBuild),
   );
-  const { stats, base } = sharedDamageInput(build, mods);
+  const { stats, raw, base } = sharedDamageInput(effectiveBuild, mods);
   try {
-    if (role === '강공') {
-      const result = calcAssault({ ...base, enemyDef });
-      return { role, label: '강공 피해 지수', damage: result.damage, raw: result.raw, result };
+    // 미야비는 '이상' 역할이지만 주력 피해가 치명타·공격력·얼음 피해를 따르는 직접 피해다.
+    // 일반 이상 피해 공식만 쓰면 4번 이상 마스터리 주옵션이 치명타보다 크게 이득인 것처럼 계산된다.
+    const directMiyabi = role === '이상' && effectiveBuild.characterId === 'miyabi';
+    if (role === '강공' || directMiyabi) {
+      const rawResult = calcAssault({ ...base, enemyDef });
+      const result = directMiyabi
+        ? {
+            ...rawResult,
+            notes: [
+              ...rawResult.notes,
+              '미야비는 치명타·공격력·얼음 피해를 기준으로 한 직접 피해 지수로 계산합니다. 이상 피해와 디스오더 기여는 따로 보지 않습니다.',
+            ],
+          }
+        : rawResult;
+      return {
+        role,
+        label: directMiyabi ? '이상(직격) 피해 지수' : '강공 피해 지수',
+        damage: result.damage,
+        raw: result.raw,
+        result,
+      };
     }
     if (role === '명파') {
       const result = calcMyeongpa({
@@ -145,14 +172,25 @@ export function damageForBuild(
         diskFlatHpLines: 0,
         hpPctBuff: 0,
         penBuff: 0,
-        penDmgIncreasePct: 0,
-        manualTownHp: stats.base.hp,
-        manualCombatHp: stats.base.hp,
-        manualPenetration: Math.floor(stats.base.atk * 0.3 + stats.base.hp * 0.1),
+        penDmgIncreasePct: stats.offense.sheerDmgPct,
+        manualTownHp: raw.hp,
+        manualCombatHp: raw.hp,
+        manualPenetration: Math.floor(raw.atk * 0.3 + raw.hp * 0.1),
       });
       return { role, label: '명파 피해 지수', damage: result.damage, raw: result.raw, result };
     }
     if (role === '단조') {
+      const characterId = effectiveBuild.characterId ?? '';
+      const element = characterById(characterId)?.element ?? '';
+      // 핵심 패시브의 치명타 피해→치명타 확률 환산은 totalStats에서 이미 한 번 더해진다.
+      // calcDanjo에 치명타 피해를 넘겨 다시 더하지 않는다.
+      const convertsCrit =
+        (characterId === 'sunbringer' || characterId === 'claret') && (effectiveBuild.coreLevel ?? 6) > 0;
+      // 별의 비석 4세트: 불 속성 예리 피해 시 적 방어력 20% 무시.
+      const starFireIgnore =
+        effectiveBuild.set4Id === '34300' &&
+        effectiveBuild.conditional !== false &&
+        (element === '불' || element === '요원');
       const result = calcDanjo({
         charDef: 0,
         engineDef: 0,
@@ -161,19 +199,22 @@ export function damageForBuild(
         diskFlatDefLines: 0,
         defPctBuff: 0,
         flatDefBuff: 0,
-        townCritPct: base.critRatePct,
+        townCritPct: raw.critRate,
         selfCritBuffPct: 0,
         partyCritBuffPct: 0,
         assaultCritBuffPct: 0,
-        townCritDmgPct: base.selfCritDmgPct,
-        baseBreakPct: 175,
+        townCritDmgPct: 0,
+        critRateNote: convertsCrit
+          ? '핵심 패시브의 치명타 피해 35% 환산을 총 스탯에 포함'
+          : '핵심 패시브의 치명타 피해 환산 없음',
+        baseBreakPct: (raw.sheerDmg ?? 0) + stats.offense.lacerationPct,
         partyBreakPct: 0,
         otherBreakPct: 0,
-        sharpPct: 12,
+        sharpPct: stats.offense.sharpDmgPct,
         skillPct: 100,
         enemyDef,
         defIncreasePct: 0,
-        defDecreasePct: mods?.defShredPct ?? 0,
+        defDecreasePct: (mods?.defShredPct ?? 0) + (effectiveBuild.defShred ?? 0) + (starFireIgnore ? 20 : 0),
         penRatePct: base.penRatePct,
         penFlat: base.penFlat,
         selfDmgPct: base.selfDmgPct,
@@ -188,21 +229,23 @@ export function damageForBuild(
         addGrompyPct: mods?.stunDmgPct ?? 0,
         receivedIncreasePct: mods?.receivedIncreasePct ?? 0,
         receivedDecreasePct: 0,
-        manualTownDef: stats.base.def,
-        manualCombatDef: stats.base.def,
+        manualTownDef: raw.def,
+        manualCombatDef: raw.def,
       });
       return { role, label: '단조 피해 지수', damage: result.damage, raw: result.raw, result };
     }
     const result = calcAnomaly({
       ...base,
+      // 일반 공격 피해 보너스는 이상 피해에 적용하지 않는다.
+      selfDmgPct: base.selfDmgPct - stats.offense.normalDmgPct,
       enemyDef,
       assaultResDownPct: 0,
-      baseMastery: stats.base.anomalyProficiency,
+      baseMastery: raw.anomalyProficiency,
       selfMastery: 0,
       partyMastery: 0,
       assaultMastery: 0,
       anomalyCoefPct: 635,
-      anomalyDmgMult: 1 + (mods?.anomalyDmgMultPct ?? 0) / 100,
+      anomalyDmgMult: 1 + (mods?.anomalyDmgMultPct ?? 0) / 100 + stats.offense.anomalyDmgPct / 100,
       additionalMultiplier: 1,
       level: 60,
       lumenEnabled: false,
@@ -210,7 +253,7 @@ export function damageForBuild(
       masteryPerPoint: 0.02,
       extraVariationPct: 0,
       groggy: false,
-      baseAnomalyMastery: stats.base.anomalyMastery,
+      baseAnomalyMastery: raw.anomalyMastery,
       anomalyMasteryPct: 0,
       selfAnomalyMastery: 0,
       partyAnomalyMastery: 0,

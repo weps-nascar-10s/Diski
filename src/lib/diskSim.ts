@@ -1,6 +1,6 @@
 // 디스크 강화 시뮬레이션 — 실제 디스크를 강화하는 순서를 그대로 흉내 낸다.
 // 디스크 1개는 +3마다 한 번씩 바뀐다. 3줄 디스크는 +3에서 4번째 줄이 열린다.
-import { MAIN_STAT_MAX } from './damageImport';
+import { MAIN_STAT_MAX, mainStatAtLevel } from './damageImport';
 import { SLOT_MAIN_STATS, SUBSTATS, substatMeta } from './defs';
 import { computeHits, maxRolls } from './hits';
 import type { DiskState, MainStatId, SubstatEntry, SubstatId } from './types';
@@ -151,7 +151,8 @@ export function substatRows(substats: SubstatEntry[]): SubstatRow[] {
       id: s.id,
       label: meta.label,
       rolls: s.rolls,
-      value: Math.round(meta.roll * s.rolls * 10) / 10,
+      // 기본 1회에 강화 횟수를 더한다. UI에서는 강화 횟수(rolls)를 0~5로 보여 준다.
+      value: Math.round(meta.roll * (s.rolls + 1) * 10) / 10,
       percent: meta.kind === 'percent',
     };
   });
@@ -164,7 +165,7 @@ export function rollsUsed(substats: SubstatEntry[]): number {
 
 export function mainStatValue(mainStat: MainStatId, level: number): number {
   const max = MAIN_STAT_MAX[mainStat] ?? 0;
-  return Math.round((max * Math.max(0, Math.min(15, level))) / 15 * 10) / 10;
+  return Math.round(mainStatAtLevel(max, level) * 10) / 10;
 }
 
 export function formatStatValue(value: number, percent: boolean): string {

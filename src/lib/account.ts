@@ -9,7 +9,8 @@ import { computeTotalStats, type TotalStats } from './totalStats';
 import type { DiskState, MainStatId, Party, Preset, PresetBuild, Settings, SubstatEntry, SubstatId } from './types';
 
 export const ACCOUNT_KEY = 'diski.account.v2';
-export const DEFAULT_CHARACTER = 'secillia';
+// 처음 화면은 출시된 기본 캐릭터로 연다. 베타 캐릭터를 기본값으로 두지 않는다.
+export const DEFAULT_CHARACTER = 'anby';
 
 /** 목표 설정 3방식. */
 export type GoalMode = 'auto' | 'perDisk' | 'total';
@@ -97,6 +98,43 @@ export function defaultValid(role?: string): SubstatId[] {
 
 export const defaultGoals = (): Goals => ({ mode: 'auto', perDisk: [3, 4, 3, 5, 4, 3], total: 0 });
 
+const DISK_FIVE_ELEMENT: Record<string, MainStatId> = {
+  물리: 'dmgPhysical',
+  서슬: 'dmgPhysical',
+  불: 'dmgFire',
+  요원: 'dmgFire',
+  얼음: 'dmgIce',
+  서리: 'dmgIce',
+  전기: 'dmgElectric',
+  에테르: 'dmgEther',
+  현묵: 'dmgEther',
+  바람: 'dmgWind',
+};
+
+/** 새 프리셋이 처음부터 쓸모 있는 주옵션으로 시작하도록 캐릭터 속성·역할에 맞춘다. */
+function draftDisks(character: CharacterCatalogEntry | null): DiskState[] {
+  const disks = [1, 2, 3, 4, 5, 6].map((slot) => {
+    const disk = normalizeDisk(undefined, slot);
+    return { ...disk, level: 15 };
+  });
+  const role = character?.role ?? '';
+  const element = character?.element ?? '';
+  const isDealer = role === '강공' || role === '이상' || role === '명파' || role === '단조';
+  if (isDealer) {
+    if (role === '이상') disks[3].mainStat = character?.id === 'miyabi' ? 'critRate' : 'anomalyMastery';
+    disks[4].mainStat = DISK_FIVE_ELEMENT[element] ?? (role === '명파' ? 'hpPct' : 'atkPct');
+    disks[5].mainStat = role === '명파' ? 'hpPct' : 'atkPct';
+  } else if (role === '격파') {
+    disks[4].mainStat = 'atkPct';
+    disks[5].mainStat = 'impactPct';
+  } else if (role === '지원' || role === '방어') {
+    disks[3].mainStat = role === '방어' ? 'hpPct' : 'atkPct';
+    disks[4].mainStat = role === '방어' ? 'hpPct' : 'atkPct';
+    disks[5].mainStat = 'energyRegenPct';
+  }
+  return disks;
+}
+
 export function draftBuild(characterId = DEFAULT_CHARACTER): PresetBuild {
   const next = defaultBuild(characterId);
   // 실제 엔진을 고르기 전에는 전용 엔진을 임의로 넣지 않는다.
@@ -104,10 +142,7 @@ export function draftBuild(characterId = DEFAULT_CHARACTER): PresetBuild {
   next.set4Id = null;
   next.set2Id = null;
   next.coreLevel = 6;
-  next.disks = [1, 2, 3, 4, 5, 6].map((slot) => {
-    const disk = normalizeDisk(undefined, slot);
-    return { ...disk, level: 15 };
-  });
+  next.disks = draftDisks(characterById(characterId));
   return next;
 }
 

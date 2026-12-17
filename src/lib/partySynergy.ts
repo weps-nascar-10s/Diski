@@ -65,9 +65,14 @@ export interface SynergyResult {
 export const MINDSCAPE_BUFF_CAP = 32;
 /** 돌파 버프 원점수를 최종 점수에 반영하는 배율. */
 const MINDSCAPE_BUFF_SCALE = 0.5;
+/** 피해 지수 점수 곡선의 기준값. 일반적인 딜러 피해 지수 규모에 맞춘다. */
+export const DAMAGE_SCORE_SCALE = 100_000;
 
 const ATTRIBUTE_BASE: Record<string, string> = {
   '서리': '얼음',
+  '현묵': '에테르',
+  '요원': '불',
+  '서슬': '물리',
 };
 
 function baseAttr(element: string): string {
@@ -87,6 +92,7 @@ function mergeModsList(list: PartyBuffMods[]): PartyBuffMods | undefined {
       'receivedIncreasePct',
       'stunDmgPct',
       'anomalyDmgMultPct',
+      'disorderDmgMultPct',
     ] as const) {
       const value = mods[key];
       if (value != null) merged[key] = (merged[key] ?? 0) + value;
@@ -124,7 +130,9 @@ const ADDITIONAL_GATES: Record<string, BuffGate> = {
 };
 
 function baseBuffsFor(characterId: string): PartyBuff[] {
-  return (PARTY_BUFFS[characterId] ?? []).filter((buff) => buff.kind !== 'mindscape' && buff.kind !== 'potential');
+  return (PARTY_BUFFS[characterId] ?? []).filter(
+    (buff) => buff.kind !== 'mindscape' && buff.kind !== 'potential' && !buff.selfOnly,
+  );
 }
 
 function mindscapeBuffsFor(characterId: string): PartyBuff[] {
@@ -143,6 +151,7 @@ function buffMatchesTarget(
   ) {
     return false;
   }
+  // 특수 속성(요원·서슬 등)은 기본 속성(불·물리)으로 바꿔서 비교한다.
   if (buff.roles && (!character || !buff.roles.includes(character.role))) return false;
   return true;
 }
@@ -247,7 +256,19 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
       ...mindscapeBuffsFor(preset.characterId).filter((buff) => mindscape >= (buff.mindscape ?? 1)),
       ...potentialBuffs,
     ];
-    for (const buff of allBuffs) {
+    for (const baseBuff of allBuffs) {
+      let buff = baseBuff;
+      if (buff.coreLevelEffects) {
+        const core = Math.max(0, Math.min(6, Math.round(preset.build.coreLevel ?? 6)));
+        if (core <= 0) continue;
+        const value = buff.coreLevelEffects.values[core - 1];
+        buff = {
+          ...buff,
+          name: buff.name.replace(/\d+/, String(value)),
+          effects: { ...(buff.effects ?? {}), [buff.coreLevelEffects.stat]: value },
+          coreLevelEffects: undefined,
+        };
+      }
       if (buff.gate.type !== 'none' && !gateMet(buff.gate, preset.characterId, presets)) continue;
       if (memberCount < 2) continue;
       // 이 버프를 받는 다른 파티원 중 이득을 보는 사람이 있는지 확인한다.
@@ -428,7 +449,7 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   const weightedDamage = dealerDamages.reduce((sum, d, i) => sum + d * (weights[i] ?? 0.15), 0);
   const damageCap = hasBuffs ? (dealerDamages.length >= 2 ? 18 : 20) : 30;
   const damageScoreCap = damageCap;
-  const damageScore = Math.round(damageCap * (1 - Math.exp(-weightedDamage / 2_000_000)));
+  const damageScore = Math.round(damageCap * (1 - Math.exp(-weightedDamage / DAMAGE_SCORE_SCALE)));
 
   const score = Math.max(
     0,
@@ -445,7 +466,7 @@ export function computeSynergy(account: Account, presets: (AccountPreset | null)
   if (potentialBuffScore > 0) notes.push(`잠재력 파티 버프 ${potentialBuffScore}점`);
   if (overlapPairs > 0) notes.push(`속성/진영 겹침 ${overlapPairs}쌍`);
   if (hasDealer && hasStun && hasSupport) notes.push('역할 구성 양호 (딜러·격파·지원)');
-  if (weightedDamage > 0) notes.push(`피해 지수 합 ${Math.round(weightedDamage).toLocaleString('ko-KR')}`);
+  if (weightedDamage > 0) notes.push(`피해 점수 반영 가중 합 ${Math.round(weightedDamage).toLocaleString('ko-KR')}`);
   if (teamBaseDamageRaw > 0 && Math.abs(teamGainPct) >= 0.005) {
     notes.push(
       `팀 버프 적용 후 피해 지수 ${teamGainPct > 0 ? '+' : ''}${teamGainPct.toFixed(2)}%`,

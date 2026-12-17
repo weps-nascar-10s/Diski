@@ -196,8 +196,8 @@ export default function CalculatorTab({
             <div className="disk-grid">
               {disks.map((disk, index) => {
                 const hit = hits[index];
-                const target = perDiskTarget[index];
-                const ok = hit.hits >= target;
+                const target = goalMode === 'perDisk' ? perDiskTarget[index] : null;
+                const ok = target != null && hit.hits >= target;
                 const setEffect = DISC_SET_EFFECTS.find((s) => s.id === disk.setId);
                 const setImage = setEffect ? getDiscSetImage(setEffect.name) : undefined;
                 // 세트도 부옵션도 없으면 빈 카드를 만들지 않는다.
@@ -207,10 +207,10 @@ export default function CalculatorTab({
                     <div className="row-between">
                       <strong>{disk.slot}번</strong>
                       <Chip
-                        tone={ok ? 'ok' : 'warn'}
+                        tone={target == null ? 'default' : ok ? 'ok' : 'warn'}
                         title={`유효 줄 ${hit.validLines} + 유효 강화 ${hit.validRolls} = ${hit.hits}`}
                       >
-                        {hit.hits} / {target}
+                        {target == null ? `명중 ${hit.hits}` : `${hit.hits} / ${target}`}
                       </Chip>
                     </div>
                     {setEffect ? (
