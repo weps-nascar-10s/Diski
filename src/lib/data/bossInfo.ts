@@ -224,4 +224,15 @@ export const BOSS_INFO: BossInfo[] = [
     weakness: '-',
     resistance: '-',
   },
+  {
+    id: '69051201',
+    name: '통합・쿠사리쿠',
+    hp: 613956869,
+    atk: 4108,
+    defense: 952,
+    stun: 19006,
+    anomaly: 10,
+    weakness: '불',
+    resistance: '-',
+  },
 ];
