@@ -14,7 +14,7 @@ export interface BossInfo {
   resistance: string;
 }
 
-export const BOSS_INFO: BossInfo[] = [
+export const ETHEREAL_INFO: BossInfo[] = [
   {
     id: '6904101',
     name: '태양의 잔불·파에톤',

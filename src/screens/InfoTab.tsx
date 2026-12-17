@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card } from '../components/ui';
 import EfficiencyTable from '../components/EfficiencyTable';
-import { BOSS_INFO } from '../lib/data/bossInfo';
+import { ETHEREAL_INFO } from '../lib/data/etherealInfo';
 
 const NUM = (v: number) => v.toLocaleString('ko-KR');
 
@@ -39,7 +39,7 @@ export default function InfoTab() {
 
       <EfficiencyTable />
 
-      <Card title="보스 정보" subtitle="Deadly Assault 보스 기준값입니다. (Nanoka 기준, 전체 목록: zzz.nanoka.cc/boss)">
+      <Card title="에테리얼 정보" subtitle="Nanoka 기준 에테리얼 데이터입니다. (전체 목록: zzz.nanoka.cc/monster)">
         <div className="table-wrap">
           <table className="table">
             <thead>
@@ -55,7 +55,7 @@ export default function InfoTab() {
               </tr>
             </thead>
             <tbody>
-              {BOSS_INFO.map((boss) => (
+              {ETHEREAL_INFO.map((boss) => (
                 <tr key={boss.id}>
                   <td>{boss.name}</td>
                   <td className="num">{NUM(boss.hp)}</td>
