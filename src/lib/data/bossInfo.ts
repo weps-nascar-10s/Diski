@@ -169,4 +169,15 @@ export const BOSS_INFO: BossInfo[] = [
     weakness: '불',
     resistance: '-',
   },
+  {
+    id: '69049201',
+    name: '재구성・혈색 청소부',
+    hp: 830605404,
+    atk: 3708,
+    defense: 476,
+    stun: 17876,
+    anomaly: 10,
+    weakness: '불, 바람',
+    resistance: '물리',
+  },
 ];
