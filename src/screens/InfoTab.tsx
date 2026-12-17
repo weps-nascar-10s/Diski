@@ -39,7 +39,7 @@ export default function InfoTab() {
 
       <EfficiencyTable />
 
-      <Card title="보스 정보" subtitle="Deadly Assault 보스 기준값입니다. (Nanoka 기준)">
+      <Card title="보스 정보" subtitle="Deadly Assault 보스 기준값입니다. (Nanoka 기준, 전체 목록: zzz.nanoka.cc/boss)">
         <div className="table-wrap">
           <table className="table">
             <thead>
