@@ -10,8 +10,8 @@
 | 플랫폼 | 파일 | 링크 |
 |---|---|---|
 | 웹 | 브라우저에서 바로 사용 | https://weps-nascar-10s.github.io/Diski/ |
-| Windows (EXE) | Diski-0.9.92-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.94/Diski-0.9.94-setup.exe |
-| Android (APK) | Diski-0.9.92.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.94/Diski-0.9.94.apk |
+| Windows (EXE) | Diski-0.9.95-setup.exe | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.95/Diski-0.9.95-setup.exe |
+| Android (APK) | Diski-0.9.95.apk | https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.95/Diski-0.9.95.apk |
 
 모든 빌드 파일은 [GitHub Releases](https://github.com/weps-nascar-10s/Diski/releases)에서 받을 수 있습니다.
 웹 버전은 GitHub Pages에서 설치 없이 브라우저로 바로 실행됩니다.
@@ -135,9 +135,9 @@ npm test        # 단위 테스트
 
 ## 데스크톱·모바일 빌드
 
-현재 버전은 **v0.9.92** (베타)입니다.
+현재 버전은 **v0.9.95** (베타)입니다.
 GitHub Actions가 같은 소스로 Windows EXE와 Android APK를 빌드해 
-[v0.9.94 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.92)에 올립니다. 
+[v0.9.95 릴리스](https://github.com/weps-nascar-10s/Diski/releases/tag/v0.9.95)에 올립니다. 
 웹 버전은 같은 빌드를 [GitHub Pages](https://weps-nascar-10s.github.io/Diski/)에 배포합니다.
 
 ## 데이터 갱신
