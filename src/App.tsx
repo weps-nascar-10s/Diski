@@ -821,7 +821,7 @@ export default function App() {
                   <span>설정</span>
                 </button>
               ) : null}
-              {hasMore ? (
+              {!account.settings.simpleMode && hasMore ? (
                 <button
                   type="button"
                   className={`bottom-nav-btn ${moreOpen ? 'active' : ''}`}
