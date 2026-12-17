@@ -213,4 +213,15 @@ export const BOSS_INFO: BossInfo[] = [
     weakness: '전기, 바람',
     resistance: '불',
   },
+  {
+    id: '69042201',
+    name: '통합・기르타블리르',
+    hp: 479636518,
+    atk: 4108,
+    defense: 952,
+    stun: 18933,
+    anomaly: 10,
+    weakness: '-',
+    resistance: '-',
+  },
 ];
