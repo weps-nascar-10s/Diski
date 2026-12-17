@@ -11,6 +11,7 @@ import SimulationTab from './screens/SimulationTab';
 import SettingsTab from './screens/SettingsTab';
 import HistoryTab from './screens/HistoryTab';
 import HelpTab from './screens/HelpTab';
+import InfoTab from './screens/InfoTab';
 import { Button } from './components/ui';
 import DialNav from './components/DialNav';
 import { detectPlatform, loadMenuMode, saveMenuMode, type MenuMode, type Platform } from './lib/menuMode';
@@ -29,9 +30,10 @@ import {
   DiceIcon,
   HistoryIcon,
   HelpIcon,
+  InfoIcon,
 } from './components/TabIcons';
 
-type TabId = 'home' | 'preset' | 'party' | 'synergy' | 'calc' | 'disks' | 'enhance' | 'sim' | 'compare' | 'history' | 'help' | 'settings';
+type TabId = 'home' | 'preset' | 'party' | 'synergy' | 'calc' | 'disks' | 'enhance' | 'sim' | 'compare' | 'history' | 'info' | 'help' | 'settings';
 
 /** 탭마다 다른 색을 줘서 지금 어디에 있는지 한눈에 보이게 한다. */
 const TAB_ACCENT: Record<TabId, string> = {
@@ -46,6 +48,7 @@ const TAB_ACCENT: Record<TabId, string> = {
   compare: '#f472b6',
   history: '#e879f9',
   help: '#38bdf8',
+  info: '#22d3ee',
   settings: '#94a3b8',
 };
 
@@ -84,6 +87,7 @@ const TABS: {
   { id: 'sim', label: '디스크 시뮬', Icon: DiceIcon, beta: true },
   { id: 'compare', label: '피해 비교', Icon: CompareIcon },
   { id: 'history', label: '기록/통계', Icon: HistoryIcon },
+  { id: 'info', label: '정보', Icon: InfoIcon },
   { id: 'help', label: '도움말', Icon: HelpIcon },
   { id: 'settings', label: '설정', Icon: SettingsIcon },
 ];
@@ -753,6 +757,7 @@ export default function App() {
           />
         ) : null}
         {tab === 'history' ? <HistoryTab account={account} /> : null}
+        {tab === 'info' ? <InfoTab /> : null}
         {tab === 'help' ? <HelpTab account={account} onNavigate={(next) => setTab(next as TabId)} /> : null}
         {tab === 'settings' ? (
           <SettingsTab

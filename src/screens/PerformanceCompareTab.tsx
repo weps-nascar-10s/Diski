@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Card, Chip, Field } from '../components/ui';
-import EfficiencyTable from '../components/EfficiencyTable';
 import DamageSteps from '../components/DamageSteps';
 import SkillContributionCard from '../components/SkillContributionCard';
 import BuildOptimizerCard from '../components/BuildOptimizerCard';
@@ -641,12 +640,6 @@ export default function PerformanceCompareTab({
       ) : null}
 
 
-      <EfficiencyTable
-        key={enemyDef}
-        defaultEnemyDef={enemyDef}
-        buildPenFlat={build ? statsForBuild(build).base.penFlat : undefined}
-        buildDefShred={build && build.defShred ? build.defShred : undefined}
-      />
     </div>
   );
 }
