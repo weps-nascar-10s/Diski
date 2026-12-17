@@ -785,7 +785,7 @@ export default function App() {
         <>
       <nav className="bottom-nav" aria-label="주 메뉴">
         {(() => {
-          const primary = visibleTabs.slice(0, 5);
+          const primary = account.settings.simpleMode ? visibleTabs : visibleTabs.slice(0, 5);
           const hasMore = visibleTabs.length > 5;
           return (
             <>
