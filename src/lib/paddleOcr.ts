@@ -47,7 +47,11 @@ export async function getPaddleOcrService(): Promise<PaddleOcrService | null> {
   const gen = generation;
   initPromise = (async () => {
     // WASM 파일은 앱에 포함된 public/ort를 쓴다. 첫 실행부터 인터넷 없이 동작한다.
-    ort.env.wasm.wasmPaths = new URL('./ort/', document.baseURI).href;
+    // Freebuff 사이트에서는 25MB 파일 제한 때문에 wasm을 GitHub Pages에서 읽는다.
+    const isFreebuff = location.hostname.endsWith('freebuff.site');
+    ort.env.wasm.wasmPaths = isFreebuff
+      ? 'https://weps-nascar-10s.github.io/Diski/ort/'
+      : new URL('./ort/', document.baseURI).href;
     const base = new URL('./models/', document.baseURI).href;
     const s = new PaddleOcrService({
       model: {

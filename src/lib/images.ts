@@ -160,7 +160,7 @@ export const DISC_SET_IMAGE_BY_NAME: Record<string, string> = {
   "그림자처럼 함께": 'img/zzz/SuitShadow.webp',
   "극지 메탈": 'img/zzz/SuitPolarMetal.webp',
   "깃털에 얽힌 맹세": 'img/zzz/SuitFeatheredFate.webp',
-  "나뭇가지 검의 노래": 'img/zzz/SuitBranch&BladeSong.webp',
+  "나뭇가지 검의 노래": 'img/zzz/SuitBranchBladeSong.webp',
   "달빛 기사의 칭송": 'img/zzz/SuitMoonlightLullaby.webp',
   "딱따구리 일렉트로": 'img/zzz/SuitWoodpeckerElectro.webp',
   "물빛 노랫소리": 'img/zzz/SuitWhiteWaterBallad.webp',
