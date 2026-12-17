@@ -70,7 +70,7 @@ export default function CalculatorTab({
 
   return (
     <div className="stack">
-      <Card title="명중 계산">
+      <Card title="목표 명중">
         <div className="stack">
           <div className="hits-summary">
             <Stat label="현재 명중" value={NUM(totalHits)} />

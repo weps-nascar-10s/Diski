@@ -76,7 +76,7 @@ const TABS: {
 }[] = [
   { id: 'home', label: '홈', Icon: HomeIcon },
   { id: 'preset', label: '프리셋', Icon: PresetIcon },
-  { id: 'calc', label: '명중 계산', Icon: CalculatorIcon },
+  { id: 'calc', label: '목표 명중', Icon: CalculatorIcon },
   { id: 'disks', label: '마이 디스크', Icon: MyDiskIcon },
   { id: 'enhance', label: '강화 확률', Icon: EnhanceIcon },
   { id: 'party', label: '나의 파티', Icon: PartyIcon },

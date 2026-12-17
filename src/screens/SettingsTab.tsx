@@ -323,7 +323,7 @@ export default function SettingsTab({
           <div style={blinkSimple ? { animation: 'simpleBlink 0.6s ease 3', borderRadius: 10, padding: 4 } : undefined}>
             <Toggle
               label="간단 모드 (초보자 추천)"
-              hint="명중 계산의 고급 설정을 숨기고, 목표는 자동으로 맞춥니다. 이 설정을 끄면 더 많은 탭을 볼 수 있습니다."
+              hint="목표 명중의 고급 설정을 숨기고, 목표는 자동으로 맞춥니다. 이 설정을 끄면 더 많은 탭을 볼 수 있습니다."
               checked={settings.simpleMode}
               onChange={(value) => patchSettings({ simpleMode: value })}
             />

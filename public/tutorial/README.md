@@ -6,7 +6,7 @@
 - coordinate-1.jpg : 좌표 뽑기 화면 예시
 - enhance-1.jpg : 강화 확률 탭 사용 예시
 - preset-1.jpg : 프리셋 만들기 예시
-- calc-1.jpg : 명중 계산 탭 예시
+- calc-1.jpg : 목표 명중 탭 예시
 - mydisks-1.jpg : 마이 디스크 탭 예시
 - compare-1.jpg : 디스크 비교 탭 예시
 
