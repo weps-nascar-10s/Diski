@@ -17,7 +17,7 @@ export interface BossInfo {
 export const BOSS_INFO: BossInfo[] = [
   {
     id: '6904101',
-    name: '태양의 잔불・파에톤',
+    name: '태양의 잔불·파에톤',
     hp: 166774698,
     atk: 3708,
     defense: 952,
@@ -39,7 +39,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6904002',
-    name: '태초의 악몽・「창조주」',
+    name: '태초의 악몽·「창조주」',
     hp: 338335399,
     atk: 4108,
     defense: 476,
@@ -50,7 +50,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6903401',
-    name: '고독한 불협의 노래・베스퍼',
+    name: '고독한 불협의 노래·베스퍼',
     hp: 264052779,
     atk: 3708,
     defense: 476,
@@ -61,7 +61,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6903402',
-    name: '알 수 없는 부패 복합체',
+    name: '미지의 복합 침식체',
     hp: 194023275,
     atk: 3423,
     defense: 952,
@@ -83,7 +83,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6903201',
-    name: '미아즈마 핀드・네임리스',
+    name: '미아즈마 핀드·네임리스',
     hp: 170762239,
     atk: 3708,
     defense: 952,
@@ -94,7 +94,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6902602',
-    name: '예 시위안・노예',
+    name: '악몽에 묶인 자·엽석연',
     hp: 179451809,
     atk: 4108,
     defense: 952,
@@ -105,7 +105,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6902603',
-    name: '희생・브링거',
+    name: '새크리파이스·브랑그',
     hp: 170693326,
     atk: 4935,
     defense: 952,
@@ -116,7 +116,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6900501',
-    name: '악명 높은・폼페이',
+    name: '노토리우스·폼페이',
     hp: 70074102,
     atk: 4935,
     defense: 952,
@@ -127,7 +127,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6900503',
-    name: '데드 엔드・부처',
+    name: '죽음의 도살자',
     hp: 71640643,
     atk: 3668,
     defense: 952,
@@ -149,7 +149,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6903003',
-    name: '악명 높은・데드 엔드 부처',
+    name: '노토리우스·죽음의 도살자',
     hp: 179105075,
     atk: 4108,
     defense: 952,
@@ -160,7 +160,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '69048201',
-    name: '통합・정체된 이변',
+    name: '통합·정체된 이변',
     hp: 588216213,
     atk: 4108,
     defense: 952,
@@ -171,7 +171,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '69049201',
-    name: '재구성・혈색 청소부',
+    name: '재구성·혈색 청소부',
     hp: 830605404,
     atk: 3708,
     defense: 476,
@@ -182,7 +182,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6900701',
-    name: '알 수 없는 부패 복합체',
+    name: '미지의 복합 침식체',
     hp: 75669077,
     atk: 3179,
     defense: 952,
@@ -193,7 +193,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6900702',
-    name: '타락한 지배자・폼페이',
+    name: '「오버로드 침식체·폼페이」',
     hp: 78608768,
     atk: 4935,
     defense: 952,
@@ -204,7 +204,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6900703',
-    name: '자율 돌격 유닛・티폰 디스트로이어',
+    name: '자율 강습 유닛·티폰·디스트로이어',
     hp: 79372665,
     atk: 3814,
     defense: 952,
@@ -215,7 +215,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '69042201',
-    name: '통합・기르타블리르',
+    name: '통합·기르타블리르',
     hp: 479636518,
     atk: 4108,
     defense: 952,
@@ -226,7 +226,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '69051201',
-    name: '통합・쿠사리쿠',
+    name: '통합·쿠사리쿠',
     hp: 613956869,
     atk: 4108,
     defense: 952,
@@ -237,7 +237,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '69045201',
-    name: '통합・파에톤',
+    name: '통합·파에톤',
     hp: 360736662,
     atk: 4108,
     defense: 952,
@@ -248,7 +248,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6900102',
-    name: '타락한 지배자・폼페이',
+    name: '「오버로드 침식체·폼페이」',
     hp: 58395085,
     atk: 4935,
     defense: 952,
@@ -259,7 +259,7 @@ export const BOSS_INFO: BossInfo[] = [
   },
   {
     id: '6900103',
-    name: '악명 높은・마리오네트',
+    name: '노토리우스·마리오네트',
     hp: 58049652,
     atk: 3814,
     defense: 952,

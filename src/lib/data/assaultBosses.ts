@@ -12,7 +12,7 @@ export interface AssaultBossReference {
 export const NANOKA_ASSAULT_BOSSES: AssaultBossReference[] = [
   {
     id: '69041-1',
-    name: '태양의 잔불・파에톤',
+    name: '태양의 잔불·파에톤',
     hp: 166774698,
     defense: 952,
   },
@@ -24,13 +24,13 @@ export const NANOKA_ASSAULT_BOSSES: AssaultBossReference[] = [
   },
   {
     id: '69027-1',
-    name: '태초의 악몽・「창조주」',
+    name: '태초의 악몽·「창조주」',
     hp: 216746115,
     defense: 476,
   },
   {
     id: '69034-1',
-    name: '고독한 불협의 노래・베스퍼',
+    name: '고독한 불협의 노래·베스퍼',
     hp: 264052779,
     defense: 476,
   },
@@ -42,7 +42,7 @@ export const NANOKA_ASSAULT_BOSSES: AssaultBossReference[] = [
   },
   {
     id: '69032-1',
-    name: '미아즈마 핀드・네임리스',
+    name: '미아즈마 핀드·네임리스',
     hp: 170762239,
     defense: 952,
   },
