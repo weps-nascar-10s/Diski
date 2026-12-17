@@ -1,4 +1,4 @@
-# Diski v0.9.89 검증 체크리스트
+# Diski v0.9.94 검증 체크리스트
 
 ## 공통 (모든 플랫폼)
 - [ ] 앱 실행 시 홈 화면이 정상 표시된다.
@@ -46,12 +46,18 @@
 - [ ] 서비스 워커 오프라인 동작이 정상이다.
 - [ ] 카메라/이미지 업로드 전체 이미지 OCR이 동작한다.
 
+## OCR 실기 검증 (계산 신뢰도)
+- [ ] 실제 게임 화면에서 디스크 1개를 읽고, 주옵션·부옵션·강화 횟수를 게임 표시와 비교한다.
+- [ ] OCR이 틀린 값을 `확인 필요`로 표시하는지 확인한다.
+- [ ] 읽은 디스크를 프리셋에 넣고 총스탯이 인게임 표시와 맞는지 확인한다.
+- [ ] 계산 결과가 틀리면 그 사례를 기록하고 수정한다.
+
 ## 빌드/릴리스
 - [ ] `npx tsc -b` 오류 0.
 - [ ] `npx vitest run` 118/118 통과.
 - [ ] `npm run build` 성공.
-- [ ] GitHub Actions `release.yml`을 `v0.9.89` 브랜치로 실행.
+- [ ] GitHub Actions `release.yml`을 `v0.9.94` 태그로 실행.
 - [ ] APK 다운로드 링크 동작 확인.
 
 ## APK 다운로드 링크
-https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.89/Diski-0.9.89.apk
+https://github.com/weps-nascar-10s/Diski/releases/download/v0.9.94/Diski-0.9.94.apk
