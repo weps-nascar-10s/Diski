@@ -53,7 +53,7 @@ const TAB_ACCENT: Record<TabId, string> = {
 };
 
 const SIMPLE_TABS = new Set<TabId>([
-  'home', 'preset', 'party', 'calc', 'disks',
+  'home', 'preset', 'party', 'calc', 'disks', 'settings',
 ]);
 
 const CUSTOM_TABS_KEY = 'diski.customTopbarTabs.v1';
