@@ -74,6 +74,7 @@ export const SIGNATURE_ENGINE_BY_CHARACTER: Record<string, string> = {
   sunbringer: '14160',
   kafka: '14165',
   robin: '14166',
+  hugie: '14169',
 };
 
 export const BUILD_STAT_LABELS: Record<string, string> = {
@@ -94,7 +95,7 @@ export const BUILD_STAT_LABELS: Record<string, string> = {
   energyFlat: '에너지 자동 회복',
   dmgPct: '피해 증가',
   normalDmgPct: '일반 공격 피해',
-  lacerationPct: '절단 피해',
+  lacerationPct: '절상 피해',
   sharpDmgPct: '예리 피해 보너스',
   sheerDmgPct: '관입 피해',
   dazePct: '그로기 수치',

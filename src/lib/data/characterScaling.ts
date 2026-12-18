@@ -59,6 +59,7 @@ const OVERRIDES: Record<string, ScalingGroup[]> = {
   'kafka': ['universal'],
   'qingyi': ['impact'],
   'promia': ['universal'],
+  'hugie': ['hp', 'crit'],
 };
 
 export function scalingOf(characterId: string | undefined, role: string | undefined): ScalingGroup[] {

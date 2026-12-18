@@ -1,5 +1,5 @@
-import { cropPixels } from './ocrLayout';
-import { buildOcrParts, type OcrEngine, type OcrPartKind } from './ocrSplit';
+import { cropPixels, expandCropBox } from './ocrLayout';
+import { buildOcrParts, type OcrEngine, type OcrPart, type OcrPartKind } from './ocrSplit';
 
 /** 스트레치된 명암에서 Otsu 임계값을 구한다. */
 export function otsuThreshold(hist: Uint32Array, total: number): number {
@@ -76,15 +76,15 @@ interface EngineTarget {
 }
 
 const TARGETS: Record<OcrEngine, { fast: EngineTarget; precise: EngineTarget }> = {
-  // PaddleOCR은 모델 입력 높이가 48px이다. 그보다 조금 크게 잘라 준다.
+  // PaddleOCR은 모델 입력 높이가 48px이다. 정밀 모드는 글자 획을 살리도록 더 크게 키운다.
   paddle: {
     fast: { height: 64, maxSide: 1300, cap: 6 },
-    precise: { height: 96, maxSide: 2200, cap: 8 },
+    precise: { height: 112, maxSide: 2600, cap: 10 },
   },
   // Tesseract는 작은 숫자에 약하므로 더 크게 키운다.
   tesseract: {
     fast: { height: 72, maxSide: 1000, cap: 8 },
-    precise: { height: 110, maxSide: 1800, cap: 10 },
+    precise: { height: 128, maxSide: 2000, cap: 12 },
   },
 };
 
@@ -98,7 +98,35 @@ export function buildOcrPartImages(
   height: number,
   precise: boolean,
 ): OcrPartImage[] {
-  const parts = buildOcrParts();
+  return buildPartImagesFromParts(image, width, height, buildOcrParts(), precise);
+}
+
+/**
+ * 잘못 잘려 읽지 못한 영역만 사방으로 조금 넓혀 다시 만든다.
+ * 원래 조각과 같은 id를 쓰므로 읽기 결과 목록에 후보로 이어 붙는다.
+ */
+export function buildExpandedOcrPartImages(
+  image: CanvasImageSource,
+  width: number,
+  height: number,
+  precise: boolean,
+  partIds: string[],
+): OcrPartImage[] {
+  const wanted = new Set(partIds);
+  if (!wanted.size) return [];
+  const parts = buildOcrParts()
+    .filter((part) => wanted.has(part.id))
+    .map((part) => ({ ...part, ...expandCropBox(part) }));
+  return buildPartImagesFromParts(image, width, height, parts, precise);
+}
+
+function buildPartImagesFromParts(
+  image: CanvasImageSource,
+  width: number,
+  height: number,
+  parts: OcrPart[],
+  precise: boolean,
+): OcrPartImage[] {
   const out: OcrPartImage[] = [];
 
   for (const part of parts) {
@@ -182,17 +210,13 @@ export function buildOcrPartImages(
     };
 
     // Tesseract는 이진화, PaddleOCR은 회색이 잘 읽힌다.
-    // 속도 우선(강화확률)에서는 가장 잘 읽히는 한 장만 만든다. 실패하면 보조 조각이 받아 준다.
-    const variants = precise
-      ? part.engine === 'tesseract'
-        ? [render(true), render(false)]
-        : [render(false), render(true)]
-      : [render(part.engine === 'tesseract')];
-
+    // 정밀 모드는 흐린 글자·조명 불균일까지 대비해 4장(회색·이진화·샤프·지역 이진화)을 준비한다.
+    // 앞 장들이 같은 결과를 내면 valueReadEnough/nameReadEnough가 남은 장을 건너뛴다.
+    let sharp: Uint8ClampedArray | null = null;
     if (precise) {
       const w = canvas.width;
       const h = canvas.height;
-      const sharp = new Uint8ClampedArray(total);
+      sharp = new Uint8ClampedArray(total);
       for (let y = 0; y < h; y += 1) {
         for (let x = 0; x < w; x += 1) {
           const p = y * w + x;
@@ -204,11 +228,19 @@ export function buildOcrPartImages(
           sharp[p] = Math.max(0, Math.min(255, values[p] * 1.7 - blur * 0.7));
         }
       }
-      // 조명이 고르지 않은 화면에는 지역 이진화가 더 낫다.
-      variants.push(part.engine === 'tesseract'
-        ? render(true, adaptiveBinary(values, w, h, 25, 8))
-        : render(true, sharp));
     }
+    const sharpValues: Uint8ClampedArray = sharp ?? values;
+    const variants = precise
+      ? part.engine === 'tesseract'
+        ? [
+            render(true),
+            render(false),
+            // 조명이 고르지 않은 화면에는 지역 이진화가 더 낫다.
+            render(true, adaptiveBinary(values, canvas.width, canvas.height, 25, 8)),
+            render(false, sharpValues),
+          ]
+        : [render(false), render(false, sharpValues), render(true), render(true, sharpValues)]
+      : [render(part.engine === 'tesseract')];
 
     out.push({
       id: part.id,

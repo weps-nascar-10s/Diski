@@ -210,7 +210,7 @@ export async function autoDetectOcrCrops(dataUrl: string): Promise<OcrCrop[] | n
   }
   if (mainMatch) {
     const v = findValueToRight(rowOf(mainMatch, rows), mainMatch);
-    crops.push(makeCrop('mainName', '메인옵션', mainMatch, v, W, H));
+    crops.push(makeCrop('mainName', '주옵션', mainMatch, v, W, H));
   }
   subMatches.slice(0, 4).forEach((m, i) => {
     const v = findValueToRight(rowOf(m.item, rows), m.item);

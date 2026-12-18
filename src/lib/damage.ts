@@ -72,7 +72,10 @@ export function resistanceMultiplier(baseResPct: number, resDownPct = 0, resIgno
 
 /** 치명타 기대 계수: 1 + (치명타 확률/100) × (치명타 피해/100). 확률 100%면 1 + 치명타 피해/100. */
 export function critMultiplier(critRatePct: number, critDmgPct: number): number {
-  return 1 + pct(critRatePct) * pct(critDmgPct);
+  // 치명타 확률은 100%에서 상한이다. 100%를 넘는 치명타 확률이 절상으로
+  // 환산되는 것은 단조(방어) 직군의 별도 계산에서만 처리한다.
+  const rate = Math.min(100, Math.max(0, critRatePct));
+  return 1 + pct(rate) * pct(critDmgPct);
 }
 
 /** 기본 그로기 약화 배율+추가 그로기 약화 배율은 각각 % 숫자(150, 60)로 받는다. */
@@ -483,9 +486,9 @@ export function calcDanjo(i: DanjoInput): DamageResult {
           : i.critRateNote ??
             `마을 치명타 피해의 35%를 치명타 확률로 환산: +${(0.35 * i.townCritDmgPct).toFixed(1)}%`,
       },
-      { label: '전투 절단 피해(컴뱃)', value: breakDmg, format: 'pct' },
-      { label: '1차 절단', value: rupture1, format: 'x', note: combatCrit > 100 ? '치명타 확률 100% 초과 → 1+절단 피해%' : '치명타 확률×절단 피해' },
-      { label: '2차 절단', value: rupture2, format: 'x', note: combatCrit > 100 ? '100% 초과분×절단 피해' : '1' },
+      { label: '전투 절상 피해(컴뱃)', value: breakDmg, format: 'pct' },
+      { label: '1차 절상', value: rupture1, format: 'x', note: combatCrit > 100 ? '치명타 확률 100% 초과 → 1+절상 피해%' : '치명타 확률×절상 피해' },
+      { label: '2차 절상', value: rupture2, format: 'x', note: combatCrit > 100 ? '100% 초과분×절상 피해' : '1' },
       { label: '예리 피해 증가', value: sharp, format: 'x' },
       { label: '방어 계수', value: def.multiplier, format: 'x', note: `유효 방어력 ${def.effectiveDef.toFixed(1)}` },
       { label: '피해 증가', value: dmgIncrease, format: 'x' },
@@ -494,7 +497,7 @@ export function calcDanjo(i: DanjoInput): DamageResult {
       { label: '받는 피해', value: received, format: 'x' },
     ],
     [
-      '단조는 마을 치명타 피해의 35%가 전투 치명타 확률(컴뱃)에 더해지고, 100%를 초과한 치명타 확률은 2차 절단으로 환산됩니다.',
+      '단조는 마을 치명타 피해의 35%가 전투 치명타 확률(컴뱃)에 더해지고, 100%를 초과한 치명타 확률은 2차 절상으로 환산됩니다.',
       '표기 데미지는 최종값을 올림합니다.',
     ],
     '전투 방어력(컴뱃)',
@@ -525,7 +528,7 @@ export interface AnomalyInput {
   support2DmgPct: number;
   assaultDmgPct: number;
   otherDmgPct: number;
-  /** 시트의 이상 피해 증가 배율(예: 풍화난개 2.443). %가 아닌 배율이다. */
+  /** 시트의 이상 피해 증가 배율(예: 풍화·난개 2.443). %가 아닌 배율이다. */
   anomalyDmgMult: number;
   baseResPct: number;
   resDownPct: number;
@@ -703,7 +706,7 @@ export function calcAnomaly(i: AnomalyInput): DamageResult {
       { label: '추가 배율', value: i.additionalMultiplier, format: 'x' },
     ],
     [
-      '이상 피해 증가 배율은 선택한 이상 유형의 최종 배율(예: 풍화난개 2.443)입니다.',
+      '이상 피해 증가 배율은 선택한 이상 유형의 최종 배율(예: 풍화·난개 2.443)입니다.',
       '유형별 추가 피해는 입력한 경우에만 최종 배율과 별도로 합산합니다.',
       '이상 계수는 백분율을 배율로 바꿔 적용합니다(예: 635% → 6.35).',
       '표기 데미지는 최종값을 올림합니다.',
@@ -802,97 +805,97 @@ export const ASSAULT_SEASONS: { season: number; bosses: SeasonBoss[] }[] = [
   {
     season: 1,
     bosses: [
-      { name: '브랑그', hp: 76362803 },
-      { name: '흰페이', hp: 58395085 },
-      { name: '마리오', hp: 58049652 },
+      { name: '새크리파이스·브랑그', hp: 76362803 },
+      { name: '노토리우스·폼페이', hp: 58395085 },
+      { name: '노토리우스·마리오네트', hp: 58049652 },
     ],
   },
   {
     season: 2,
     bosses: [
-      { name: '브랑그', hp: 76362803 },
-      { name: '티폰', hp: 58889396 },
-      { name: '도살자', hp: 59700536 },
+      { name: '새크리파이스·브랑그', hp: 76362803 },
+      { name: '자율 강습 유닛·티폰·디스트로이어', hp: 58889396 },
+      { name: '죽음의 도살자', hp: 59700536 },
     ],
   },
   {
     season: 3,
     bosses: [
-      { name: '매살자', hp: 85970436 },
-      { name: '침식체', hp: 75669077 },
-      { name: '흰페이', hp: 70074102 },
+      { name: '죽음의 도살자', hp: 85970436 },
+      { name: '미지의 복합 침식체', hp: 75669077 },
+      { name: '노토리우스·폼페이', hp: 70074102 },
     ],
   },
   {
     season: 4,
     bosses: [
-      { name: '매살자', hp: 85970436 },
-      { name: '티폰', hp: 64522295 },
-      { name: '마리오', hp: 69659582 },
+      { name: '죽음의 도살자', hp: 85970436 },
+      { name: '자율 강습 유닛·티폰·디스트로이어', hp: 64522295 },
+      { name: '노토리우스·마리오네트', hp: 69659582 },
     ],
   },
   {
     season: 5,
     bosses: [
-      { name: '빨페이', hp: 70074102 },
-      { name: '브랑그', hp: 89838592 },
-      { name: '도살자', hp: 71640643 },
+      { name: '노토리우스·폼페이', hp: 70074102 },
+      { name: '새크리파이스·브랑그', hp: 89838592 },
+      { name: '죽음의 도살자', hp: 71640643 },
     ],
   },
   {
     season: 6,
     bosses: [
-      { name: '침식체', hp: 75669077 },
-      { name: '브랑그', hp: 89838592 },
-      { name: '빨페이', hp: 77261189 },
+      { name: '미지의 복합 침식체', hp: 75669077 },
+      { name: '새크리파이스·브랑그', hp: 89838592 },
+      { name: '노토리우스·폼페이', hp: 77261189 },
     ],
   },
   {
     season: 7,
     bosses: [
-      { name: '침식체', hp: 75669077 },
-      { name: '흰페이', hp: 78608768 },
-      { name: '티폰', hp: 79372665 },
+      { name: '미지의 복합 침식체', hp: 75669077 },
+      { name: '노토리우스·폼페이', hp: 78608768 },
+      { name: '자율 강습 유닛·티폰·디스트로이어', hp: 79372665 },
     ],
   },
   {
     season: 8,
     bosses: [
-      { name: '마리오', hp: 78367030 },
-      { name: '티폰', hp: 79372665 },
-      { name: '빨페이', hp: 78608768 },
+      { name: '노토리우스·마리오네트', hp: 78367030 },
+      { name: '자율 강습 유닛·티폰·디스트로이어', hp: 79372665 },
+      { name: '노토리우스·폼페이', hp: 78608768 },
     ],
   },
   {
     season: 9,
     bosses: [
-      { name: '도살자', hp: 65297461 },
-      { name: '브랑그', hp: 103314381 },
-      { name: '침식체', hp: 75669077 },
+      { name: '죽음의 도살자', hp: 65297461 },
+      { name: '새크리파이스·브랑그', hp: 103314381 },
+      { name: '미지의 복합 침식체', hp: 75669077 },
     ],
   },
   {
     season: 10,
     bosses: [
-      { name: '브랑그', hp: 110501469 },
-      { name: '침식체', hp: 84885182 },
-      { name: '흰페이', hp: 78608768 },
+      { name: '새크리파이스·브랑그', hp: 110501469 },
+      { name: '미지의 복합 침식체', hp: 84885182 },
+      { name: '노토리우스·폼페이', hp: 78608768 },
     ],
   },
   {
     season: 11,
     bosses: [
-      { name: '마리오', hp: 84171995 },
-      { name: '매살자', hp: 102985418 },
-      { name: '티폰', hp: 82445155 },
+      { name: '노토리우스·마리오네트', hp: 84171995 },
+      { name: '죽음의 도살자', hp: 102985418 },
+      { name: '자율 강습 유닛·티폰·디스트로이어', hp: 82445155 },
     ],
   },
   {
     season: 12,
     bosses: [
-      { name: '마리오', hp: 84171995 },
-      { name: '브랑그', hp: 110501469 },
-      { name: '빨페이', hp: 84672873 },
+      { name: '노토리우스·마리오네트', hp: 84171995 },
+      { name: '새크리파이스·브랑그', hp: 110501469 },
+      { name: '노토리우스·폼페이', hp: 84672873 },
     ],
   },
 ];

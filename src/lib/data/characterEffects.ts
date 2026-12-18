@@ -54,7 +54,7 @@ const STAT_LABELS: Record<string, string> = {
   energyFlat: '에너지 자동 회복',
   dmgPct: '피해 증가',
   normalDmgPct: '일반 공격 피해',
-  lacerationPct: '절단 피해',
+  lacerationPct: '절상 피해',
   sharpDmgPct: '예리 피해 보너스',
   sheerDmgPct: '관입 피해',
   dazePct: '그로기 수치',
@@ -274,12 +274,28 @@ export function characterEffects(input: CharacterEffectInput): {
     }
   }
 
-  // 선브링어·클라렛 추가 능력: 아군 단조 캐릭터의 절단 피해 +25%.
+  // 선브링어·클라렛 추가 능력: 아군 단조 캐릭터의 절상 피해 +25%.
   if ((characterId === 'sunbringer' || characterId === 'claret') && additionalAbility && includeConditional) {
     stats.lacerationPct = (stats.lacerationPct ?? 0) + 25;
     notes.push(
-      `${characterId === 'sunbringer' ? '선브링어' : '클라렛'} 추가 능력: 단조 절단 피해 +25% (아군 단조 포함)`,
+      `${characterId === 'sunbringer' ? '선브링어' : '클라렛'} 추가 능력: 단조 절상 피해 +25% (아군 단조 포함)`,
     );
+  }
+
+  // 휴기(3.5 베타): 추가 능력은 얼음 피해 +15%, 6돌은 관입 피해 +25%다.
+  // 핵심 패시브의 HP 비례 치명타 확률은 totalStats에서 초기 HP로 계산한다.
+  if (characterId === 'hugie') {
+    if (additionalAbility) {
+      stats.elementDmg = (stats.elementDmg ?? 0) + 15;
+      notes.push('휴기 추가 능력: 얼음 피해 +15%');
+    }
+    if (mindscape >= 1) notes.push('휴기 1돌: EX 특수 스킬 사용 시 얼음 저항 무시 18% (20초)');
+    if (mindscape >= 2) notes.push('휴기 2돌: EX 특수 스킬 피해 +25%, EX 특수 ALT 적중 시 디시벨 +200 (20초마다)');
+    if (mindscape >= 4) notes.push('휴기 4돌: 마무리 공격이 스턴 상태 적에게 관입력 1600% 추가 피해 (스턴당 1회)');
+    if (mindscape >= 6) {
+      stats.sheerDmgPct = (stats.sheerDmgPct ?? 0) + 25;
+      notes.push('휴기 6돌: 관입 피해 +25%');
+    }
   }
 
   const data = CHARACTER_PASSIVES[characterId];
@@ -336,6 +352,13 @@ export function engineEffects(
   if (!engineId) return { stats, mods, notes };
   const r = Math.max(1, Math.min(5, Math.round(rank || 1)));
   const legacyStats = ['14130', '14138'].includes(engineId) || (engineId === '14167' && characterId === 'secillia');
+
+  // 3.5 베타 휴기 전용 엔진: 치명타 피해 40%는 enginePassives 데이터에 있고,
+  // EX 특수 스킬 3중첩 얼음 관입 피해 +24%만 여기서 더한다.
+  if (engineId === '14169' && includeConditional && (!element || normalizeElement(element) === '얼음')) {
+    stats.sheerDmgPct = (stats.sheerDmgPct ?? 0) + 24;
+    notes.push(`휴기 전용 W-엔진(가칭) ${r}재: EX 특수 스킬 시 얼음 관입 피해 +24% (3중첩, 15초)`);
+  }
 
   if (engineId === '14167' && characterId === 'secillia') {
     const atkPct = [10, 11.5, 13, 14.5, 16][r - 1];

@@ -8,7 +8,7 @@
  * - 디스크 이름: 166, 153, 318, 25
  * - 디스크 번호: 164, 218, 36, 42
  * - 강화 레벨: 645, 378, 49, 25
- * - 메인옵션 전체: 590, 234, 261, 28
+ * - 주옵션 전체: 590, 234, 261, 28
  * - 부옵션 1: 593, 297, 253, 19
  * - 부옵션 2: 593, 326, 258, 22
  * - 부옵션 3: 870, 294, 260, 23
@@ -229,7 +229,7 @@ export const OCR_LEVEL_CROP: OcrCrop = {
 /** 주옵션 종류 영역. */
 export const OCR_MAIN_NAME_CROP: OcrCrop = {
   id: 'mainName',
-  label: '메인옵션',
+  label: '주옵션',
   ...px(590, 234, 261, 28),
 };
 
@@ -482,6 +482,29 @@ export function adjustCropForUiScale(
   const w = Math.max(0.01, Math.min(1 - x, crop.w * scale));
   const h = Math.max(0.01, Math.min(1 - y, crop.h * scale));
   return { ...crop, x, y, w, h };
+}
+
+/**
+ * 잘못 잘린 영역을 다시 읽을 때 쓰는 확장 상자.
+ * 영역 크기 비율만큼 사방으로 넓히고 화면 밖으로는 나가지 않는다.
+ */
+export function expandCropBox(
+  box: Pick<OcrCrop, 'x' | 'y' | 'w' | 'h'>,
+  marginX = 0.35,
+  marginY = 0.3,
+): { x: number; y: number; w: number; h: number } {
+  const dx = Math.max(0, box.w) * Math.max(0, marginX);
+  const dy = Math.max(0, box.h) * Math.max(0, marginY);
+  const x = Math.max(0, box.x - dx);
+  const y = Math.max(0, box.y - dy);
+  const right = Math.min(1, box.x + box.w + dx);
+  const bottom = Math.min(1, box.y + box.h + dy);
+  return {
+    x,
+    y,
+    w: Math.max(0.001, right - x),
+    h: Math.max(0.001, bottom - y),
+  };
 }
 
 export function cropPixels(

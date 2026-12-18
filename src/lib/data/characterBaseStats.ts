@@ -21,6 +21,7 @@ export const CHARACTER_BASE_STATS: Record<string, Partial<BaseStats>> = {
   'grace': { hp: 7483, atk: 826, def: 601, impact: 83, critRate: 5.0, critDmg: 50.0, anomalyMastery: 151, anomalyProficiency: 116, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },
   'harumasa': { hp: 7406, atk: 916, def: 601, impact: 90, critRate: 19.4, critDmg: 50.0, anomalyMastery: 80, anomalyProficiency: 95, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },
   'hugo': { hp: 7941, atk: 919, def: 617, impact: 95, critRate: 19.4, critDmg: 50.0, anomalyMastery: 86, anomalyProficiency: 90, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },
+  'hugie': { hp: 8250, atk: 880, def: 437, impact: 93, critRate: 19.4, critDmg: 50.0, anomalyMastery: 94, anomalyProficiency: 93, penRate: 0, energyRegen: 2.0, sheerDmg: 0.0, impulsePower: 0 },
   'idhari': { hp: 8497, atk: 860, def: 448, impact: 95, critRate: 19.4, critDmg: 50.0, anomalyMastery: 87, anomalyProficiency: 90, penRate: 0, energyRegen: 2.0, sheerDmg: 0.0, impulsePower: 850 },
   'jane': { hp: 7789, atk: 881, def: 607, impact: 86, critRate: 5.0, critDmg: 50.0, anomalyMastery: 148, anomalyProficiency: 114, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },
   'jufufu': { hp: 8251, atk: 766, def: 598, impact: 118, critRate: 19.4, critDmg: 50.0, anomalyMastery: 93, anomalyProficiency: 96, penRate: 0, energyRegen: 1.2, sheerDmg: 0.0, impulsePower: 0 },

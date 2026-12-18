@@ -373,9 +373,9 @@ describe('character and engine passives', () => {
     // 환산 +17.5%는 total.raw.critRate에 한 번만 들어가야 한다.
     expect(line('전투 치명타 확률(컴뱃)')?.value).toBeCloseTo(total.raw.critRate, 5);
     expect(total.raw.critRate).toBeCloseTo(33.8 + 24 + 40 + 17.5, 5);
-    expect(line('전투 절단 피해(컴뱃)')?.value).toBe(175);
-    expect(line('1차 절단')?.value).toBeCloseTo(2.75, 5);
-    expect(line('2차 절단')?.value).toBeGreaterThan(1);
+    expect(line('전투 절상 피해(컴뱃)')?.value).toBe(175);
+    expect(line('1차 절상')?.value).toBeCloseTo(2.75, 5);
+    expect(line('2차 절상')?.value).toBeGreaterThan(1);
     // 기본 예리 피해 보너스는 0이다.
     expect(line('예리 피해 증가')?.value).toBe(1);
 

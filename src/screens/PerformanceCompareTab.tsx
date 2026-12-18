@@ -235,7 +235,7 @@ export default function PerformanceCompareTab({
     if (!selected || !character || !role || !baseDamage || !newDamage || !statsA || !statsB) return;
     if (!multiMode && (!baseDisk || !newDisk)) return;
     const lines = [
-      'Diski 디스크 비교',
+      'Diski 피해 비교',
       `프리셋: [${role}] ${character.name} · ${selected.name}`,
       `적 방어력: ${enemyDef}`,
       `A 원본 ${slot}번: ${diskDescription(baseDisk)}`,
@@ -268,7 +268,7 @@ export default function PerformanceCompareTab({
   return (
     <div className="stack">
       <Card
-        title="디스크 비교"
+        title="피해 비교"
         subtitle="프리셋의 디스크 하나를 바꿔 피해를 비교합니다."
       >
         {options.length === 0 ? (

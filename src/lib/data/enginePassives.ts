@@ -8396,7 +8396,7 @@ export const ENGINE_PASSIVES: Record<string, EnginePassiveData> = {
     ]
   },
   "14169": {
-    "name": "Item_Weapon_S_1691_Name",
+    "name": "휴기 전용 W-엔진 (가칭)",
     "talent": "Weapon_TalentTitle_14169",
     "ranks": [
       {

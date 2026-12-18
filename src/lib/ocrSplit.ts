@@ -10,11 +10,28 @@
  * '+1'은 '9.6%'보다 짧아서 더 안정적으로 읽히기 때문이다.
  * 수치가 흔들렸을 때는 '+N'으로 값을 계산하고, 그 외에는 읽은 수치를 보정해 쓴다.
  */
-import { MAIN_STAT_LABEL, SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatLabel, substatMeta } from './defs';
-import { MAIN_STAT_MAX } from './damageImport';
+import { SLOT_MAIN_STATS, SUBSTATS, mainStatLabel, substatLabel, substatMeta } from './defs';
+import { MAIN_STAT_MAX, mainStatAtLevel } from './damageImport';
 import { STAT_RULES } from './validation/statRules';
 import { validateStatValue } from './validation/statValidator';
-import { matchName, parseOcrText, type ParsedRow, type ParseResult } from './ocr';
+import {
+  PCT_FLAT_PAIRS,
+  matchName,
+  parseOcrText,
+  type NameMatchOptions,
+  type ParsedRow,
+  type ParseResult,
+  type PctFlatId,
+} from './ocr';
+import {
+  collectAllowedNumberCandidates,
+  correctAllowedNumber,
+  normalizeOcrNumberText,
+  parseOcrNumberText,
+  pickClosestNumber,
+  type AllowedNumberReading,
+} from './ocrCorrect';
+import { lookupOcrCorrection } from './ocrCorrections';
 import {
   SCREEN_OCR_CROPS,
   getOcrBaseResolution,
@@ -22,7 +39,7 @@ import {
   getScreenOcrCrops,
   type OcrCrop,
 } from './ocrLayout';
-import { findSetByName, findSetByNameFuzzy, SET_CATALOG, normalizeSearch } from './catalog';
+import { SET_CATALOG, findSetByName, findSetByNameFuzzy } from './catalog';
 import { recognizeParsed, type RecognitionSource, type RecognizedDisk } from './recognition';
 import type { DiskState, MainStatId, SubstatId } from './types';
 
@@ -71,10 +88,10 @@ const PART_SPECS: PartSpec[] = [
   // 첫 읽기 실패용 보조 조각. 평소에는 엔진을 돌리지 않는다.
   { id: 'slot', engine: 'paddle', backup: true },
   { id: 'level', engine: 'paddle', backup: true },
-  { id: 'sub1', engine: 'tesseract', backup: true },
-  { id: 'sub2', engine: 'tesseract', backup: true },
-  { id: 'sub3', engine: 'tesseract', backup: true },
-  { id: 'sub4', engine: 'tesseract', backup: true },
+  { id: 'sub1', engine: 'tesseract', nameShare: 1, backup: true },
+  { id: 'sub2', engine: 'tesseract', nameShare: 1, backup: true },
+  { id: 'sub3', engine: 'tesseract', nameShare: 1, backup: true },
+  { id: 'sub4', engine: 'tesseract', nameShare: 1, backup: true },
   // 이름을 잘못 읽었을 때 왼쪽 조각에서 '+N'만 다시 읽는다. 9.6%보다 짧고 쉽다.
   { id: 'sub1', engine: 'tesseract', nameShare: 1, backup: true, target: 'name' },
   { id: 'sub2', engine: 'tesseract', nameShare: 1, backup: true, target: 'name' },
@@ -213,15 +230,34 @@ export interface NameReading {
   score: number;
   /** 이름 옆에 붙은 '+1'. 강화 횟수 참고 값이다. */
   rollHint: number | null;
+  /** OCR이 잘못 읽은 이름을 표준 이름으로 보정했을 때의 읽은 글자. */
+  correctedFrom?: string;
+  /** 보정 전 자모 유사도(0~1). */
+  similarity?: number;
 }
 
-/** 이름 조각에서 옵션 이름과 '+N'을 읽는다. 숫자 수치는 쓰지 않는다. */
-export function readNamePart(text: string): NameReading | null {
+/**
+ * 이름 조각에서 옵션 이름과 '+N'을 읽는다. 숫자 수치는 쓰지 않는다.
+ * opts.kind로 주옵션/부옵션 이름 후보를 좁히면 PaddleOCR 오인식을 더 잘 고친다.
+ */
+export function readNamePart(text: string, opts: NameMatchOptions = {}): NameReading | null {
   const cleaned = text.replace(/[|丨]/g, ' ').trim();
   if (!cleaned) return null;
-  const match = matchName(cleaned);
-  if (!match) return null;
+  // PaddleOCR은 이름을 여러 줄로 돌려줄 때가 있다. 줄마다 시도해 가장 잘 맞는 이름을 쓴다.
+  const lines = cleaned
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const candidates = lines.length > 1 ? [cleaned, ...lines] : [cleaned];
+  let best: ReturnType<typeof matchName> = null;
+  for (const line of candidates) {
+    const match = matchName(line, opts);
+    if (match && (!best || match.score > best.score)) best = match;
+  }
+  if (!best) return null;
+  const match = best;
   const isSub = SUBSTATS.some((s) => s.id === match.id);
+  // '+N'은 이름 줄에 붙거나 따로 한 줄로 올 수 있어 원문 전체에서 찾는다.
   const roll = cleaned.match(/\+\s*([1-5])(?![\d.])/);
   return {
     id: match.id,
@@ -231,34 +267,16 @@ export function readNamePart(text: string): NameReading | null {
       : mainStatLabel(match.id as MainStatId),
     score: match.score,
     rollHint: roll ? Number(roll[1]) : null,
+    correctedFrom: match.correctedFrom,
+    similarity: match.similarity,
   };
 }
 
-/** 수치 조각에서 숫자를 읽는다. 단위(%)는 옵션 종류를 따른다. */
+/** 수치 조각에서 숫자를 읽는다(Tesseract 숫자 보정 공통 규칙 사용). 단위(%)는 옵션 종류를 따른다. */
 export function readNumberPart(text: string): { value: number; hasPercent: boolean; leadingZero: boolean } | null {
-  const cleaned = text
-    .replace(/[%％]/g, '%')
-    .replace(/[Oo]/g, '0')
-    .replace(/[lI]/g, '1')
-    .replace(/[Ss]/g, '5')
-    .replace(/(\d)\s*[.,]\s*(\d)/g, '$1.$2')
-    .replace(/(\d)\s+(\d)/g, '$1$2')
-    .replace(/[^0-9.%]/g, ' ')
-    .trim();
-  const match = cleaned.match(/(\d+(?:\.\d+)?)/);
-  if (!match) return null;
-  const raw = match[1];
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return {
-    value,
-    hasPercent: cleaned.includes('%'),
-    leadingZero: /^0\d/.test(raw.replace('.', '')),
-  };
-}
-
-function nearestOf(values: number[], value: number): number {
-  return values.reduce((best, next) => (Math.abs(next - value) < Math.abs(best - value) ? next : best), values[0]);
+  const parsed = parseOcrNumberText(text);
+  if (!parsed || parsed.value <= 0) return null;
+  return { value: parsed.value, hasPercent: parsed.hasPercent, leadingZero: parsed.leadingZero };
 }
 
 export interface AlignedValue {
@@ -271,37 +289,45 @@ export interface AlignedValue {
 }
 
 /**
- * 왼쪽 조각에서 읽은 글자에서 '+N'의 숫자만 꺼낸다.
- * 부옵션 강화 횟수는 1~5뿐이다. 5를 넘거나 자릿수가 여러 개면 잘못 읽은 것으로 버린다.
- */
-/**
  * 이름 조각을 더 읽을지 판단한다.
  * 확실한 이름이 나왔거나 두 장이 같은 옵션을 가리키면 다음 장을 생략한다.
  */
-export function nameReadEnough(texts: string[], precise: boolean): boolean {
+export function nameReadEnough(texts: string[], precise: boolean, opts: NameMatchOptions = {}): boolean {
   const last = texts[texts.length - 1] ?? '';
   if (!last) return false;
   if (!precise) return true;
-  const parsed = readNamePart(last);
-  if (!parsed) return texts.length >= 3;
+  const parsed = readNamePart(last, opts);
+  if (!parsed) return texts.length >= 4;
   if (parsed.score >= 0.88) return true;
-  const ids = texts.map((t) => readNamePart(t)?.id).filter(Boolean) as string[];
-  return ids.length >= 2 && ids.every((id) => id === ids[0]);
+  const ids = texts.map((t) => readNamePart(t, opts)?.id).filter(Boolean) as string[];
+  return (ids.length >= 2 && ids.every((id) => id === ids[0])) || texts.length >= 4;
 }
 
-/** 수치 조각을 더 읽을지 판단한다. 두 장이 같은 숫자면 다음 장을 생략한다. */
+/** 수치 조각을 더 읽을지 판단한다. 두 장 이상이 같은 숫자면 다음 장을 생략한다. */
 export function valueReadEnough(texts: string[], precise: boolean): boolean {
   const last = texts[texts.length - 1] ?? '';
   if (!last) return false;
   if (!precise) return true;
-  // 2장이 같은 숫자면 3장은 보지 않는다.
-  if (texts.length >= 2 && new Set(texts).size === 1) return true;
-  return texts.length >= 3;
+  // 표기가 달라도 같은 숫자로 보정되면 같은 값으로 센다. 세 장이 모두 다르면 네 번째까지 본다.
+  if (texts.length >= 2) {
+    const counts = new Map<string, number>();
+    for (const text of texts) {
+      const key = normalizeOcrNumberText(text) || text.trim();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    if (Math.max(...counts.values()) >= 2) return true;
+  }
+  return texts.length >= 4;
 }
 
+/**
+ * 왼쪽 조각에서 읽은 글자에서 '+N'의 숫자만 꺼낸다.
+ * 부옵션 강화 횟수는 1~5뿐이다. 범위를 벗어나거나 자릿수가 여러 개면 버린다.
+ */
 export function readRollCount(text: string): number | null {
-  const digits = text.replace(/[^0-9]/g, '');
-  return /^[1-5]$/.test(digits) ? Number(digits) : null;
+  const parsed = parseOcrNumberText(text);
+  if (!parsed || !Number.isInteger(parsed.value) || parsed.value < 1 || parsed.value > 5) return null;
+  return parsed.value;
 }
 
 /** '+N'에서 실제 부옵션 값을 계산한다. 첫 등장이 1롤이므로 (N+1)배다. */
@@ -319,7 +345,7 @@ export function impliedSubstatValue(id: SubstatId, rolls: number): number {
  */
 export function alignSubstatValue(
   id: SubstatId,
-  read: { value: number } | null,
+  read: { value: number; text?: string } | null,
   rollHint: number | null,
   preferRolls = false,
 ): AlignedValue {
@@ -333,8 +359,26 @@ export function alignSubstatValue(
 
   if (read == null) {
     if (rollHint == null) return { value: 0, rolls: 0, corrected: false, valid: false, note: '수치를 읽지 못했습니다' };
-    const value = Math.round(base * (rollHint + 1) * 10) / 10;
+    const value = impliedSubstatValue(id, rollHint);
     return { value, rolls: rollHint, corrected: true, valid: true, note: `수치를 못 읽어 '+${rollHint}'로 계산` };
+  }
+
+  // 사용자가 이전에 같은 원문 수치를 다른 롤 수로 고쳤으면 그 기록을 먼저 쓴다.
+  if (read.text) {
+    const learned = lookupOcrCorrection('subValue', read.text, id);
+    if (learned != null && /^[0-5]$/.test(learned.trim())) {
+      const learnedRolls = Number(learned);
+      const learnedValue = impliedSubstatValue(id, learnedRolls);
+      if (validateStatValue(id, learnedValue, rule?.kind === 'percent').status === 'VALID') {
+        return {
+          value: learnedValue,
+          rolls: learnedRolls,
+          corrected: true,
+          valid: true,
+          note: `로컬 보정 기록으로 '${read.text}'를 ${learnedValue}로 보정`,
+        };
+      }
+    }
   }
 
   let value = read.value;
@@ -345,11 +389,16 @@ export function alignSubstatValue(
     value /= 10;
     corrected = true;
   }
-  const nearest = nearestOf(possible.length ? possible : [value], value);
-  if (Math.abs(nearest - value) <= tolerance + base * 0.3) {
+  // 실제로 나올 수 있는 롤 값(1~6롤) 중 읽은 글자 모양과 가장 가까운 값으로 맞춘다.
+  const snapTolerance = tolerance + base * 0.3;
+  const nearest = pickClosestNumber(value, possible.length ? possible : [value], {
+    rawText: read.text,
+    tolerance: snapTolerance,
+  }).value;
+  if (Math.abs(nearest - value) <= snapTolerance) {
     if (Math.abs(nearest - value) > 0.001) {
       corrected = true;
-      note = `${read.value}%처럼 읽어 ${nearest}로 보정`;
+      note = `${read.value}${rule?.kind === 'percent' ? '%' : ''}처럼 읽어 ${nearest}로 보정`;
     }
     value = nearest;
   }
@@ -395,29 +444,528 @@ export function fixedMainValue(id: MainStatId): number | null {
 const FLAT_MAIN: MainStatId[] = ['hpFlat', 'atkFlat', 'defFlat', 'anomalyMastery'];
 const isPercentMain = (id: MainStatId): boolean => !FLAT_MAIN.includes(id);
 
+export interface AlignedMainValue {
+  value: number;
+  corrected: boolean;
+  valid: boolean;
+  note: string;
+}
+
+/** 디스크 강화 레벨로 실제 나올 수 있는 레벨(3레벨 단위). */
+export const DISK_LEVEL_VALUES = [0, 3, 6, 9, 12, 15];
+export const DISK_SLOT_VALUES = [1, 2, 3, 4, 5, 6];
+
+/**
+ * Tesseract가 읽은 주옵션 수치를 주옵션 종류·레벨에서 나올 수 있는 값에 맞춘다.
+ * 예: 치명타 피해 +15는 48%, +0은 12%다. 수치를 못 읽어도 레벨을 알면 바로 계산한다.
+ */
+export function alignMainValue(
+  id: MainStatId,
+  level: number | null,
+  read: { value: number; text?: string } | null,
+): AlignedMainValue {
+  const max = MAIN_STAT_MAX[id] ?? 0;
+  if (!(max > 0)) return { value: read?.value ?? 0, corrected: false, valid: false, note: '' };
+  const levels = level != null && DISK_LEVEL_VALUES.includes(level) ? [level] : DISK_LEVEL_VALUES;
+  const candidates = Array.from(
+    new Set(levels.map((l) => Math.round(mainStatAtLevel(max, l) * 10) / 10)),
+  );
+  const unit = FLAT_MAIN.includes(id) ? '' : '%';
+  if (!read) {
+    if (levels.length === 1) {
+      return {
+        value: candidates[0],
+        corrected: true,
+        valid: true,
+        note: `수치를 못 읽어 +${level} 기준 ${candidates[0]}${unit} 적용`,
+      };
+    }
+    return { value: 0, corrected: false, valid: false, note: '주옵션 수치를 읽지 못했습니다' };
+  }
+  const tolerance = (FLAT_MAIN.includes(id) ? 3 : 0.9) + max * 0.01;
+  let value = read.value;
+  let corrected = false;
+  // 소수점을 놓친 값(480 → 48)을 먼저 되돌린다.
+  const maxCandidate = Math.max(...candidates);
+  while (value > maxCandidate * 1.05 && value / 10 >= 0.1) {
+    value /= 10;
+    corrected = true;
+  }
+  const choice = pickClosestNumber(value, candidates, { rawText: read.text, tolerance });
+  const diff = Math.abs(choice.value - value);
+  if (diff <= tolerance) {
+    const changed = diff > 0.001 || corrected;
+    return {
+      value: choice.value,
+      corrected: changed,
+      valid: true,
+      note: changed ? `주옵션 수치 ${read.value}${unit}를 ${choice.value}${unit}로 보정` : '',
+    };
+  }
+  return { value, corrected: false, valid: false, note: '' };
+}
+
+/**
+ * 주옵션 수치 후보 여러 개 중 주옵션·레벨에서 실제로 나올 수 있는 값을 고른다.
+ * 예: 치명타 피해 +15 후보 ['4.8%', '48%'] → 48%.
+ */
+export function chooseMainValueText(
+  texts: string[],
+  opts: { id?: MainStatId | null; level?: number | null } = {},
+): string {
+  const items: { text: string; read: NonNullable<ReturnType<typeof readNumberPart>>; key: string }[] = [];
+  const seen = new Set<string>();
+  for (const raw of texts) {
+    const text = raw.trim();
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    const read = readNumberPart(text);
+    if (!read) continue;
+    items.push({ text, read, key: normalizeOcrNumberText(text) || text });
+  }
+  if (!items.length) return texts.find((text) => text.trim())?.trim() ?? '';
+  const votes = new Map<string, number>();
+  for (const item of items) votes.set(item.key, (votes.get(item.key) ?? 0) + 1);
+  let best = items[0];
+  let bestScore = -Infinity;
+  for (const item of items) {
+    let score = (votes.get(item.key) ?? 0) + 0.1;
+    if (opts.id) {
+      const aligned = alignMainValue(opts.id, opts.level ?? null, { ...item.read, text: item.text });
+      if (aligned.valid) score += aligned.corrected ? 1.8 : 3;
+      else score -= 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+  return best.text;
+}
+
+function learnedAllowedReading(
+  kind: 'slot' | 'level',
+  text: string,
+  allowed: number[],
+): AllowedNumberReading | null {
+  if (!text.trim()) return null;
+  const learned = lookupOcrCorrection(kind, text);
+  if (learned == null || !/^\d+$/.test(learned.trim())) return null;
+  const value = Number(learned);
+  if (!allowed.includes(value)) return null;
+  return { value, corrected: true, raw: text.normalize('NFKC').trim() };
+}
+
+/** Tesseract가 읽은 디스크 번호를 1~6 중 하나로 보정한다. */
+export function readSlotPart(text: string): AllowedNumberReading | null {
+  return learnedAllowedReading('slot', text, DISK_SLOT_VALUES) ?? correctAllowedNumber(text, DISK_SLOT_VALUES);
+}
+
+/** Tesseract가 읽은 강화 레벨을 0/3/6/9/12/15 중 하나로 보정한다. */
+export function readLevelPart(text: string): AllowedNumberReading | null {
+  return learnedAllowedReading('level', text, DISK_LEVEL_VALUES) ?? correctAllowedNumber(text, DISK_LEVEL_VALUES);
+}
+
 /**
  * 줄 전체에서 마지막 숫자를 꺼낸다. 수치는 오른쪽 끝에 있기 때문에
  * 앞에 '+1'이 붙어도 마지막 숫자가 실제 값이다.
  */
 export function readLastNumberText(text: string): string {
-  const cleaned = text.replace(/,/g, '.').replace(/[^\d.]+/g, ' ');
+  const cleaned = text
+    .normalize('NFKC')
+    .replace(/\d{1,3}(?:,\d{3})+(?!\d)/g, (m) => m.replace(/,/g, ''))
+    .replace(/,/g, '.')
+    .replace(/[^\d.]+/g, ' ');
   const matches = cleaned.match(/\d+(?:\.\d+)?/g);
   if (!matches || matches.length === 0) return '';
   return matches[matches.length - 1];
 }
 
-/** 숫자 텍스트에서 1~6(번호)이나 0~15(레벨)를 읽는다. */
-function readSmallNumber(text: string, max: number): number | null {
-  const cleaned = text
-    .replace(/[lI]/g, '1')
-    .replace(/[Oo]/g, '0')
-    .replace(/[sS]/g, '5')
-    .replace(/[^\d]/g, ' ');
-  const match = cleaned.match(/\d{1,2}/);
-  if (!match) return null;
-  const n = Number(match[0]);
-  if (!Number.isFinite(n) || n > max) return null;
-  return n;
+
+/* ------------------------------------------------------------------ */
+/* 후보 고르기 (이름 + 수치 교차 검증)                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * '공격력'처럼 %가 빠진 이름을 슬롯과 수치 단위로 % 옵션/고정 옵션에 맞춘다.
+ * 4·6번 슬롯에는 공격력%/HP%/방어력%만, 1~3번 슬롯에는 고정 수치만 올 수 있다.
+ */
+export function mainIdForValue(
+  id: MainStatId,
+  slot: number | null,
+  value: { value: number; hasPercent: boolean } | null,
+): MainStatId {
+  const pair = PCT_FLAT_PAIRS.find((p) => p.includes(id as PctFlatId));
+  if (!pair) return id;
+  const other = pair[0] === id ? pair[1] : pair[0];
+  const allowed = slot != null ? SLOT_MAIN_STATS[slot] ?? [] : [];
+  const idAllowed = allowed.length === 0 || allowed.includes(id);
+  const otherAllowed = allowed.length === 0 || allowed.includes(other);
+  if (!idAllowed && otherAllowed) return other;
+  if (idAllowed && !otherAllowed) return id;
+  if (value) {
+    const otherIsPct = !FLAT_MAIN.includes(other);
+    const idIsPct = !FLAT_MAIN.includes(id);
+    const otherUnit = value.hasPercent === otherIsPct;
+    const idUnit = value.hasPercent === idIsPct;
+    if (otherUnit && !idUnit) return other;
+    if (idUnit && !otherUnit) return id;
+    const maxId = MAIN_STAT_MAX[id] ?? 0;
+    const maxOther = MAIN_STAT_MAX[other] ?? 0;
+    const fitsId = value.value <= maxId * 1.1;
+    const fitsOther = value.value <= maxOther * 1.1;
+    if (!fitsId && fitsOther) return other;
+  }
+  return id;
+}
+
+export interface MainNameChoice {
+  name: string;
+  reading: NameReading;
+  score: number;
+  /** 슬롯·수치 제약으로 탈락한 다른 주옵션 후보. */
+  alternatives: { id: MainStatId; score: number }[];
+}
+
+/**
+ * 주옵션 이름 후보(여러 장·두 엔진) 중 슬롯과 수치에 가장 맞는 것을 고른다.
+ * '치명타 확률'을 '치명타 피해'로 잘못 읽은 경우처럼 후보가 갈리면
+ * 슬롯 제한과 주옵션 수치 최대값으로 가려낸다.
+ */
+export function chooseMainName(
+  nameTexts: string[],
+  opts: { slot?: number | null; valueTexts?: string[] } = {},
+): MainNameChoice | null {
+  const slot = opts.slot ?? null;
+  const allowed = slot != null ? SLOT_MAIN_STATS[slot] ?? [] : [];
+  const values = (opts.valueTexts ?? [])
+    .map((text) => readNumberPart(text))
+    .filter((v): v is NonNullable<ReturnType<typeof readNumberPart>> => v != null);
+  let best: Omit<MainNameChoice, 'alternatives'> | null = null;
+  const scored = new Map<MainStatId, number>();
+  const seenTexts = new Set<string>();
+  for (const rawText of nameTexts) {
+    const text = rawText.trim();
+    if (!text || seenTexts.has(text)) continue;
+    seenTexts.add(text);
+    const base = readNamePart(text, { kind: 'main', slot });
+    if (!base) continue;
+    const baseId = base.id as MainStatId;
+    const candidateIds: MainStatId[] = [baseId];
+    const pair = PCT_FLAT_PAIRS.find((p) => p.includes(baseId as PctFlatId));
+    if (pair) {
+      const other = pair[0] === baseId ? pair[1] : pair[0];
+      if (!candidateIds.includes(other)) candidateIds.push(other);
+    }
+    for (const id of candidateIds) {
+      const max = MAIN_STAT_MAX[id];
+      // 주옵션으로 나올 수 없는 옵션(관통 수치 등)은 제외한다.
+      if (max == null || max <= 0) continue;
+      let score = base.score;
+      if (id !== baseId) score -= 0.05;
+      if (allowed.length) score += allowed.includes(id) ? 0.45 : -0.6;
+      if (values.length) {
+        const expectsPct = !FLAT_MAIN.includes(id);
+        if (values.some((v) => v.hasPercent === expectsPct)) score += 0.22;
+        else score -= 0.08;
+        if (values.some((v) => v.value <= max * 1.1 && v.value >= max * 0.15)) score += 0.2;
+        else if (values.every((v) => v.value > max * 1.1)) score -= 0.25;
+      }
+      const prevScore = scored.get(id);
+      if (prevScore == null || score > prevScore) scored.set(id, score);
+      if (!best || score > best.score) {
+        best = {
+          name: text,
+          reading: {
+            ...base,
+            id,
+            label: mainStatLabel(id),
+            isSub: SUBSTATS.some((s) => s.id === id),
+          },
+          score,
+        };
+      }
+    }
+  }
+  if (!best) return null;
+  const chosenId = best.reading.id as MainStatId;
+  const alternatives = [...scored.entries()]
+    .filter(([id]) => id !== chosenId)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([id, score]) => ({ id, score }));
+  return { ...best, alternatives };
+}
+
+export interface NumberCandidateAlternative {
+  value: number;
+  votes: number;
+  corrected: boolean;
+}
+
+export interface NumberCandidateChoice {
+  value: number;
+  raw: string;
+  corrected: boolean;
+  votes: number;
+  /** 다른 번호·레벨 후보. 제약 조건으로 하나를 고르기 전 후보를 보존한다. */
+  alternatives: NumberCandidateAlternative[];
+  uncertain: boolean;
+}
+
+function allowedChoiceFromGroups(
+  groups: ReturnType<typeof collectAllowedNumberCandidates>,
+  read: (text: string) => AllowedNumberReading | null,
+  scoreOf: (group: ReturnType<typeof collectAllowedNumberCandidates>[number]) => number,
+): NumberCandidateChoice | null {
+  if (!groups.length) return null;
+  const ranked = groups
+    .map((group) => ({ group, score: scoreOf(group) }))
+    .sort((a, b) => b.score - a.score || b.group.votes - a.group.votes || b.group.exactVotes - a.group.exactVotes);
+  const top = ranked[0].group;
+  const exactRaw = top.raws.find((raw) => {
+    const parsed = read(raw);
+    return parsed?.value === top.value && !parsed.corrected;
+  });
+  const raw = exactRaw ?? top.raws[0] ?? '';
+  const chosenRead = raw ? read(raw) : null;
+  const alternatives = ranked.slice(1).map(({ group }) => {
+    const exact = group.raws.some((candidate) => {
+      const parsed = read(candidate);
+      return parsed?.value === group.value && !parsed.corrected;
+    });
+    return { value: group.value, votes: group.votes, corrected: !exact };
+  });
+  return {
+    value: top.value,
+    raw,
+    corrected: chosenRead?.corrected ?? false,
+    votes: top.votes,
+    alternatives,
+    uncertain: alternatives.length > 0,
+  };
+}
+
+/**
+ * 번호 후보 여러 개를 투표 수와 주옵션 호환성으로 고른다.
+ * 주옵션 이름/수치가 있으면 그 슬롯에 올 수 있는 주옵션과 맞는 후보에 점수를 더한다.
+ */
+export function chooseSlotReading(
+  texts: string[],
+  opts: { mainTexts?: string[]; mainValueTexts?: string[] } = {},
+): NumberCandidateChoice | null {
+  const groups = collectAllowedNumberCandidates(texts, DISK_SLOT_VALUES);
+  const mainTexts = opts.mainTexts ?? [];
+  return allowedChoiceFromGroups(groups, readSlotPart, (group) => {
+    let score = group.votes + group.exactVotes * 0.6;
+    if (mainTexts.length) {
+      const main = chooseMainName(mainTexts, { slot: group.value, valueTexts: opts.mainValueTexts });
+      if (main) {
+        const allowed = SLOT_MAIN_STATS[group.value] ?? [];
+        const id = main.reading.id as MainStatId;
+        if (allowed.includes(id)) score += 0.35 + Math.max(0, Math.min(1, main.score)) * 0.35;
+        else score -= 0.5;
+      }
+    }
+    return score;
+  });
+}
+
+function levelRollConsistency(level: number, count: number, totalRolls: number): number {
+  const events = Math.max(0, Math.round(level / 3));
+  if (count <= 0) return 0;
+  if (totalRolls > events) return -0.9;
+  if (level === 0) return totalRolls === 0 ? 0.45 : -0.6;
+  if (count >= 4 && level >= 3) {
+    if (totalRolls === events) return 0.5;
+    if (totalRolls === events - 1) return 0.45;
+    if (totalRolls === events - 2) return 0.05;
+  }
+  if (count === 3 && totalRolls === 0 && level <= 3) return 0.4;
+  return 0;
+}
+
+/**
+ * 레벨 후보 여러 개를 투표 수와 부옵션 롤 합계 제약으로 고른다.
+ * +15 4줄이면 롤 합계 5, 3줄이면 4처럼 레벨에서 나올 수 있는 범위를 본다.
+ */
+export function chooseLevelReading(
+  texts: string[],
+  opts: { totalRolls?: number; substatCount?: number } = {},
+): NumberCandidateChoice | null {
+  const groups = collectAllowedNumberCandidates(texts, DISK_LEVEL_VALUES);
+  const hasConstraint = opts.totalRolls != null && opts.substatCount != null;
+  return allowedChoiceFromGroups(groups, readLevelPart, (group) => {
+    let score = group.votes + group.exactVotes * 0.6;
+    if (hasConstraint) {
+      score += levelRollConsistency(group.value, opts.substatCount ?? 0, opts.totalRolls ?? 0);
+    }
+    return score;
+  });
+}
+
+export interface SubReadingRow {
+  nameTexts: string[];
+  valueTexts: string[];
+}
+
+export interface ChosenSubReading {
+  name: string;
+  reading: NameReading | null;
+  statId: SubstatId | null;
+  value: string;
+  aligned: AlignedValue | null;
+  score: number;
+  /** 같은 줄에서 탈락한 다른 옵션·수치 후보. */
+  alternatives: { statId: SubstatId; name: string; value: string; score: number }[];
+  /** 이름/수치를 읽지 못해 빈 값이 된 경우에도 원문 OCR을 남긴다. */
+  sourceName: string;
+  sourceValue: string;
+}
+
+interface SubCandidate {
+  name: string;
+  reading: NameReading;
+  statId: SubstatId;
+  value: string;
+  aligned: AlignedValue;
+  score: number;
+}
+
+function uniqueTrimmed(texts: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of texts) {
+    const text = raw.trim();
+    if (text && !out.includes(text)) out.push(text);
+  }
+  return out;
+}
+
+function subCandidates(row: SubReadingRow, mainStatId: string | null): SubCandidate[] {
+  const names = uniqueTrimmed(row.nameTexts);
+  const values = uniqueTrimmed(row.valueTexts);
+  const valueOptions = values.length ? [...values, ''] : [''];
+  const byStat = new Map<string, SubCandidate[]>();
+  for (const nameText of names) {
+    const reading = readNamePart(nameText, { kind: 'sub' });
+    if (!reading || !reading.isSub) continue;
+    const statId = reading.id as SubstatId;
+    if (mainStatId && statId === mainStatId) continue;
+    const rule = STAT_RULES[statId];
+    if (!rule) continue;
+    for (const valueText of valueOptions) {
+      const read = valueText ? readNumberPart(valueText) : null;
+      const aligned = alignSubstatValue(
+        statId,
+        read ? { ...read, text: valueText } : null,
+        reading.rollHint,
+        false,
+      );
+      let score = reading.score;
+      score += aligned.valid ? 0.9 : -0.5;
+      if (aligned.valid && !aligned.corrected) score += 0.3;
+      if (read) {
+        if (read.hasPercent === (rule.kind === 'percent')) score += 0.12;
+      } else if (reading.rollHint == null) {
+        score -= 0.2;
+      }
+      if (aligned.valid && reading.rollHint != null && aligned.rolls === reading.rollHint) score += 0.08;
+      const list = byStat.get(statId) ?? [];
+      const candidate: SubCandidate = { name: nameText, reading, statId, value: valueText, aligned, score };
+      const existing = list.findIndex((item) => item.value === valueText);
+      if (existing >= 0) {
+        if (score > list[existing].score) list[existing] = candidate;
+      } else {
+        list.push(candidate);
+      }
+      list.sort((a, b) => b.score - a.score);
+      // 같은 옵션이라도 수치 후보를 두 개까지 남겨 제약 조건과 함께 다시 고르게 한다.
+      byStat.set(statId, list.slice(0, 2));
+    }
+  }
+  return [...byStat.values()].flat().sort((a, b) => b.score - a.score);
+}
+
+/**
+ * 부옵션 줄마다 이름 후보와 수치 후보를 함께 점수화한다.
+ * 이름 점수만 보지 않고 그 옵션에서 실제로 나올 수 있는 수치인지, 보정 없이 읽혔는지,
+ * '+N'과 맞는지를 같이 본다. 같은 옵션이 두 줄에 겹치면 다른 후보를 골라 중복을 피한다.
+ */
+export function chooseSubReadings(
+  rows: SubReadingRow[],
+  opts: { mainStatId?: string | null; level?: number | null } = {},
+): ChosenSubReading[] {
+  const mainStatId = opts.mainStatId ?? null;
+  const level = opts.level ?? null;
+  const candidatesByRow = rows.map((row) => subCandidates(row, mainStatId));
+  const picked: (SubCandidate | null)[] = new Array(rows.length).fill(null);
+  const bestPicked: (SubCandidate | null)[] = new Array(rows.length).fill(null);
+  let bestScore = -Infinity;
+  const used = new Set<string>();
+  const perRowLimit = 6;
+  const search = (index: number, score: number, rollSum: number) => {
+    if (index === rows.length) {
+      let adjusted = score;
+      if (level != null) {
+        const count = picked.reduce<number>((n, candidate) => n + (candidate ? 1 : 0), 0);
+        adjusted += levelRollConsistency(level, count, rollSum);
+      }
+      if (adjusted > bestScore) {
+        bestScore = adjusted;
+        for (let i = 0; i < rows.length; i += 1) bestPicked[i] = picked[i];
+      }
+      return;
+    }
+    picked[index] = null;
+    search(index + 1, score, rollSum);
+    for (const candidate of candidatesByRow[index].slice(0, perRowLimit)) {
+      if (used.has(candidate.statId)) continue;
+      used.add(candidate.statId);
+      picked[index] = candidate;
+      const rolls = candidate.aligned.valid ? candidate.aligned.rolls : 0;
+      search(index + 1, score + candidate.score, rollSum + rolls);
+      used.delete(candidate.statId);
+    }
+    picked[index] = null;
+  };
+  search(0, 0, 0);
+  return bestPicked.map((candidate, index) => {
+    const rawNames = uniqueTrimmed(rows[index]?.nameTexts ?? []);
+    const rawValues = uniqueTrimmed(rows[index]?.valueTexts ?? []);
+    if (!candidate) {
+      return {
+        name: '',
+        reading: null,
+        statId: null,
+        value: '',
+        aligned: null,
+        score: 0,
+        alternatives: candidatesByRow[index].slice(0, 3).map((item) => ({
+          statId: item.statId,
+          name: item.name,
+          value: item.value,
+          score: item.score,
+        })),
+        sourceName: rawNames[0] ?? '',
+        sourceValue: rawValues[0] ?? '',
+      };
+    }
+    const alternatives = candidatesByRow[index]
+      .filter((item) => !(item.statId === candidate.statId && item.value === candidate.value))
+      .slice(0, 3)
+      .map((item) => ({ statId: item.statId, name: item.name, value: item.value, score: item.score }));
+    return {
+      name: candidate.name,
+      reading: candidate.reading,
+      statId: candidate.statId,
+      value: candidate.value,
+      aligned: candidate.aligned,
+      score: candidate.score,
+      alternatives,
+      sourceName: candidate.name || rawNames[0] || '',
+      sourceValue: candidate.value || rawValues[0] || '',
+    };
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -443,20 +991,36 @@ export interface SplitReadings {
   fallbackDisk?: DiskState | null;
 }
 
-function setFromText(text: string): string | null {
+export interface SetNameReading {
+  setId: string;
+  name: string;
+  /** OCR이 잘못 읽은 경우의 원문. */
+  correctedFrom?: string;
+  similarity?: number;
+}
+
+/** PaddleOCR이 읽은 디스크(세트) 이름을 카탈로그 이름과 자모 유사도로 보정한다. */
+export function readSetNamePart(text: string): SetNameReading | null {
   const line = text.trim();
   if (!line) return null;
   const direct = findSetByName(line);
-  if (direct) return direct.id;
+  if (direct) return { setId: direct.id, name: direct.name };
+  // 사용자가 고친 세트 이름 기록은 자모 유사도보다 먼저 적용한다.
+  const learned = lookupOcrCorrection('setName', line);
+  if (learned) {
+    const entry = SET_CATALOG.find((s) => s.id === learned);
+    if (entry) {
+      return { setId: entry.id, name: entry.name, correctedFrom: line, similarity: 1 };
+    }
+  }
   const fuzzy = findSetByNameFuzzy(line);
-  if (fuzzy) return fuzzy.entry.id;
-  const normalized = normalizeSearch(line);
-  const found = SET_CATALOG.find(
-    (s) =>
-      normalized.includes(normalizeSearch(s.name)) ||
-      (s.aliases ?? []).some((a) => normalized.includes(normalizeSearch(a))),
-  );
-  return found?.id ?? null;
+  if (!fuzzy) return null;
+  return {
+    setId: fuzzy.entry.id,
+    name: fuzzy.entry.name,
+    ...(fuzzy.correctedFrom ? { correctedFrom: fuzzy.correctedFrom } : {}),
+    similarity: fuzzy.score,
+  };
 }
 
 /**
@@ -464,46 +1028,68 @@ function setFromText(text: string): string | null {
  * 수치는 Tesseract를 믿고, 이름은 Paddle을 믿는다.
  */
 export function recognizeSplit(input: SplitReadings): RecognizedDisk {
-  const slot = readSmallNumber(input.slot, 6);
-  const level = readSmallNumber(input.level, 15);
+  const slotRead = readSlotPart(input.slot);
+  const slot = slotRead?.value ?? null;
+  const levelRead = readLevelPart(input.level);
+  const level = levelRead?.value ?? null;
+  const setRead = readSetNamePart(input.setName);
   const warnings: string[] = [];
   const rows: ParsedRow[] = [];
   const seen = new Set<string>();
+  if (slotRead?.corrected) warnings.push(`디스크 번호 보정: '${slotRead.raw}' → ${slotRead.value}`);
+  if (levelRead?.corrected) warnings.push(`강화 레벨 보정: '${levelRead.raw}' → +${levelRead.value}`);
 
-  // 주옵션: 이름은 Paddle, 수치는 고정값을 쓴다.
+  // 주옵션: 이름은 Paddle(보조로 한글 Tesseract), 수치는 고정값을 쓴다.
   let mainCandidate: ParsedRow | null = null;
-  const mainName = readNamePart(input.mainName);
+  const mainName = readNamePart(input.mainName, { kind: 'main', slot });
   if (mainName) {
-    const id = mainName.id as MainStatId;
+    const rawMainId = mainName.id as MainStatId;
+    const mainRead = readNumberPart(input.mainValue);
+    // '공격력'처럼 %가 빠진 이름은 슬롯과 수치 단위로 공격력%/공격력에 맞춘다.
+    const id = mainIdForValue(rawMainId, slot, mainRead);
+    const adjusted = id !== rawMainId;
+    const label = mainStatLabel(id);
     const allowed = slot ? SLOT_MAIN_STATS[slot] ?? [] : [];
-    const canBeMain = MAIN_STAT_MAX[id] != null || MAIN_STAT_LABEL[id] != null;
-    if (canBeMain && (allowed.length === 0 || allowed.includes(id))) {
+    if (allowed.length === 0 || allowed.includes(id)) {
       const mode = input.mainValueMode ?? 'auto';
-      const read = readNumberPart(input.mainValue);
+      const read = mainRead ? { ...mainRead, text: input.mainValue } : null;
       const fixed = fixedMainValue(id);
       // +15(또는 레벨 미확인)면 주옵션 수치는 고정값이 맞다. 프리셋은 항상 +15다.
       const useFixed = fixed != null && (mode === 'fixed' || (mode === 'auto' && (level == null || level >= 15)));
       // 강화확률은 수치가 필요 없다. 종류만 알면 된다.
-      const value = mode === 'none' ? (fixed ?? 0) : useFixed ? (fixed as number) : (read?.value ?? fixed ?? 0);
+      const alignedMain = mode === 'none' || useFixed ? null : alignMainValue(id, level, read);
+      const value = mode === 'none' ? (fixed ?? 0) : useFixed ? (fixed as number) : alignedMain?.value ?? fixed ?? 0;
+      const nameNote = mainName.correctedFrom
+        ? `이름 보정: '${mainName.correctedFrom}' → ${label}`
+        : adjusted
+          ? `이름 보정: '${mainName.label}' → ${label}`
+          : '';
+      const mainReason = [
+        nameNote,
+        mode === 'none' ? '주옵션 종류만 사용' : useFixed ? '주옵션 고정 수치 적용' : alignedMain?.note ?? '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
       mainCandidate = {
         raw: `${input.mainName} ${input.mainValue}`.trim(),
         statId: id,
         value,
         isPercent: isPercentMain(id),
         confidence: Math.min(1, 0.55 + mainName.score * 0.45),
-        needsReview: mainName.score < 0.8,
-        reason: mode === 'none' ? '주옵션 종류만 사용' : useFixed ? '주옵션 고정 수치 적용' : '',
+        needsReview:
+          mainName.score < 0.8 || (alignedMain != null && (!alignedMain.valid || alignedMain.corrected)),
+        reason: mainReason,
         alternatives: [],
       };
     } else if (allowed.length > 0) {
-      warnings.push(`주옵션 ${mainName.label}이(가) ${slot}번에 올 수 없습니다`);
+      warnings.push(`주옵션 ${label}이(가) ${slot}번에 올 수 없습니다`);
     }
   }
   if (!mainCandidate) warnings.push('주옵션 이름을 읽지 못했습니다');
 
   // 부옵션 4줄: 이름은 Paddle, 수치는 Tesseract.
   for (const sub of input.subs) {
-    const name = readNamePart(sub.name);
+    const name = readNamePart(sub.name, { kind: 'sub' });
     if (!name || !name.isSub) continue;
     const id = name.id as SubstatId;
     if (seen.has(id)) {
@@ -519,12 +1105,21 @@ export function recognizeSplit(input: SplitReadings): RecognizedDisk {
     const tesseractRolls =
       sub.rolls != null && Number.isInteger(sub.rolls) && sub.rolls >= 1 && sub.rolls <= 5 ? sub.rolls : null;
     const rollHint = name.rollHint ?? tesseractRolls;
-    const aligned = alignSubstatValue(id, readNumberPart(sub.value), rollHint, sub.rolls != null);
+    const subRead = readNumberPart(sub.value);
+    const aligned = alignSubstatValue(
+      id,
+      subRead ? { ...subRead, text: sub.value } : null,
+      rollHint,
+      sub.rolls != null,
+    );
     if (!aligned.valid) {
       warnings.push(`${substatLabel(id)}: ${aligned.note || '값을 확인하지 못했습니다'}`);
       continue;
     }
     seen.add(id);
+    const nameNote = name.correctedFrom
+      ? `이름 보정: '${name.correctedFrom}' → ${name.label}`
+      : '';
     rows.push({
       raw: `${sub.name} ${sub.value}`.trim(),
       statId: id,
@@ -532,7 +1127,7 @@ export function recognizeSplit(input: SplitReadings): RecognizedDisk {
       isPercent: STAT_RULES[id]?.kind === 'percent',
       confidence: Math.min(1, 0.5 + name.score * 0.4 + (aligned.corrected ? 0 : 0.1)),
       needsReview: name.score < 0.8 || aligned.corrected,
-      reason: aligned.note,
+      reason: [nameNote, aligned.note].filter(Boolean).join(' · '),
       alternatives: [],
     });
   }
@@ -544,8 +1139,9 @@ export function recognizeSplit(input: SplitReadings): RecognizedDisk {
   const parsed: ParseResult = { rows, mainCandidate, warnings };
 
   // 번호·레벨·세트는 텍스트로 넘겨 기존 검증을 그대로 쓴다.
+  // 세트 이름은 보정된 카탈로그 이름으로 넘겨 같은 유사도 비교를 두 번 하지 않는다.
   const text = [
-    input.setName.trim(),
+    setRead?.name ?? input.setName.trim(),
     slot != null ? `[${slot}]` : '',
     level != null ? `+${level}` : '',
   ]
@@ -561,8 +1157,10 @@ export function recognizeSplit(input: SplitReadings): RecognizedDisk {
     ignoreMainValue: input.mainValueMode === 'none',
   });
 
-  // 세트 이름은 분업 결과를 우선한다(Paddle이 한글에 강하다).
-  const setId = setFromText(input.setName) ?? result.setId;
+  const setId = setRead?.setId ?? result.setId;
+  if (setRead?.correctedFrom) {
+    warnings.push(`세트 이름 보정: '${setRead.correctedFrom.slice(0, 40)}' → ${setRead.name}`);
+  }
   const merged = Array.from(new Set([...result.warnings, ...warnings]));
   return {
     ...result,

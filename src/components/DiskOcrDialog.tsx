@@ -3,9 +3,11 @@ import { Button, Chip, Field, Modal, Toggle } from './ui';
 import { TutorialButton, TutorialModal } from './TutorialModal';
 import DiskPreviewEditor from './DiskPreviewEditor';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
+import { findSetByName } from '../lib/catalog';
 import { mainStatLabel, substatLabel, substatMeta } from '../lib/defs';
 import { normalizeDisk } from '../lib/build';
-import { buildOcrPartImages, type OcrPartImage } from '../lib/imagePrep';
+import { buildExpandedOcrPartImages, buildOcrPartImages, type OcrPartImage } from '../lib/imagePrep';
+import { recordOcrCorrection } from '../lib/ocrCorrections';
 import {
   SCREEN_OCR_CROPS,
   getOcrBaseResolution,
@@ -15,23 +17,33 @@ import {
   type OcrCrop,
 } from '../lib/ocrLayout';
 import { useToast } from '../lib/toast';
+import { supportsScreenShare } from '../lib/menuMode';
 import { destroyPaddleOcr, getPaddleOcrService, paddleOcrRead } from '../lib/paddleOcr';
 import {
   alignSubstatValue,
+  chooseLevelReading,
+  chooseMainName,
+  chooseMainValueText,
+  chooseSlotReading,
+  chooseSubReadings,
   nameReadEnough,
   readLastNumberText,
+  readLevelPart,
   readNamePart,
   readNumberPart,
   readRollCount,
+  readSetNamePart,
+  readSlotPart,
   recognizeSplit,
   valueReadEnough,
   recognizeSplitFallback,
 } from '../lib/ocrSplit';
+import { matchName } from '../lib/ocr';
 import { recognizeText, substatCountIssue } from '../lib/recognition';
 import { autoDetectOcrCrops } from '../lib/ocrAutoDetect';
 import { inferInitialLines, maxRolls } from '../lib/hits';
 import type { RecognizedDisk } from '../lib/recognition';
-import type { DiskState, SubstatId } from '../lib/types';
+import type { DiskState, MainStatId, SubstatId } from '../lib/types';
 
 type OcrWorker = {
   recognize: (img: unknown) => Promise<{ data?: { text?: string } }>;
@@ -41,6 +53,29 @@ type OcrWorker = {
 type CreateWorker = (lang: string, oem?: number, options?: Record<string, unknown>) => Promise<OcrWorker>;
 export type OcrMethod = 'choice' | 'camera' | 'file' | 'screen';
 type RecognitionSource = 'camera' | 'screen';
+export type OcrApplyExtra = {
+  name: string | null;
+  values?: Partial<Record<SubstatId, number>>;
+  source?: RecognitionSource;
+};
+
+/** OCR 원문과 사용자가 고친 값을 비교하려고 남기는 기록. */
+interface OcrEditTrace {
+  autoDisk: DiskState;
+  set: { raw: string; exact: boolean };
+  slot: { raw: string; exact: boolean };
+  level: { raw: string; exact: boolean };
+  main: { raw: string; exact: boolean };
+  subs: {
+    nameRaw: string;
+    nameExact: boolean;
+    nameAutoId: SubstatId | null;
+    valueRaw: string;
+    valueExact: boolean;
+    valueAutoRolls: number | null;
+  }[];
+}
+
 const LEVEL_OPTIONS = [0, 3, 6, 9, 12, 15];
 /** 정확도 우선(프리셋·마이 디스크) 캡처 한도. 원본보다 조금 크게 잡아 여유를 둔다. */
 const CAPTURE_MAX_WIDTH = 4096;
@@ -56,6 +91,9 @@ function nearestLevel(value: number): number {
 
 let sharedWorker: OcrWorker | null = null;
 let workerPromise: Promise<OcrWorker> | null = null;
+// 이름 보조 판독용 한글 Tesseract 작업자. 정밀 읽기에서만 쓴다.
+let sharedKoreanWorker: OcrWorker | null = null;
+let koreanWorkerPromise: Promise<OcrWorker> | null = null;
 let workerGeneration = 0;
 
 /** 앱에 들어 있는 OCR 파일만 쓴다. 네트워크를 쓰지 않는다. */
@@ -98,6 +136,59 @@ async function createWorkerInstance(): Promise<OcrWorker> {
   return worker;
 }
 
+/** 한글 이름 보조 판독기. 앱에 들어 있는 kor.traineddata.gz만 쓴다. */
+async function createKoreanWorkerInstance(): Promise<OcrWorker> {
+  const localBase = new URL('./ocr/', document.baseURI);
+  const langPath = localBase.href.replace(/\/$/, '');
+  const workerPath = new URL('worker.min.js', localBase).href;
+  const options = {
+    workerPath,
+    langPath,
+    corePath: langPath,
+    workerBlobURL: false,
+  };
+  const mod = (await import(/* @vite-ignore */ new URL('tesseract.esm.min.js', localBase).href)) as {
+    createWorker?: CreateWorker;
+    default?: { createWorker?: CreateWorker };
+  };
+  const fn = mod.createWorker ?? mod.default?.createWorker;
+  if (!fn) throw new Error('앱의 한글 읽기 파일을 찾지 못했습니다.');
+  const worker = await fn('kor', 1, options);
+  try {
+    await worker.setParameters?.({
+      tessedit_pageseg_mode: '7',
+      preserve_interword_spaces: '1',
+      user_defined_dpi: '1200',
+    });
+  } catch {
+    // 버전에 따라 지원하지 않을 수 있다.
+  }
+  return worker;
+}
+
+async function getKoreanWorker(): Promise<OcrWorker> {
+  if (sharedKoreanWorker) return sharedKoreanWorker;
+  if (!koreanWorkerPromise) {
+    const generation = workerGeneration;
+    const pending = createKoreanWorkerInstance()
+      .then(async (worker) => {
+        if (workerGeneration !== generation) {
+          await worker.terminate().catch(() => undefined);
+          throw new Error('읽기 준비를 취소했습니다.');
+        }
+        sharedKoreanWorker = worker;
+        return worker;
+      })
+      .finally(() => {
+        if (koreanWorkerPromise === pending) koreanWorkerPromise = null;
+      });
+    koreanWorkerPromise = pending;
+  }
+  const current = koreanWorkerPromise;
+  if (!current) return getKoreanWorker();
+  return current;
+}
+
 async function getWorker(): Promise<OcrWorker> {
   if (sharedWorker) return sharedWorker;
   if (!workerPromise) {
@@ -124,14 +215,12 @@ async function getWorker(): Promise<OcrWorker> {
 /** 멈춘 Tesseract 작업을 끊고 다음 읽기가 새 작업으로 시작하게 한다. */
 async function resetWorker(): Promise<void> {
   workerGeneration += 1;
-  const worker = sharedWorker;
+  const workers = [sharedWorker, sharedKoreanWorker];
   sharedWorker = null;
   workerPromise = null;
-  try {
-    await worker?.terminate();
-  } catch {
-    // ignore
-  }
+  sharedKoreanWorker = null;
+  koreanWorkerPromise = null;
+  await Promise.allSettled(workers.map((worker) => worker?.terminate()));
 }
 
 /**
@@ -376,8 +465,8 @@ export default function DiskOcrDialog({
   open: boolean;
   slot: number;
   onClose: () => void;
-  onApply: (disk: DiskState, extra: { name: string | null; values?: Partial<Record<SubstatId, number>> }) => void;
-  onSaveMyDisk?: (disk: DiskState, extra: { name: string | null; values?: Partial<Record<SubstatId, number>> }) => string | null | void;
+  onApply: (disk: DiskState, extra: OcrApplyExtra) => void;
+  onSaveMyDisk?: (disk: DiskState, extra: OcrApplyExtra) => string | null | void;
   autoScan?: boolean;
   onAutoScanChange?: (value: boolean) => void;
   applyLabel?: string;
@@ -413,9 +502,10 @@ export default function DiskOcrDialog({
   // 휴대폰은 큰 사진을 만들면 느려지므로 2560으로 줄인다.
   const smallScreen =
     typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
+  // APK는 휴대폰·태블릿 모두 캡처 폭을 줄여 메모리와 처리 시간을 아낀다.
   const frameWidth =
     captureMaxWidth ??
-    (smallScreen ? 2560 : mainStatOnly ? CAPTURE_MAX_WIDTH_FAST : CAPTURE_MAX_WIDTH);
+    (smallScreen || isNativePlatform ? 2560 : mainStatOnly ? CAPTURE_MAX_WIDTH_FAST : CAPTURE_MAX_WIDTH);
   const [method, setMethod] = useState<OcrMethod>('choice');
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [autoDetectBusy, setAutoDetectBusy] = useState(false);
@@ -484,6 +574,10 @@ export default function DiskOcrDialog({
   const [threeLineAssumed, setThreeLineAssumed] = useState(false);
   const [threeLineConfirmedLevel, setThreeLineConfirmedLevel] = useState<number | null>(null);
   const isElectron = !!(window as any).diskiDesktop?.isElectron;
+  const screenShareAvailable = supportsScreenShare();
+  const availableMethods: Array<Exclude<OcrMethod, 'choice'>> = (
+    methods ?? (['camera', 'file', 'screen'] as const)
+  ).filter((id) => id !== 'screen' || screenShareAvailable);
   const fileRef = useRef<HTMLInputElement>(null);
   // 첫 결과가 나오면 디스크 정보까지 자동으로 내려 준다.
   const resultRef = useRef<HTMLDivElement | null>(null);
@@ -498,6 +592,7 @@ export default function DiskOcrDialog({
   const setAutoScan = onAutoScanChange ?? setLocalAuto;
   // 늦게 끝난 읽기 결과가 새 읽기나 닫힌 창을 덮어쓰지 않게 한다.
   const runSeqRef = useRef(0);
+  const editTraceRef = useRef<OcrEditTrace | null>(null);
   // 자동 인식은 화면이 바뀔 때만 돌린다. 같은 화면을 1초마다 다시 읽지 않는다.
   const lastAutoSampleRef = useRef<number[] | null>(null);
   const lastAutoAtRef = useRef(0);
@@ -624,7 +719,7 @@ export default function DiskOcrDialog({
     setPickedCoords([]);
     setPickMode(false);
           toast.show(`이 화질(${ocrBase.width}×${ocrBase.height})의 인식 위치를 저장했습니다.`);
-    setMessage('인식 위치를 저장했습니다. 설정 탭에서 숫자로도 고칠 수 있습니다.');
+    setMessage('인식 위치를 저장했습니다.');
   };
 
   const startPick = (e: React.MouseEvent<HTMLElement>) => {
@@ -673,6 +768,8 @@ export default function DiskOcrDialog({
       if (paddle) setEngineReady(true);
     });
     void getWorker().catch(() => undefined);
+    // 정확도 우선 모드에서 이름이 불확실할 때 쓰는 한글 보조 판독기도 미리 준비한다.
+    if (accuracyMode) void getKoreanWorker().catch(() => undefined);
   };
 
   const stopLive = () => {
@@ -690,7 +787,13 @@ export default function DiskOcrDialog({
       stopLive();
       return;
     }
-    setMethod((isNativePlatform && initialMethod === 'screen' ? 'file' : initialMethod) ?? 'choice');
+    const nextMethod: OcrMethod =
+      initialMethod && (initialMethod !== 'screen' || screenShareAvailable)
+        ? initialMethod
+        : initialMethod === 'screen'
+          ? 'file'
+          : 'choice';
+    setMethod(nextMethod);
     setText('');
     setRec(null);
     setPreview(null);
@@ -703,6 +806,7 @@ export default function DiskOcrDialog({
     setBusy(false);
     setMessage(null);
     setFailedScans(0);
+    editTraceRef.current = null;
     setApply(true);
     setSave(true);
     setCaptured(null);
@@ -781,7 +885,7 @@ export default function DiskOcrDialog({
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error('이 브라우저에서는 카메라를 쓸 수 없습니다. 이미지 파일을 사용하세요.');
+        throw new Error('이 기기에서는 카메라를 쓸 수 없습니다. 이미지 파일을 사용하세요.');
       }
       const stream = await navigator.mediaDevices.getUserMedia({
         // 카메라가 지원하는 가장 높은 화질을 요청한다. 안 되면 브라우저가 가까운 값으로 낮춘다.
@@ -820,7 +924,12 @@ export default function DiskOcrDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialMethod]);
 
-  const applyRecognition = (recognized: RecognizedDisk, force = false, auto = false) => {
+  const applyRecognition = (
+    recognized: RecognizedDisk,
+    force = false,
+    auto = false,
+    trace: OcrEditTrace | null = null,
+  ) => {
     const levelRead = !recognized.warnings.some((w) => w.includes('레벨 미확인'));
     const newConfidence = recognized.confidence.overall;
     if (!force && preview) {
@@ -886,6 +995,7 @@ export default function DiskOcrDialog({
     const countIssue = substatCountIssue(next.level, next.substats.length);
     const nextFailures = countIssue || !recognized.detected ? failedScans + 1 : 0;
     setFailedScans(nextFailures);
+    editTraceRef.current = trace;
     setRec(recognized);
     setPreview(next);
     setPreviewConfidence(newConfidence);
@@ -897,7 +1007,9 @@ export default function DiskOcrDialog({
         : '';
     const retryHint =
       nextFailures >= 2 && (method === 'camera' || method === 'file')
-        ? ' 카메라가 계속 실패하면 화면 공유를 쓰세요. 글자가 커서 더 정확합니다.'
+        ? screenShareAvailable
+          ? ' 카메라가 계속 실패하면 화면 공유를 쓰세요. 글자가 커서 더 정확합니다.'
+          : ' 계속 실패하면 밝은 곳에서 다시 찍거나 이미지 파일을 골라 주세요.'
         : '';
     const changeHint = changeText ? ` 레벨 +${next.level} · ${changeText}.` : '';
     setMessage(
@@ -971,18 +1083,56 @@ export default function DiskOcrDialog({
         if (runSeqRef.current !== runId) return false;
         if (settled === TIMEOUT) return failSlow();
         const [paddleReading, tessText] = settled as [Awaited<ReturnType<typeof paddleOcrRead>>, string];
-        const combined = [paddleReading?.text ?? '', tessText].filter(Boolean).join('\n');
+        let combined = [paddleReading?.text ?? '', tessText].filter(Boolean).join('\n');
         if (!combined.trim()) throw new Error('읽을 글자를 찾지 못했습니다.');
-        const recognized = recognizeText(combined, {
+        const recognizeOptions = {
           source,
           fallbackDisk: null,
           layoutScore: 0.75,
           layoutDetected: true,
           ignoreMainValue: mainStatOnly || forceLevel != null,
-        });
+        };
+        let recognized = recognizeText(combined, recognizeOptions);
+        // 정밀 읽기에서 이름을 거의 못 읽었을 때만 한글 Tesseract로 한 번 더 본다.
+        if (precise && (!recognized.disk || recognized.substats.length < 3)) {
+          try {
+            const korTask = (async () => {
+              const korWorker = await getKoreanWorker();
+              await korWorker.setParameters?.({
+                tessedit_pageseg_mode: '6',
+                preserve_interword_spaces: '1',
+                user_defined_dpi: '1200',
+              });
+              const result = await korWorker.recognize(dataUrl);
+              return result.data?.text ?? '';
+            })();
+            const korText = await raceTimeout(korTask, 5000);
+            if (runSeqRef.current !== runId) return false;
+            if (korText !== TIMEOUT) {
+              // 숫자·잡음 줄은 버리고 옵션 이름으로 보정되는 줄만 더한다.
+              const nameLines = korText
+                .split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter((line) => line && matchName(line) != null);
+              if (nameLines.length) {
+                const retryText = `${combined}\n${nameLines.join('\n')}`;
+                const retry = recognizeText(retryText, recognizeOptions);
+                const better =
+                  (retry.disk && !recognized.disk) ||
+                  retry.substats.length > recognized.substats.length;
+                if (better) {
+                  recognized = retry;
+                  combined = retryText;
+                }
+              }
+            }
+          } catch {
+            // 보조 판독이 실패해도 첫 결과를 그대로 쓴다.
+          }
+        }
         setText(combined);
         if (precise || enginesWereReady) setEngineReady(true);
-        applyRecognition(recognized, force, auto);
+        applyRecognition(recognized, force, auto, null);
         return true;
       }
 
@@ -1021,6 +1171,7 @@ export default function DiskOcrDialog({
       // 분업: 이름(한글)은 PaddleOCR, 숫자는 Tesseract.
       const paddleTexts = new Map<string, string[]>();
       const tessTexts = new Map<string, string[]>();
+      const koreanTexts = new Map<string, string[]>();
       const addText = (map: Map<string, string[]>, id: string, raw: string) => {
         const trimmed = raw.trim();
         if (!trimmed) return;
@@ -1061,12 +1212,17 @@ export default function DiskOcrDialog({
           const reading = await paddleOcrRead(variant);
           addText(paddleTexts, part.id, reading?.text ?? '');
           const texts = paddleTexts.get(part.id) ?? [];
-          // 디스크 이름은 옵션 매칭이 없다. 글자가 나오면 한 장으로 충분하다.
           if (part.kind === 'full') {
+            // 정밀 읽기에서는 세트 이름이 카탈로그와 맞을 때까지 변형을 더 본다.
+            if (part.id === 'setName:full' && precise) {
+              if (texts.some((text) => readSetNamePart(text) != null)) return;
+              continue;
+            }
             if (texts.length > 0) return;
             continue;
           }
-          if (nameReadEnough(texts, precise)) return;
+          const nameOpts = part.cropId === 'mainName' ? { kind: 'main' as const } : { kind: 'sub' as const };
+          if (nameReadEnough(texts, precise, nameOpts)) return;
         }
       };
 
@@ -1084,9 +1240,11 @@ export default function DiskOcrDialog({
         const settled = await raceTimeout(Promise.allSettled(numberTasks), limit);
         if (runSeqRef.current !== runId) return false;
         if (settled === TIMEOUT) return failSlow();
-        const slotText = (tessTexts.get('slot:full') ?? []).find((text) => /\d/.test(text)) ?? '';
-        const digits = /\d{1,2}/.exec(slotText.replace(/[^\d]/g, ' '));
-        const slotNumber = digits ? Number(digits[0]) : null;
+        // Tesseract가 'l'·'S'처럼 잘못 읽어도 1~6 중 허용 값으로 보정해 비교한다.
+        const slotNumber =
+          (tessTexts.get('slot:full') ?? [])
+            .map((text) => readSlotPart(text)?.value ?? null)
+            .find((n) => n != null) ?? null;
         if (preview && slotNumber === preview.slot) {
           const setEffect = DISC_SET_EFFECTS.find((s) => s.id === preview.setId);
           if (setEffect) addText(paddleTexts, 'setName:full', setEffect.name);
@@ -1104,39 +1262,6 @@ export default function DiskOcrDialog({
       }
 
       const firstOf = (list: string[]) => list[0] ?? '';
-      /** 이름 후보 중 옵션 이름을 가장 잘 읽은 것을 고른다. */
-      const bestName = (cropId: string): string => {
-        let best = '';
-        let bestScore = -1;
-        for (const text of paddleTexts.get(`${cropId}:name`) ?? []) {
-          const reading = readNamePart(text);
-          const score = reading ? reading.score : 0;
-          if (score > bestScore) {
-            bestScore = score;
-            best = text;
-          }
-        }
-        return best;
-      };
-      /** 수치 후보 중 그 옵션에서 실제로 나올 수 있는 값을 가장 잘 읽은 것을 고른다. */
-      const bestValueText = (cropId: string, statId: SubstatId | null): string => {
-        const list = tessTexts.get(`${cropId}:value`) ?? [];
-        if (!statId || list.length <= 1) return firstOf(list);
-        let best = firstOf(list);
-        let bestScore = -1;
-        for (const text of list) {
-          const aligned = alignSubstatValue(statId, readNumberPart(text), null);
-          const score = (aligned.valid ? 2 : 0) + (aligned.corrected ? 0 : 1);
-          if (score > bestScore) {
-            bestScore = score;
-            best = text;
-          }
-        }
-        return best;
-      };
-      /** 번호·레벨은 숫자가 들어 있는 후보를 쓴다. */
-      const pickDigits = (list: string[]): string => list.find((t) => /\d/.test(t)) ?? '';
-      const bestDigitText = (cropId: string): string => pickDigits(tessTexts.get(`${cropId}:full`) ?? []);
 
       // 첫 읽기가 실패한 영역만 보조 조각으로 한 번 더 읽는다.
       const backupPool = partImages.filter((part) => part.backup);
@@ -1148,27 +1273,205 @@ export default function DiskOcrDialog({
         await raceTimeout(Promise.allSettled(tasks), Math.min(limit, 6000));
       };
 
-      let slotText = bestDigitText('slot');
-      let levelText = bestDigitText('level');
+      const slotTexts = () => [...(tessTexts.get('slot:full') ?? []), ...(paddleTexts.get('slot:backup') ?? [])];
+      const levelTexts = () => [...(tessTexts.get('level:full') ?? []), ...(paddleTexts.get('level:backup') ?? [])];
+      const rawMainNameTexts = () => [
+        ...(paddleTexts.get('mainName:name') ?? []),
+        ...(koreanTexts.get('mainName:name') ?? []),
+      ];
+      const rawMainValueTexts = () => (skipMainValue ? [] : (tessTexts.get('mainName:value') ?? []));
+      const subRows = () =>
+        ['sub1', 'sub2', 'sub3', 'sub4'].map((cropId) => ({
+          nameTexts: [
+            ...(paddleTexts.get(`${cropId}:name`) ?? []),
+            ...(koreanTexts.get(`${cropId}:name`) ?? []),
+          ],
+          valueTexts: tessTexts.get(`${cropId}:value`) ?? [],
+        }));
+
+      // 번호·레벨 후보를 모두 모아 투표 수와 주옵션 제약으로 고른다.
+      let slotChoice = chooseSlotReading(slotTexts(), {
+        mainTexts: rawMainNameTexts(),
+        mainValueTexts: rawMainValueTexts(),
+      });
+      let levelChoice = chooseLevelReading(levelTexts());
+      let slotText = slotChoice?.raw ?? '';
+      let levelText = levelChoice?.raw ?? '';
       if (!slotText || !levelText) {
         await runBackup(['slot:backup', 'level:backup']);
         if (runSeqRef.current !== runId) return false;
         // Tesseract가 비어 있으면 Paddle로 같은 영역을 한 번 더 본다.
-        if (!slotText) slotText = pickDigits(paddleTexts.get('slot:backup') ?? []);
-        if (!levelText) levelText = pickDigits(paddleTexts.get('level:backup') ?? []);
+        slotChoice = chooseSlotReading(slotTexts(), {
+          mainTexts: rawMainNameTexts(),
+          mainValueTexts: rawMainValueTexts(),
+        });
+        levelChoice = chooseLevelReading(levelTexts());
+        slotText = slotChoice?.raw ?? '';
+        levelText = levelChoice?.raw ?? '';
       }
 
-      const subReadings = ['sub1', 'sub2', 'sub3', 'sub4'].map((cropId) => {
-        const name = bestName(cropId);
-        const reading = readNamePart(name);
-        const statId = reading && reading.isSub ? (reading.id as SubstatId) : null;
+      // 잘못 잘린 영역 자동 보정: 실패했거나 후보가 갈린 영역만 사방으로 넓힌 크롭으로 다시 읽는다.
+      const expandedDone = new Set<string>();
+      const runExpanded = async (ids: string[]) => {
+        const wanted = ids.filter((id) => !expandedDone.has(id));
+        if (!wanted.length) return;
+        for (const id of wanted) expandedDone.add(id);
+        const expandedParts = buildExpandedOcrPartImages(image, image.naturalWidth, image.naturalHeight, precise, wanted);
+        if (!expandedParts.length) return;
+        try {
+          const tasks = expandedParts.map((part) =>
+            part.engine === 'tesseract' ? readNumberWithTess(part) : readNameWithPaddle(part),
+          );
+          await raceTimeout(Promise.allSettled(tasks), Math.min(limit, precise ? 5000 : 2500));
+        } catch {
+          // 확장 재시도가 실패해도 원래 결과로 계속한다.
+        }
+      };
+      const distinctValues = (texts: string[], read: (text: string) => { value: number } | null) =>
+        new Set(texts.map((text) => read(text)?.value).filter((value) => value != null)).size;
+      const needExpanded: string[] = [];
+      if (!slotChoice || slotChoice.uncertain || slotChoice.corrected) needExpanded.push('slot:full');
+      if (!levelChoice || levelChoice.uncertain || levelChoice.corrected) needExpanded.push('level:full');
+      if (!(paddleTexts.get('setName:full') ?? []).some((text) => readSetNamePart(text) != null)) {
+        needExpanded.push('setName:full');
+      }
+      const probeSlot = slotChoice?.value ?? null;
+      if (
+        !rawMainNameTexts().some((text) => {
+          const reading = readNamePart(text, { kind: 'main', slot: probeSlot });
+          return reading != null && reading.score >= 0.82;
+        })
+      ) {
+        needExpanded.push('mainName:name');
+      }
+      if (!skipMainValue) {
+        const valueTexts = tessTexts.get('mainName:value') ?? [];
+        if (!valueTexts.some((text) => readNumberPart(text) != null) || distinctValues(valueTexts, readNumberPart) > 1) {
+          needExpanded.push('mainName:value');
+        }
+      }
+      for (let index = 0; index < 4; index += 1) {
+        const cropId = `sub${index + 1}`;
+        const nameTexts = paddleTexts.get(`${cropId}:name`) ?? [];
+        if (
+          !nameTexts.some((text) => {
+            const reading = readNamePart(text, { kind: 'sub' });
+            return reading != null && reading.score >= 0.82;
+          })
+        ) {
+          needExpanded.push(`${cropId}:name`);
+        }
+        const valueTexts = tessTexts.get(`${cropId}:value`) ?? [];
+        if (!valueTexts.some((text) => readNumberPart(text) != null) || distinctValues(valueTexts, readNumberPart) > 1) {
+          needExpanded.push(`${cropId}:value`);
+        }
+      }
+      if (needExpanded.length) {
+        await runExpanded(needExpanded);
+        if (runSeqRef.current !== runId) return false;
+      }
+      slotChoice = chooseSlotReading(slotTexts(), {
+        mainTexts: rawMainNameTexts(),
+        mainValueTexts: rawMainValueTexts(),
+      });
+      levelChoice = chooseLevelReading(levelTexts());
+      slotText = slotChoice?.raw ?? slotText;
+      levelText = levelChoice?.raw ?? levelText;
+      let slotValue = slotChoice?.value ?? null;
+
+      // 정밀 읽기: Paddle이 이름을 못 읽었거나 점수가 낮은 칸만 한글 Tesseract로 다시 본다.
+      if (precise) {
+        const needsKorean = partImages.filter((part) => {
+          if (part.backup) return false;
+          if (part.id === 'setName:full') {
+            const texts = paddleTexts.get(part.id) ?? [];
+            return !texts.some((text) => readSetNamePart(text) != null);
+          }
+          if (part.id === 'mainName:name' || /^sub[1-4]:name$/.test(part.id)) {
+            const texts = paddleTexts.get(part.id) ?? [];
+            return !texts.some((text) => {
+              const reading = readNamePart(
+                text,
+                part.id === 'mainName:name' ? { kind: 'main', slot: slotValue } : { kind: 'sub' },
+              );
+              return reading != null && reading.score >= 0.82;
+            });
+          }
+          return false;
+        });
+        if (needsKorean.length) {
+          try {
+            const korTask = (async () => {
+              const korWorker = await getKoreanWorker();
+              await korWorker.setParameters?.({
+                tessedit_pageseg_mode: '7',
+                preserve_interword_spaces: '1',
+                user_defined_dpi: '1200',
+              });
+              for (const part of needsKorean) {
+                if (runSeqRef.current !== runId) return;
+                // 한글 Tesseract는 이진화 이미지를 잘 읽는다. 정밀 변형의 세 번째 장(이진화)을 우선한다.
+                const variant = part.variants[2] ?? part.variants[Math.min(1, part.variants.length - 1)] ?? part.variants[0];
+                if (!variant) continue;
+                const result = await korWorker.recognize(variant);
+                addText(koreanTexts, part.id, result.data?.text ?? '');
+              }
+            })();
+            await raceTimeout(korTask, Math.min(limit, 6000));
+          } catch {
+            // 보조 판독기가 없거나 실패해도 주 판독 결과로 계속한다.
+          }
+          if (runSeqRef.current !== runId) return false;
+        }
+      }
+
+      // 한글 Tesseract 보조 결과까지 더한 이름으로 슬롯 후보가 갈렸을 때만 다시 고른다.
+      if (!slotChoice || slotChoice.uncertain) {
+        const refinedSlot = chooseSlotReading(slotTexts(), {
+          mainTexts: rawMainNameTexts(),
+          mainValueTexts: rawMainValueTexts(),
+        });
+        if (refinedSlot) {
+          slotChoice = refinedSlot;
+          slotText = refinedSlot.raw;
+          slotValue = refinedSlot.value;
+        }
+      }
+
+      // 숫자 Tesseract 결과는 허용 값(번호 1~6, 레벨 0/3/6/9/12/15)으로 보정해서 쓴다.
+      const mainValueTexts = rawMainValueTexts();
+      const mainChoice = chooseMainName(rawMainNameTexts(), { slot: slotValue, valueTexts: mainValueTexts });
+
+      // 줄마다 이름 후보(여러 장·두 엔진)와 수치 후보를 함께 점수화해 가장 맞는 짝을 고른다.
+      const subRowInputs = subRows();
+      let chosenSubs = chooseSubReadings(subRowInputs, {
+        mainStatId: mainChoice?.reading.id ?? null,
+        level: levelChoice?.value ?? null,
+      });
+      // 고른 부옵션 롤 합계로 레벨 후보를 다시 검증하고, 그 레벨로 부옵션을 한 번 더 고른다.
+      const levelRollTotal = chosenSubs.reduce((sum, row) => sum + (row.aligned?.valid ? row.aligned.rolls : 0), 0);
+      const levelCount = chosenSubs.filter((row) => row.statId != null).length;
+      const constrainedLevel = chooseLevelReading(levelTexts(), {
+        totalRolls: levelRollTotal,
+        substatCount: levelCount,
+      });
+      if (constrainedLevel) {
+        levelChoice = constrainedLevel;
+        levelText = constrainedLevel.raw;
+      }
+      chosenSubs = chooseSubReadings(subRowInputs, {
+        mainStatId: mainChoice?.reading.id ?? null,
+        level: levelChoice?.value ?? null,
+      });
+      const subReadings = chosenSubs.map((chosen, index) => {
+        const cropId = `sub${index + 1}`;
         return {
           cropId,
-          name,
-          statId,
-          score: reading?.score ?? 0,
-          rollHint: reading?.rollHint ?? null,
-          value: bestValueText(cropId, statId),
+          name: chosen.name,
+          statId: chosen.statId,
+          score: chosen.reading?.score ?? 0,
+          rollHint: chosen.reading?.rollHint ?? null,
+          value: chosen.value,
           rolls: null as number | null,
         };
       });
@@ -1183,6 +1486,18 @@ export default function DiskOcrDialog({
           const full = firstOf(tessTexts.get(`${row.cropId}:valueFull`) ?? []);
           row.value = readLastNumberText(full);
         }
+        // 전체 줄 백업으로도 못 읽은 줄은 확장 크롭으로 한 번 더 본다.
+        const stillMissing = subReadings.filter((row) => row.name && !row.value).map((row) => row.cropId);
+        if (stillMissing.length) {
+          await runExpanded(stillMissing.map((cropId) => `${cropId}:valueFull`));
+          if (runSeqRef.current !== runId) return false;
+          for (const row of subReadings) {
+            if (!row.name || row.value) continue;
+            const texts = tessTexts.get(`${row.cropId}:valueFull`) ?? [];
+            const candidate = texts.map((text) => readLastNumberText(text)).find((value) => value);
+            if (candidate) row.value = candidate;
+          }
+        }
       }
 
       // 이름을 잘못 읽었을 수 있으면 왼쪽 조각에서 '+N'만 다시 읽는다.
@@ -1192,7 +1507,12 @@ export default function DiskOcrDialog({
         : subReadings.filter((row) => {
             if (!row.name || row.statId == null) return false;
             if (row.rollHint != null && row.score >= 0.8) {
-              const check = alignSubstatValue(row.statId, readNumberPart(row.value), row.rollHint);
+              const readVal = readNumberPart(row.value);
+              const check = alignSubstatValue(
+                row.statId,
+                readVal ? { ...readVal, text: row.value } : null,
+                row.rollHint,
+              );
               return !row.value || !check.valid || check.corrected;
             }
             return true;
@@ -1201,19 +1521,33 @@ export default function DiskOcrDialog({
         await runBackup(rollNeeds.map((row) => `${row.cropId}:rolls`));
         if (runSeqRef.current !== runId) return false;
         for (const row of rollNeeds) {
-          const n = readRollCount(pickDigits(tessTexts.get(`${row.cropId}:rolls`) ?? []));
+          const n = (tessTexts.get(`${row.cropId}:rolls`) ?? [])
+            .map((text) => readRollCount(text))
+            .find((value) => value != null);
           if (n != null) row.rolls = n;
         }
       }
 
       const mainValueMode: 'auto' | 'fixed' | 'none' = mainStatOnly ? 'none' : forceLevel != null ? 'fixed' : 'auto';
+      const setTexts = [...(paddleTexts.get('setName:full') ?? []), ...(koreanTexts.get('setName:full') ?? [])];
+      // PaddleOCR이 읽은 세트 이름은 카탈로그 이름과 자모 유사도가 가장 높은 후보를 쓴다.
+      const setName = setTexts
+        .map((text) => ({ text, reading: readSetNamePart(text) }))
+        .filter((item) => item.reading != null)
+        .sort((a, b) => (b.reading?.similarity ?? 1) - (a.reading?.similarity ?? 1))[0]?.text ?? firstOf(setTexts);
+      const mainValueText = mainStatOnly
+        ? ''
+        : chooseMainValueText(mainValueTexts, {
+            id: (mainChoice?.reading.id as MainStatId | undefined) ?? null,
+            level: levelChoice?.value ?? null,
+          });
       const readings = {
         source,
-        setName: firstOf(paddleTexts.get('setName:full') ?? []),
+        setName,
         slot: slotText,
         level: levelText,
-        mainName: bestName('mainName'),
-        mainValue: mainStatOnly ? '' : firstOf(tessTexts.get('mainName:value') ?? []),
+        mainName: mainChoice?.name ?? '',
+        mainValue: mainValueText,
         mainValueMode,
         subs: subReadings,
         fallbackDisk: normalizeDisk(undefined, slot),
@@ -1236,9 +1570,63 @@ export default function DiskOcrDialog({
         // 좌표를 이름만/수치만 그린 경우에도 이름과 수치를 순서로 짝지어 살린다.
         recognized = recognizeSplitFallback(combinedText, source, normalizeDisk(undefined, slot));
       }
+
+      // 사용자가 나중에 고친 값을 기록할 수 있도록 OCR 원문과 자동 결과를 남긴다.
+      const traceAuto = diskFromRecognition(recognized, slot);
+      const mainReading = mainChoice?.reading;
+      const setReading = readSetNamePart(setName);
+      const slotRead = readSlotPart(slotText);
+      const levelRead = readLevelPart(levelText);
+      const makeTraceSub = (row: (typeof subReadings)[number], chosenIndex: number) => {
+        const chosen = chosenSubs[chosenIndex];
+        const nameReading = chosen?.reading ?? null;
+        const valueText = row.value || chosen?.sourceValue || '';
+        const valueParse = valueText ? readNumberPart(valueText) : null;
+        const rawAligned = row.statId
+          ? alignSubstatValue(row.statId, valueParse ? { ...valueParse, text: valueText } : null, null)
+          : null;
+        return {
+          nameRaw: chosen?.sourceName || row.name,
+          nameExact: !!nameReading && !nameReading.correctedFrom && nameReading.score >= 0.98,
+          nameAutoId: row.statId,
+          valueRaw: valueText,
+          valueExact: !!rawAligned && rawAligned.valid && !rawAligned.corrected,
+          valueAutoRolls: rawAligned && rawAligned.valid ? rawAligned.rolls : null,
+        };
+      };
+      // 자동 결과에 실제로 들어간 줄 순서에 맞춰 원문을 연결한다.
+      const traceSubs: OcrEditTrace['subs'] = [];
+      const usedTraceRows = new Set<number>();
+      for (const autoSub of traceAuto.substats) {
+        let index = subReadings.findIndex((row, i) => !usedTraceRows.has(i) && row.statId === autoSub.id);
+        if (index < 0) index = subReadings.findIndex((row, i) => !usedTraceRows.has(i));
+        if (index < 0) continue;
+        usedTraceRows.add(index);
+        traceSubs.push(makeTraceSub(subReadings[index], index));
+      }
+      // 읽지 못해 빠진 줄은 사용자가 뒤에 추가했을 때를 위해 원문만 남긴다.
+      for (let index = 0; index < subReadings.length; index += 1) {
+        if (usedTraceRows.has(index)) continue;
+        const row = subReadings[index];
+        const chosen = chosenSubs[index];
+        if (!row.statId && (chosen?.sourceName || row.name || chosen?.sourceValue)) {
+          traceSubs.push(makeTraceSub(row, index));
+        }
+      }
+      const editTrace: OcrEditTrace = {
+        autoDisk: traceAuto,
+        set: { raw: setName, exact: !!setReading && !setReading.correctedFrom },
+        slot: { raw: slotText, exact: !!slotRead && !slotRead.corrected },
+        level: { raw: levelText, exact: !!levelRead && !levelRead.corrected },
+        main: {
+          raw: mainChoice?.name ?? firstOf(rawMainNameTexts()),
+          exact: !!mainReading && !mainReading.correctedFrom && mainReading.score >= 0.98,
+        },
+        subs: traceSubs,
+      };
       setText(combinedText);
       if (precise || enginesWereReady) setEngineReady(true);
-      applyRecognition(recognized, force, auto);
+      applyRecognition(recognized, force, auto, editTrace);
       return true;
     } catch (e) {
       if (runSeqRef.current === runId) {
@@ -1316,6 +1704,10 @@ export default function DiskOcrDialog({
   };
 
   const startScreenShare = async () => {
+    if (!screenShareAvailable) {
+      setMessage('이 기기에서는 화면 공유를 쓸 수 없습니다. 카메라나 이미지 파일을 사용하세요.');
+      return;
+    }
     stopLive();
     const seq = camSeqRef.current;
     setMethod('screen');
@@ -1392,6 +1784,7 @@ export default function DiskOcrDialog({
 
   const retryPreview = () => {
     // 같은 사진으로 다시 읽는다. 사진이 없으면 처음부터.
+    editTraceRef.current = null;
     if (captured) {
       setPreview(null);
       setRec(null);
@@ -1423,6 +1816,7 @@ export default function DiskOcrDialog({
     runSeqRef.current += 1;
     busyRef.current = false;
     setBusy(false);
+    editTraceRef.current = null;
     stopLive();
     onClose();
   };
@@ -1432,6 +1826,48 @@ export default function DiskOcrDialog({
       ? { ...preview, level: forceLevel }
       : preview
     : null;
+  /** 미리보기에서 사용자가 바꾼 값만 로컬 보정 기록으로 남긴다. */
+  const recordCorrectionsFromEdit = () => {
+    const trace = editTraceRef.current;
+    if (!trace || !effectiveDisk) return;
+    editTraceRef.current = null;
+    const auto = trace.autoDisk;
+    if (effectiveDisk.setId !== auto.setId && !trace.set.exact && trace.set.raw) {
+      const effect = DISC_SET_EFFECTS.find((entry) => entry.id === effectiveDisk.setId);
+      const catalog = effect ? findSetByName(effect.name) : undefined;
+      if (catalog) recordOcrCorrection({ kind: 'setName', raw: trace.set.raw, target: catalog.id });
+    }
+    if (effectiveDisk.slot !== auto.slot && !trace.slot.exact && trace.slot.raw) {
+      recordOcrCorrection({ kind: 'slot', raw: trace.slot.raw, target: String(effectiveDisk.slot) });
+    }
+    if (effectiveDisk.level !== auto.level && !trace.level.exact && trace.level.raw) {
+      recordOcrCorrection({ kind: 'level', raw: trace.level.raw, target: String(effectiveDisk.level) });
+    }
+    if (effectiveDisk.mainStat !== auto.mainStat && !trace.main.exact && trace.main.raw) {
+      recordOcrCorrection({ kind: 'mainName', raw: trace.main.raw, target: effectiveDisk.mainStat });
+    }
+    for (let index = 0; index < effectiveDisk.substats.length; index += 1) {
+      const finalSub = effectiveDisk.substats[index];
+      const row = trace.subs[index];
+      if (!finalSub || !row) continue;
+      if (finalSub.id !== row.nameAutoId && !row.nameExact && row.nameRaw) {
+        recordOcrCorrection({ kind: 'subName', raw: row.nameRaw, target: finalSub.id });
+      }
+      if (
+        finalSub.id === row.nameAutoId &&
+        (row.valueAutoRolls == null || finalSub.rolls !== row.valueAutoRolls) &&
+        !row.valueExact &&
+        row.valueRaw
+      ) {
+        recordOcrCorrection({
+          kind: 'subValue',
+          raw: row.valueRaw,
+          target: String(finalSub.rolls),
+          context: finalSub.id,
+        });
+      }
+    }
+  };
   const totalRolls = effectiveDisk ? effectiveDisk.substats.reduce((sum, s) => sum + s.rolls, 0) : 0;
   const countIssue = effectiveDisk
     ? substatCountIssue(effectiveDisk.level, effectiveDisk.substats.length)
@@ -1500,7 +1936,9 @@ export default function DiskOcrDialog({
                 : null;
   const retryHint =
     failedScans >= 2 && (method === 'camera' || method === 'file')
-      ? '카메라가 계속 실패하면 화면 공유를 쓰세요. 더 정확합니다.'
+      ? screenShareAvailable
+        ? '카메라가 계속 실패하면 화면 공유를 쓰세요. 더 정확합니다.'
+        : '계속 실패하면 밝은 곳에서 다시 찍거나 이미지 파일을 골라 주세요.'
       : null;
   const setEffect = effectiveDisk?.setId
     ? DISC_SET_EFFECTS.find((s) => s.id === effectiveDisk.setId)
@@ -1511,6 +1949,7 @@ export default function DiskOcrDialog({
   /** 다음 디스크를 읽을 수 있게 결과만 지운다. 카메라·화면 공유는 그대로 둔다. */
   const resetForNextDisk = () => {
     runSeqRef.current += 1;
+    editTraceRef.current = null;
     setRec(null);
     setPreview(null);
     setPreviewConfidence(0);
@@ -1532,7 +1971,12 @@ export default function DiskOcrDialog({
 
   const saveForMyDisks = (after?: (diskId?: string) => void) => {
     if (!effectiveDisk || !canRegister || !onSaveMyDisk) return;
-    const savedId = onSaveMyDisk(effectiveDisk, { name: displayName, values: valuesForDisk(effectiveDisk) });
+    recordCorrectionsFromEdit();
+    const savedId = onSaveMyDisk(effectiveDisk, {
+      name: displayName,
+      values: valuesForDisk(effectiveDisk),
+      source: lastSource,
+    });
     // '다른 디스크도 인식하기'는 창을 닫았다가 같은 순간에 다시 열면 초기화가 안 된다.
     // 그래서 닫지 않고 결과만 지운다.
     if (after && after === onNextDisk) {
@@ -1546,11 +1990,12 @@ export default function DiskOcrDialog({
 
   const confirm = () => {
     if (!effectiveDisk || countIssue || threeLineNeedsConfirm) return;
-    const extra = { name: displayName, values: valuesForDisk(effectiveDisk) };
+    const extra = { name: displayName, values: valuesForDisk(effectiveDisk), source: lastSource };
     if (myDiskActions) {
       saveForMyDisks();
       return;
     }
+    recordCorrectionsFromEdit();
     if (save && onSaveMyDisk) onSaveMyDisk(effectiveDisk, extra);
     if (!hideApply && apply) onApply(effectiveDisk, extra);
     handleClose();
@@ -1693,14 +2138,10 @@ export default function DiskOcrDialog({
               디스크 상세 화면을 어떻게 읽을까요? <b>사진은 이 기기 안에서만 읽고, 서버로 보내지 않습니다.</b>
             </p>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <TutorialButton label="사진 찍는 법" onClick={() => setTutorialOpen(true)} />
+              <TutorialButton label={screenShareAvailable ? '디스크 읽는 법' : '사진 찍는 법'} onClick={() => setTutorialOpen(true)} />
             </div>
             <ReadMethodGrid
-              methods={
-                isNativePlatform
-                  ? (methods ?? ['camera', 'file', 'screen']).filter((m) => m !== 'screen')
-                  : methods
-              }
+              methods={availableMethods}
               onPick={(id) => {
                 preloadEngines();
                 if (id === 'camera') {
@@ -1715,12 +2156,16 @@ export default function DiskOcrDialog({
                 void startScreenShare();
               }}
             />
-            <p className="field-hint" style={{ margin: 0 }}>
-              카메라를 고정하면 더 잘 읽습니다.
-            </p>
-            <p className="field-hint" style={{ margin: 0 }}>
-              인식 영역이 맞지 않으면 설정 → 읽기 영역에서 직접 바꿀 수 있습니다.
-            </p>
+            {availableMethods.includes('camera') ? (
+              <p className="field-hint" style={{ margin: 0 }}>
+                카메라를 고정하면 더 잘 읽습니다.
+              </p>
+            ) : null}
+            {screenShareAvailable ? (
+              <p className="field-hint" style={{ margin: 0 }}>
+                인식 영역이 맞지 않으면 설정 → 읽기 영역에서 직접 바꿀 수 있습니다.
+              </p>
+            ) : null}
           </>
         ) : (
           <>
@@ -1784,7 +2229,7 @@ export default function DiskOcrDialog({
                 <div className="ocr-read-row">
                   {!camOn ? (
                     <Button onClick={() => void startCamera()} disabled={busy}>
-                      후면 카메라 켜기
+                      {isNativePlatform ? '후면 카메라 켜기' : '카메라 켜기'}
                     </Button>
                   ) : (
                     <>
@@ -2084,22 +2529,26 @@ export default function DiskOcrDialog({
                 >
                   정밀하게 다시 읽기
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void handleAutoDetectHere()}
-                  disabled={busy || autoDetectBusy}
-                >
-                  {autoDetectBusy ? '영역 찾는 중…' : '이 화면에서 영역 자동 찾기'}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={openRegionEdit}
-                  disabled={busy}
-                >
-                  인식 위치 수정
-                </Button>
+                {method === 'screen' ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void handleAutoDetectHere()}
+                      disabled={busy || autoDetectBusy}
+                    >
+                      {autoDetectBusy ? '영역 찾는 중…' : '이 화면에서 영역 자동 찾기'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={openRegionEdit}
+                      disabled={busy}
+                    >
+                      인식 위치 수정
+                    </Button>
+                  </>
+                ) : null}
               </>
             ) : null}
             {rec?.needsReview ? (
@@ -2127,14 +2576,28 @@ export default function DiskOcrDialog({
     <TutorialModal
       open={tutorialOpen}
       onClose={() => setTutorialOpen(false)}
-      title="사진 찍는 법"
+      title={screenShareAvailable ? '디스크 읽는 법' : '사진 찍는 법'}
       image="/tutorial/camera-1.jpg"
-      steps={[
-        '게임 화면에서 디스크 상세가 보이게 맞춥니다.',
-        '카메라로 화면 전체를 비추어 찍습니다. 가장자리가 잘리지 않게 합니다.',
-        '사진은 이 기기 안에서만 읽고, 서버로 보내지 않습니다.',
-        '인식하지 못한 값은 확인 필요로 표시되며 직접 고칠 수 있습니다.',
-      ]}
+      steps={
+        screenShareAvailable
+          ? [
+              '게임 화면에서 디스크 상세가 보이게 맞춥니다.',
+              isElectron
+                ? '화면 공유에서 캡처할 게임 창을 고른 뒤 화면 연결을 시작합니다.'
+                : '화면 공유를 고르면 브라우저가 공유할 화면이나 창을 묻습니다.',
+              '카메라·이미지 파일은 화면 전체를 읽고, 화면 공유는 지정 영역을 빠르게 읽습니다.',
+              '사진은 이 기기 안에서만 읽고, 서버로 보내지 않습니다.',
+              '인식하지 못한 값은 확인 필요로 표시되며 직접 고칠 수 있습니다.',
+            ]
+          : [
+              '게임 화면에서 디스크 상세가 보이게 맞춥니다.',
+              isNativePlatform
+                ? '카메라로 화면 전체를 비추거나 이미지 파일을 고릅니다. 가장자리가 잘리지 않게 합니다.'
+                : '카메라로 비추거나 이미지 파일을 고릅니다. 가장자리가 잘리지 않게 합니다.',
+              '사진은 이 기기 안에서만 읽고, 서버로 보내지 않습니다.',
+              '인식하지 못한 값은 확인 필요로 표시되며 직접 고칠 수 있습니다.',
+            ]
+      }
     />
     </>
   );

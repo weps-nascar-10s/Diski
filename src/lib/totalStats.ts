@@ -36,9 +36,9 @@ export interface TotalStats {
     dazePct: number;
     shieldPct: number;
     elementDmg: number;
-    /** 명파 절단(관입) 피해 보너스(%). */
+    /** 명파 절상(관입) 피해 보너스(%). */
     sheerDmgPct: number;
-    /** 단조 절단 피해 보너스(%p). 기본 절단 피해는 base.sheerDmg에 있다. */
+    /** 단조 절상 피해 보너스(%p). 기본 절상 피해는 base.sheerDmg에 있다. */
     lacerationPct: number;
     /** 단조 예리 피해 보너스(%). */
     sharpDmgPct: number;
@@ -476,7 +476,7 @@ function statLines(base: BaseStats, c: Collector): TotalStatLine[] {
     ...(c.shieldPct ? [{ label: '보호막 강화', value: c.shieldPct, unit: '%' }] : []),
     ...((base.sheerDmg ?? 0) > 0 || c.lacerationPct
       ? [{
-          label: '절단 피해',
+          label: '절상 피해',
           value: (base.sheerDmg ?? 0) + c.lacerationPct,
           unit: '%',
           note: c.lacerationPct ? `기본 ${base.sheerDmg ?? 0} + 보너스 ${c.lacerationPct}` : undefined,
@@ -671,6 +671,25 @@ export function computeTotalStats(preset: Preset): TotalStats {
     c.dmgPct += zhaoDmgPct;
   }
 
+  // 휴기 핵심 패시브: 초기 HP 12,000 초과 500당 치명타 확률 증가(1~6단계 2.3~4%, 상한 34.5~60%).
+  // '초기 HP'는 전투 중 조건부 HP 버프를 제외한 마을 HP다.
+  let hugieCoreCrit = 0;
+  if (characterId === 'hugie') {
+    const core = Math.max(0, Math.min(6, Math.round(build.coreLevel ?? 6)));
+    if (core > 0) {
+      const perStep = [2.3, 2.7, 3, 3.3, 3.7, 4][core - 1];
+      const cap = [34.5, 40.5, 45, 49.5, 55.5, 60][core - 1];
+      const steps = Math.floor(Math.max(0, townResolved.raw.hp - 12000) / 500);
+      hugieCoreCrit = Math.min(cap, Math.round(steps * perStep * 10) / 10);
+      if (hugieCoreCrit > 0) {
+        raw.critRate += hugieCoreCrit;
+        c.critRate += hugieCoreCrit;
+        townResolved.raw.critRate += hugieCoreCrit;
+        townResolved.c.critRate += hugieCoreCrit;
+      }
+    }
+  }
+
   // 벤 핵심 패시브: 초기 방어력의 46~80%를 공격력에 더한다(최종 방어력 기준 근사).
   let benCoreAtk = 0;
   if (characterId === 'ben' && (build.coreLevel ?? 6) > 0) {
@@ -718,6 +737,11 @@ export function computeTotalStats(preset: Preset): TotalStats {
     ...(zhaoDmgPct > 0
       ? [
           `자오 추가 능력: 초기 최대 HP ${Math.floor(townResolved.raw.hp).toLocaleString('ko-KR')} 기준 피해 증가 +${zhaoDmgPct}% (최대 40%)`,
+        ]
+      : []),
+    ...(hugieCoreCrit > 0
+      ? [
+          `휴기 핵심 패시브: 초기 HP ${Math.floor(townResolved.raw.hp).toLocaleString('ko-KR')} 기준 치명타 확률 +${hugieCoreCrit.toFixed(1)}%`,
         ]
       : []),
     ...(benCoreAtk > 0 ? [`벤 핵심 패시브: 방어력 비례 공격력 +${benCoreAtk} (근사)`] : []),
@@ -787,7 +811,7 @@ export function compareTotalStats(a: TotalStats, b: TotalStats): CompareRow[] {
     { label: '이상 장악력', a: a.base.anomalyMastery, b: b.base.anomalyMastery, diff: b.base.anomalyMastery - a.base.anomalyMastery, unit: '' },
     { label: '이상 마스터리', a: a.base.anomalyProficiency, b: b.base.anomalyProficiency, diff: b.base.anomalyProficiency - a.base.anomalyProficiency, unit: '' },
     { label: '에너지 자동 회복', a: a.base.energyRegen, b: b.base.energyRegen, diff: two(b.base.energyRegen - a.base.energyRegen), unit: '' },
-    { label: '절단 피해', a: (a.base.sheerDmg ?? 0) + a.offense.lacerationPct, b: (b.base.sheerDmg ?? 0) + b.offense.lacerationPct, diff: one(b.offense.lacerationPct - a.offense.lacerationPct), unit: '%', diffUnit: '%p' },
+    { label: '절상 피해', a: (a.base.sheerDmg ?? 0) + a.offense.lacerationPct, b: (b.base.sheerDmg ?? 0) + b.offense.lacerationPct, diff: one(b.offense.lacerationPct - a.offense.lacerationPct), unit: '%', diffUnit: '%p' },
     { label: '예리 피해 보너스', a: a.offense.sharpDmgPct, b: b.offense.sharpDmgPct, diff: one(b.offense.sharpDmgPct - a.offense.sharpDmgPct), unit: '%', diffUnit: '%p' },
     { label: '관입력', a: a.base.impulsePower, b: b.base.impulsePower, diff: b.base.impulsePower - a.base.impulsePower, unit: '' },
     { label: '관입 피해 증가', a: a.offense.sheerDmgPct, b: b.offense.sheerDmgPct, diff: one(b.offense.sheerDmgPct - a.offense.sheerDmgPct), unit: '%', diffUnit: '%p' },

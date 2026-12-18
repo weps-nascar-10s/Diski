@@ -76,7 +76,7 @@ export default function EfficiencyTable({
               onChange={(e) => setDefShred(Math.max(0, Math.min(95, Number(e.target.value) || 0)))}
             />
           </Field>
-          <Field label="관통 수치" hint="관통률%가 아니라 고정 관통 수치입니다.">
+          <Field label="관통 수치" hint="관통률이 아니라 고정 관통 수치입니다.">
             <input
               type="number"
               className="input"

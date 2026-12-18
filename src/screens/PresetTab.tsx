@@ -5,6 +5,7 @@ import { CharacterCatalogPicker, EngineCatalogPicker, SetCatalogPicker } from '.
 const DiskOcrDialog = lazy(() => import('../components/DiskOcrDialog'));
 import ConfirmDialog from '../components/ConfirmDialog';
 import { DISC_SET_EFFECTS } from '../lib/data/discSetEffects';
+import { SET_CATALOG } from '../lib/catalog';
 import { mainStatLabel, SUBSTATS, substatLabel, substatMeta, SLOT_MAIN_STATS } from '../lib/defs';
 import { SIGNATURE_ENGINE_BY_CHARACTER, engineFor, normalizeDisk } from '../lib/build';
 import { validateDisk } from '../lib/hits';
@@ -29,6 +30,7 @@ import {
 } from '../lib/account';
 import { useToast } from '../lib/toast';
 import { saveMyDisk } from '../lib/myDisks';
+import { saveJsonFile } from '../lib/download';
 import { createPresetShareToken, importPresetShareToken } from '../lib/share';
 import type { DiskState, MainStatId, PresetBuild, SubstatId } from '../lib/types';
 
@@ -315,7 +317,7 @@ export default function PresetTab({
     }
   };
 
-  const exportBackup = () => {
+  const exportBackup = async () => {
     const data = JSON.stringify(
       {
         app: 'diski',
@@ -334,13 +336,17 @@ export default function PresetTab({
       null,
       2,
     );
-    const blob = new Blob([data], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `diski-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const result = await saveJsonFile(
+      `diski-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      data,
+    );
+    if (result === 'cancelled') {
+      toast.show('내보내기를 취소했습니다.');
+    } else if (result === 'failed') {
+      toast.show('백업 파일을 만들지 못했습니다.', 'error');
+    } else {
+      toast.show(result === 'shared' ? '공유 시트로 백업을 내보냈습니다.' : '백업 파일을 내보냈습니다.');
+    }
   };
 
   const importBackup = async (file: File | undefined) => {
@@ -599,7 +605,7 @@ export default function PresetTab({
                 <div className="chip-row" style={{ marginTop: 6 }}>
                   {character ? <span className="chip tiny">{character.role}</span> : null}
                   {character ? <span className="chip tiny">{character.element}</span> : null}
-                  {character?.beta ? <span className="chip chip-warn tiny">3.5 베타 · 미출시</span> : null}
+                  {character?.beta ? <span className="chip chip-warn tiny">BETA · 미출시</span> : null}
                 </div>
               </div>
               <Button size="sm" variant="good" onClick={() => setCharOpen(true)}>
@@ -620,6 +626,7 @@ export default function PresetTab({
                       {engine.baseStat === 'def' ? '기본 방어력' : '기본 공격력'} {engine.baseAtk}
                     </span>
                   ) : null}
+                  {engine?.beta ? <span className="chip chip-warn tiny">BETA · 미출시</span> : null}
                 </div>
               </div>
               <div className="row">
@@ -692,6 +699,7 @@ export default function PresetTab({
             const fixed = FIXED_MAIN[disk.slot];
             const setId = disk.setId;
             const setEffect = DISC_SET_EFFECTS.find((s) => s.id === setId);
+            const setBeta = setId ? SET_CATALOG.find((s) => s.id === setId)?.beta : false;
             const setImage = setEffect ? getDiscSetImage(setEffect.name) : undefined;
             const used = new Set<string>([disk.mainStat, ...disk.substats.map((s) => s.id)]);
             const canAdd = disk.substats.length < 4 && SUBSTATS.some((s) => !used.has(s.id));
@@ -710,6 +718,7 @@ export default function PresetTab({
                     <div className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {setEffect?.name ?? '세트 없음'}
                     </div>
+                    {setBeta ? <span className="chip chip-warn tiny">BETA · 미출시</span> : null}
                   </div>
                   <Button size="sm" variant="good" onClick={() => setSetOpen(disk.slot)}>
                     선택
@@ -809,7 +818,7 @@ export default function PresetTab({
                 {disk.substats.length > 0 ? <IssueList issues={validateDisk(disk)} /> : null}
                 <div className="row" style={{ marginTop: 4 }}>
                   <Button size="sm" variant="primary" onClick={() => setOcrSlot(disk.slot)}>
-                    카메라로 읽기
+                    디스크 읽기
                   </Button>
                   <span className="small muted">부옵션 {disk.substats.length}줄</span>
                 </div>
@@ -833,7 +842,7 @@ export default function PresetTab({
       </Card>
 
       <Card
-        title="현재 총스탯"
+        title="현재 총 스탯"
         subtitle="입력값으로 계산한 값입니다."
         right={
           <div className="row">
@@ -870,7 +879,7 @@ export default function PresetTab({
           <Stat label="피해 증가" value={`${NUM(total.offense.dmgPct, 1)}%`} />
           {total.base.sheerDmg > 0 ? (
             <Stat
-              label="절단 피해"
+              label="절상 피해"
               value={`${NUM(total.base.sheerDmg + total.offense.lacerationPct, 1)}%`}
             />
           ) : null}
@@ -932,7 +941,7 @@ export default function PresetTab({
           <div><b>마을</b> — 기초에 조건 없이 항상 적용되는 효과를 더한 값입니다. 엔진·디스크·세트와 코어 스킬 F단계가 여기에 들어갑니다.</div>
           <div><b>실제</b> — 마을 값에 조건부 효과(스택·발동 조건)를 최대로 적용한 전투 값입니다.</div>
           <div>퍼센트 증가는 기초값을 기준으로 계산합니다. 게임 표시 방식과 달라 조금의 오차가 있을 수 있습니다.</div>
-          <div>스탯으로 표시되는 패시브·엔진·세트 효과만 반영합니다. 전용 게이지, 추가 공격, 별도 조건이 있는 메커니즘은 총스탯 숫자에 넣지 않습니다.</div>
+          <div>스탯으로 표시되는 패시브·엔진·세트 효과만 반영합니다. 전용 게이지, 추가 공격, 별도 조건이 있는 메커니즘은 총 스탯 숫자에 넣지 않습니다.</div>
         </div>
       </Card>
       </>
@@ -973,7 +982,7 @@ export default function PresetTab({
         onSaveMyDisk={(disk, extra) => {
           // 마이 디스크와 같은 규칙을 쓴다. 세트 필수, 중복이면 기존 항목을 쓴다.
           const list = [...account.myDisks];
-          const result = saveMyDisk(list, disk, { name: extra.name, values: extra.values, source: 'camera' });
+          const result = saveMyDisk(list, disk, { name: extra.name, values: extra.values, source: extra.source ?? 'camera' });
           if (!result.ok) {
             toast.show(result.error, 'warn');
             return null;
@@ -1015,7 +1024,7 @@ export default function PresetTab({
                   onNavigate?.('compare', { draft: true });
                 }}
               >
-                디스크 비교 해보기
+                피해 비교 해보기
               </Button>
             ) : null}
             <Button variant="ghost" onClick={() => setSaveOpen(false)}>
@@ -1058,8 +1067,8 @@ export default function PresetTab({
               onChange={(e) => setSaveToMyDisks(e.target.checked)}
             />
             <span>
-              <b>마이디스크에도 저장하기</b>
-              <small>세트를 고른 디스크만 마이디스크에 담습니다. 기본값은 꺼짐입니다.</small>
+              <b>마이 디스크에도 저장하기</b>
+              <small>세트를 고른 디스크만 마이 디스크에 담습니다. 기본값은 꺼짐입니다.</small>
             </span>
           </label>
         </div>

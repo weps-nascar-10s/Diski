@@ -12,29 +12,33 @@ import { normalizeDisk } from '../lib/build';
 import { GOAL_MODE_LABEL, type Account } from '../lib/account';
 import { saveMyDisk as saveMyDiskToList } from '../lib/myDisks';
 import { useToast } from '../lib/toast';
+import { detectPlatform, supportsScreenShare } from '../lib/menuMode';
 import type { DiskState, SubstatId } from '../lib/types';
 
 /** 마지막 강화 판단은 앱을 닫아도 남긴다. */
 const ENHANCE_LAST_KEY = 'diski.enhanceLast.v1';
 
-const isNativePlatform =
-  typeof window !== 'undefined' && !!(window as any).Capacitor?.isNativePlatform?.();
+type ReadSource = 'camera' | 'screen';
 
-function readLastEnhance(): { disk: DiskState; below15: boolean } | null {
+function readLastEnhance(): { disk: DiskState; below15: boolean; source: ReadSource } | null {
   try {
     const raw = localStorage.getItem(ENHANCE_LAST_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.disk || typeof parsed.disk !== 'object') return null;
-    return { disk: parsed.disk as DiskState, below15: Boolean(parsed.below15) };
+    return {
+      disk: parsed.disk as DiskState,
+      below15: Boolean(parsed.below15),
+      source: parsed.source === 'screen' ? 'screen' : 'camera',
+    };
   } catch {
     return null;
   }
 }
 
-function writeLastEnhance(disk: DiskState, below15: boolean): void {
+function writeLastEnhance(disk: DiskState, below15: boolean, source: ReadSource): void {
   try {
-    localStorage.setItem(ENHANCE_LAST_KEY, JSON.stringify({ disk, below15 }));
+    localStorage.setItem(ENHANCE_LAST_KEY, JSON.stringify({ disk, below15, source }));
   } catch {
     // 저장이 막힌 환경에서는 이번 화면에서만 동작한다.
   }
@@ -145,29 +149,32 @@ export default function DiskEnhanceTab({
   onChange: (next: Partial<Account>) => void;
 }) {
   const toast = useToast();
+  const platform = detectPlatform();
+  const isNative = platform === 'native';
+  const canScreenShare = supportsScreenShare(platform);
+  const defaultStartMethod: StartMethod | undefined = canScreenShare ? 'screen' : undefined;
   const [ocrOpen, setOcrOpen] = useState(false);
   // 읽을 번호는 OCR이 디스크 이름 옆 [1]에서 읽는다. 여기 값은 읽지 못했을 때만 쓴다.
   const slot = 1;
   const [autoScan, setAutoScan] = useState(true);
   const [tutorialOpen, setTutorialOpen] = useState(false);
-  // 강화확률에서도 처음부터 선택 화면을 보여 준다. 카메라가 사진 파일 뒤에 숨지 않게 한다.
-  const [startMethod, setStartMethod] = useState<StartMethod | undefined>(
-    isNativePlatform ? undefined : 'screen',
-  );
+  // 화면 공유를 쓸 수 없으면 카메라·파일 선택 화면부터 보여 준다.
+  const [startMethod, setStartMethod] = useState<StartMethod | undefined>(defaultStartMethod);
   const remembered = useState(readLastEnhance)[0];
   const [lastDisk, setLastDisk] = useState<DiskState | null>(remembered?.disk ?? null);
+  const [lastSource, setLastSource] = useState<ReadSource>(remembered?.source ?? 'camera');
   const [sawBelow15, setSawBelow15] = useState(remembered?.below15 ?? false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const saveMyDisk = (
     disk: DiskState,
-    extra: { name: string | null; values?: Partial<Record<SubstatId, number>> },
+    extra: { name: string | null; values?: Partial<Record<SubstatId, number>>; source?: ReadSource },
   ): string | null => {
     const list = [...account.myDisks];
     const result = saveMyDiskToList(list, disk, {
       name: extra.name,
       values: extra.values,
-      source: 'screen',
+      source: extra.source ?? 'camera',
     });
     if (!result.ok) return null;
     if (result.duplicate) {
@@ -184,6 +191,7 @@ export default function DiskEnhanceTab({
     setSawBelow15(false);
     setSaveNotice(null);
     setLastDisk(null);
+    setLastSource('camera');
     if (method === 'camera' || method === 'screen') setAutoScan(true);
     setOcrOpen(true);
   };
@@ -196,7 +204,7 @@ export default function DiskEnhanceTab({
     if (!lastDisk) return;
     const name = DISC_SET_EFFECTS.find((s) => s.id === lastDisk.setId)?.name ?? null;
     const list = [...account.myDisks];
-    const result = saveMyDiskToList(list, lastDisk, { name, source: 'screen' });
+    const result = saveMyDiskToList(list, lastDisk, { name, source: lastSource });
     if (!result.ok) {
       toast.show(result.error, 'warn');
       setSaveNotice(result.error);
@@ -215,24 +223,28 @@ export default function DiskEnhanceTab({
   return (
     <div className="stack">
       <div className="hint-box" style={{ margin: 0 }}>
-        {isNativePlatform ? (
+        {isNative ? (
           <>
-            <b>APK에서는 사용이 어려울 수 있습니다.</b> · 화면 공유가 지원되지 않아 사진·파일로 읽어야 합니다.
+            <b>APK에서는 카메라·사진·파일로 읽습니다.</b> · 화면 공유는 지원하지 않습니다.
+          </>
+        ) : canScreenShare ? (
+          <>
+            <b>권장 환경: 컴퓨터 exe 또는 웹</b> · 강화 확률은 화면 공유로 빠르게 읽습니다.
           </>
         ) : (
           <>
-            <b>권장 환경: 컴퓨터 exe 또는 웹</b> · 강화 확률은 화면 공유로 빠르게 읽습니다.
+            <b>이 브라우저에서는 화면 공유를 지원하지 않습니다.</b> · 카메라·사진·파일로 읽습니다.
           </>
         )}
       </div>
       <Card title="디스크 읽기" subtitle="디스크 상세를 비추고 읽기를 누르세요.">
-        <Button variant="primary" onClick={() => openRead(isNativePlatform ? undefined : 'screen')}>
-          {isNativePlatform ? '읽기 시작' : '화면 공유로 읽기'}
+        <Button variant="primary" onClick={() => openRead(defaultStartMethod)}>
+          {canScreenShare ? '화면 공유로 읽기' : '디스크 읽기'}
         </Button>
         <p className="field-hint" style={{ margin: 0 }}>
-          {isNativePlatform
-            ? '사진이나 스크린샷을 고르면 읽습니다.'
-            : '화면 공유로 빠르게 읽습니다. 카메라와 사진은 이 화면에서 쓰지 않습니다.'}
+          {canScreenShare
+            ? '화면 공유로 빠르게 읽습니다. 카메라와 사진은 이 화면에서 쓰지 않습니다.'
+            : '카메라로 비추거나 사진·스크린샷을 고르면 읽습니다.'}
         </p>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <TutorialButton label="강화 확률 읽는 법" onClick={() => setTutorialOpen(true)} />
@@ -274,15 +286,17 @@ export default function DiskEnhanceTab({
         showAutoScan
         levelChangeOnly
         mainStatOnly
-        methods={isNativePlatform ? ['camera', 'file'] : ['screen']}
+        methods={canScreenShare ? ['screen'] : ['camera', 'file']}
         autoScan={autoScan}
         onAutoScanChange={setAutoScan}
         onClose={() => setOcrOpen(false)}
         onRecognition={handleRecognition}
-        onApply={(disk) => {
+        onApply={(disk, extra) => {
+          const source = extra.source ?? 'camera';
           if (disk.level < 15) setSawBelow15(true);
           setLastDisk(disk);
-          writeLastEnhance(disk, disk.level < 15 || sawBelow15);
+          setLastSource(source);
+          writeLastEnhance(disk, disk.level < 15 || sawBelow15, source);
           setSaveNotice(null);
           setOcrOpen(false);
         }}
@@ -300,8 +314,12 @@ export default function DiskEnhanceTab({
         title="강화 확률 읽는 법"
         image="/tutorial/enhance-1.jpg"
         steps={[
-          '강화도우미 탭에서 디스크 읽기를 누릅니다.',
-          'APK에서는 사진·파일로, EXE/웹에서는 화면 공유로 읽습니다.',
+          '강화 확률 탭에서 디스크 읽기를 누릅니다.',
+          isNative
+            ? 'APK에서는 카메라·사진·파일로 읽습니다.'
+            : canScreenShare
+              ? 'EXE/PC 웹에서는 화면 공유로 읽습니다.'
+              : '이 브라우저에서는 카메라·사진·파일로 읽습니다.',
           '읽은 디스크로 다음 강화 결과와 명중 확률을 확인합니다.',
           '레벨이 오르면 자동 인식으로 새 부옵션을 바로 확인할 수 있습니다.',
         ]}

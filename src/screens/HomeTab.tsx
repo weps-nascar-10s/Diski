@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { ComponentType } from 'react';
 import { Button } from '../components/ui';
 import type { Account } from '../lib/account';
+import { detectPlatform, supportsScreenShare } from '../lib/menuMode';
 import {
   PresetIcon,
   MyDiskIcon,
@@ -46,6 +47,8 @@ export default function HomeTab({
   onChange: (patch: Partial<Account>) => void;
   onNavigate: (tab: HomeTabId) => void;
 }) {
+  const isNative = detectPlatform() === 'native';
+  const canScreenShare = supportsScreenShare();
   const [onboarded, setOnboarded] = useState<boolean>(() => {
     try {
       return localStorage.getItem(ONBOARD_KEY) === '1';
@@ -81,7 +84,7 @@ export default function HomeTab({
             <ol className="onboarding-steps">
               <li>
                 <b>1. 디스크 읽기</b>
-                <span>카메라·화면 공유·이미지로 디스크 값을 채웁니다.</span>
+                <span>{canScreenShare ? '카메라·이미지·화면 공유로 디스크 값을 채웁니다.' : '카메라·이미지로 디스크 값을 채웁니다.'}</span>
               </li>
               <li>
                 <b>2. 프리셋 저장</b>
@@ -138,7 +141,7 @@ export default function HomeTab({
         <div className="hub-stats">
           <button type="button" className="hub-stat" onClick={() => onNavigate('disks')}>
             <b>{account.myDisks.length}</b>
-            <span>내 디스크</span>
+            <span>마이 디스크</span>
           </button>
           <button type="button" className="hub-stat" onClick={() => onNavigate('preset')}>
             <b>{account.presets.length}</b>

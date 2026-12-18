@@ -12,11 +12,6 @@ export interface MenuModeOption {
 export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
   native: [
     {
-      value: 'topbar',
-      label: '커스텀',
-      hint: '머리글 아래 탭을 직접 고릅니다. +로 탭을 더하고, x로 탭을 뺍니다.',
-    },
-    {
       value: 'bottom',
       label: '하단 탭 + 더보기',
       hint: '아래에 주요 탭 5개를 두고, 나머지 메뉴는 더보기로 엽니다.',
@@ -35,8 +30,8 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
   electron: [
     {
       value: 'topbar',
-      label: '커스텀',
-      hint: '머리글 아래 탭을 직접 고릅니다. +로 탭을 더하고, x로 탭을 뺍니다.',
+      label: '위쪽 탭 바',
+      hint: '머리글 아래 탭을 직접 고릅니다. +로 탭을 더하고, ×로 탭을 닫습니다.',
     },
     {
       value: 'sidebar',
@@ -52,8 +47,8 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
     },
     {
       value: 'topbar',
-      label: '커스텀',
-      hint: '머리글 아래 탭을 직접 고릅니다. +로 탭을 더하고, x로 탭을 뺍니다.',
+      label: '위쪽 탭 바',
+      hint: '머리글 아래 탭을 직접 고릅니다. +로 탭을 더하고, ×로 탭을 닫습니다.',
     },
     {
       value: 'hover',
@@ -69,7 +64,7 @@ export const MENU_MODE_OPTIONS: Record<Platform, MenuModeOption[]> = {
 };
 
 export const DEFAULT_MENU_MODE: Record<Platform, MenuMode> = {
-  native: 'topbar',
+  native: 'bottom',
   electron: 'topbar',
   web: 'topbar',
 };
@@ -101,8 +96,19 @@ export function isNonPcBrowser(): boolean {
   return false;
 }
 
+/** 화면 공유를 쓸 수 있는지 본다. APK는 화면 공유를 지원하지 않는다. */
+export function supportsScreenShare(platform: Platform = detectPlatform()): boolean {
+  if (platform === 'native') return false;
+  if (platform === 'electron') return true;
+  return (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.mediaDevices?.getDisplayMedia === 'function'
+  );
+}
+
 /** 저장값이 없을 때 쓰는 기본 메뉴 방식. PC가 아닌 웹은 다이얼이다. */
 export function defaultMenuMode(platform: Platform): MenuMode {
+  if (platform === 'web' && isNonPcBrowser()) return 'dial';
   return DEFAULT_MENU_MODE[platform];
 }
 

@@ -17,6 +17,8 @@ export interface NanokaEngineBase {
   baseStat?: 'atk' | 'def';
   secondary: NanokaEngineSecondary;
   randRate: number;
+  /** 아직 출시되지 않은 베타 엔진. 수치와 패시브가 바뀔 수 있다. */
+  beta?: boolean;
 }
 
 export function applyEngineToBase(base: BaseStats, engine: NanokaEngineBase): BaseStats {

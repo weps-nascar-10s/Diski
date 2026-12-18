@@ -142,7 +142,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   ],
   'billy': [],
   'claret': [
-    { name: '절단 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['단조'] }, { type: 'attribute' }] }, value: 15, stats: ['universal'], roles: ['단조'], effects: { lacerationPct: 25 }, note: 'Bloodline Legacy · Remnant Edge' },
+    { name: '절상 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['단조'] }, { type: 'attribute' }] }, value: 15, stats: ['universal'], roles: ['단조'], effects: { lacerationPct: 25 }, note: 'Bloodline Legacy · Remnant Edge' },
   ],
   'corin': [],
   'ellen': [],
@@ -210,7 +210,7 @@ export const PARTY_BUFFS: Record<string, PartyBuff[]> = {
   'sigrid': [],
   'soldier-11': [],
   'sunbringer': [
-    { name: '절단 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['방어'] }, { type: 'roles', roles: ['단조'] }] }, value: 15, stats: ['universal'], roles: ['단조'], effects: { lacerationPct: 25 }, note: 'Mark of a Leader · All Wishes United' },
+    { name: '절상 피해 +25%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['격파'] }, { type: 'roles', roles: ['방어'] }, { type: 'roles', roles: ['단조'] }] }, value: 15, stats: ['universal'], roles: ['단조'], effects: { lacerationPct: 25 }, note: 'Mark of a Leader · All Wishes United' },
   ],
   'vivian': [
     { name: '침식/혼돈 피해 +12%', kind: 'additional', gate: { type: 'or', gates: [{ type: 'roles', roles: ['이상'] }, { type: 'attribute' }] }, value: 8, stats: ['anomaly'], elements: ['에테르'], mods: { anomalyDmgMultPct: 12 }, note: '추가 능력: 침식 피해와 침식 디스오더 피해 한정' },

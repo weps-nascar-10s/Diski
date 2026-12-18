@@ -160,7 +160,7 @@ export const ETHEREAL_INFO: BossInfo[] = [
   },
   {
     id: '69048201',
-    name: '통합·정체된 이변',
+    name: '융합·정체된 이변',
     hp: 588216213,
     atk: 4108,
     defense: 952,
@@ -171,7 +171,7 @@ export const ETHEREAL_INFO: BossInfo[] = [
   },
   {
     id: '69049201',
-    name: '재구성·혈색 청소부',
+    name: '레플리카·피의 청소부',
     hp: 830605404,
     atk: 3708,
     defense: 476,
@@ -215,7 +215,7 @@ export const ETHEREAL_INFO: BossInfo[] = [
   },
   {
     id: '69042201',
-    name: '통합·기르타블리르',
+    name: '융합·기르타블리르',
     hp: 479636518,
     atk: 4108,
     defense: 952,
@@ -226,7 +226,7 @@ export const ETHEREAL_INFO: BossInfo[] = [
   },
   {
     id: '69051201',
-    name: '통합·쿠사리쿠',
+    name: '융합·쿠사리쿠',
     hp: 613956869,
     atk: 4108,
     defense: 952,
@@ -237,7 +237,7 @@ export const ETHEREAL_INFO: BossInfo[] = [
   },
   {
     id: '69045201',
-    name: '통합·파에톤',
+    name: '융합·태양의 잔불·파에톤',
     hp: 360736662,
     atk: 4108,
     defense: 952,

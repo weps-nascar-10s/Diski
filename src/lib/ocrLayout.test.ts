@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cropPixels, formatCropPx, getOcrSplit, parseCropPx, setOcrSplit } from './ocrLayout';
+import { cropPixels, expandCropBox, formatCropPx, getOcrSplit, parseCropPx, setOcrSplit } from './ocrLayout';
 
 describe('cropPixels', () => {
   it('화면이 커져도 같은 비율 위치를 자른다', () => {
@@ -18,6 +18,27 @@ describe('cropPixels', () => {
     expect(box.sx + box.sw).toBeLessThanOrEqual(1000);
     expect(box.sy + box.sh).toBeLessThanOrEqual(500);
     expect(box.sw).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('expandCropBox', () => {
+  it('영역을 사방으로 넓히고 화면 밖으로 나가지 않는다', () => {
+    const box = expandCropBox({ x: 0.1, y: 0.2, w: 0.2, h: 0.1 }, 0.35, 0.3);
+    expect(box.x).toBeLessThan(0.1);
+    expect(box.y).toBeLessThan(0.2);
+    expect(box.x + box.w).toBeGreaterThan(0.3);
+    expect(box.y + box.h).toBeGreaterThan(0.3);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.w).toBeLessThanOrEqual(1);
+    expect(box.y + box.h).toBeLessThanOrEqual(1);
+  });
+
+  it('화면 가장자리 영역은 안쪽으로만 넓힌다', () => {
+    const box = expandCropBox({ x: 0, y: 0, w: 0.1, h: 0.1 });
+    expect(box.x).toBe(0);
+    expect(box.y).toBe(0);
+    expect(box.x + box.w).toBeGreaterThan(0.1);
   });
 });
 

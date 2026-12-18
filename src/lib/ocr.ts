@@ -1,6 +1,8 @@
-import { MAIN_STAT_LABEL, SUBSTATS, substatLabel } from './defs';
+import { MAIN_STAT_LABEL, SLOT_MAIN_STATS, SUBSTATS, substatLabel } from './defs';
 import { MAIN_STAT_MAX } from './damageImport';
 import { STAT_RULES, validationStatusForValue } from './validation/statRules';
+import { OCR_FUZZY_THRESHOLD, ocrSimilarity } from './ocrCorrect';
+import { lookupOcrCorrection, type OcrCorrectionKind } from './ocrCorrections';
 import type { BaseStats, MainStatId, SubstatId } from './types';
 
 export interface ParsedRow {
@@ -33,7 +35,7 @@ const norm = (s: string) =>
     .replace(/[：]/g, ':')
     .replace(/[–—]/g, '-')
     .replace(/\s+/g, '')
-    .replace(/[·:：\-_/\\|()[\]{}%]/g, '')
+    .replace(/[·:：\-_/\\|()[\]{}%+]/g, '')
     .toLowerCase();
 
 const CONFUSIONS: [RegExp, string][] = [
@@ -45,12 +47,15 @@ const CONFUSIONS: [RegExp, string][] = [
   [/(\d)\s*[lI](?![A-Za-z])/g, '$11'],
   [/[ㅣ丨]/g, '1'],
   [/[ㅇ]/g, '0'],
-  // 자주 틀리는 숫자: 8↔0, 7↔1, 5↔S, 2↔Z, 6↔G, 9↔4.
+  // 자주 틀리는 숫자: 8↔B, 2↔Z, 6↔G, 5↔S, 9↔g/q.
   [/[Bb](?=\d)/g, '8'],
+  [/(\d)\s*[Bb](?![A-Za-z])/g, '$18'],
   [/[Zz](?=\d)/g, '2'],
+  [/(\d)\s*[Zz](?![A-Za-z])/g, '$12'],
   [/[Gg](?=\d)/g, '6'],
+  [/(\d)\s*G(?![A-Za-z])/g, '$16'],
   [/[Ss](?=\d)/g, '5'],
-  [/[gq]/g, '9'],
+  [/(\d)\s*[gq](?![A-Za-z])/g, '$19'],
   // % 기호 오인식
   [/[％%]/g, '%'],
   [/[&]/g, '%'],
@@ -155,58 +160,96 @@ const ALIASES: Alias[] = [
   ...MAIN_ALIASES.map((m) => ({ id: m.id, keys: m.keys, percentHint: m.percentHint ?? null, isSub: false })),
 ];
 
-function editDistance(a: string, b: string): number {
-  if (a === b) return 0;
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i += 1) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j += 1) {
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-    prev = cur;
-  }
-  return prev[b.length];
-}
-
-function similarity(a: string, b: string): number {
-  const n = Math.max(a.length, b.length);
-  if (!n) return 0;
-  return 1 - editDistance(a, b) / n;
-}
-
-interface NameMatch {
+export interface NameMatch {
   id: SubstatId | MainStatId;
   score: number;
   percentHint: boolean | null;
   isSub: boolean;
+  /** OCR이 잘못 읽은 이름을 표준 이름으로 보정했을 때의 읽은 글자. */
+  correctedFrom?: string;
+  /** 보정 전 자모 유사도(0~1). */
+  similarity?: number;
 }
 
+export interface NameMatchOptions {
+  /** 'main'은 주옵션 이름, 'sub'는 부옵션 이름만 후보로 본다. */
+  kind?: 'main' | 'sub' | 'any';
+  /** 슬롯을 알면 그 슬롯에 나올 수 있는 주옵션 이름만 후보로 본다. */
+  slot?: number | null;
+}
+
+/** '공격력%'/'공격력'처럼 이름이 같은 %·고정 쌍. */
+export type PctFlatId = 'atkPct' | 'atkFlat' | 'hpPct' | 'hpFlat' | 'defPct' | 'defFlat';
+export const PCT_FLAT_PAIRS: [PctFlatId, PctFlatId][] = [
+  ['atkPct', 'atkFlat'],
+  ['hpPct', 'hpFlat'],
+  ['defPct', 'defFlat'],
+];
+
 /** 숫자·단위를 제거한 텍스트 부분으로 옵션명을 찾는다. */
-export function matchName(line: string): NameMatch | null {
+export function matchName(line: string, opts: NameMatchOptions = {}): NameMatch | null {
   const hasPercent = /[%％]|퍼센트/.test(line);
   const raw = norm(line.replace(/[\d.,%]/g, ''));
   if (!raw) return null;
   // 줄에서 수치를 뽑아, 공격력%/공격력처럼 이름이 같은 쌍을 값으로 구분한다.
   const valueMatch = line.match(/(-?\d+(?:[.,]\d+)?)/);
   const lineValue = valueMatch ? Number(valueMatch[1].replace(',', '.')) : NaN;
+  const kind = opts.kind ?? 'any';
+  const slotAllowed = kind === 'main' && opts.slot != null ? SLOT_MAIN_STATS[opts.slot] ?? [] : [];
+  const aliasAllowed = (a: Alias): boolean => {
+    if (kind === 'any') return true;
+    if (kind === 'sub') return a.isSub;
+    const id = a.id as MainStatId;
+    // 주옵션으로 나올 수 있는 옵션만 후보로 둔다(관통 수치 등은 제외).
+    if ((MAIN_STAT_MAX[id] ?? 0) <= 0) return false;
+    if (slotAllowed.length === 0) return true;
+    if (slotAllowed.includes(id)) return true;
+    // '공격력'처럼 %가 빠진 이름은 짝(% 옵션)이 슬롯에 허용되면 남긴다. 나중에 수치로 구분한다.
+    const pair = PCT_FLAT_PAIRS.find((p) => p.includes(id as PctFlatId));
+    return pair ? pair.some((p) => slotAllowed.includes(p)) : false;
+  };
+  // 사용자가 이전에 고친 같은 오인식 글자가 있으면 표준 이름보다 먼저 적용한다.
+  const learnedKinds: OcrCorrectionKind[] =
+    kind === 'main' ? ['mainName'] : kind === 'sub' ? ['subName'] : ['subName', 'mainName'];
+  for (const learnedKind of learnedKinds) {
+    const learned = lookupOcrCorrection(learnedKind, raw);
+    if (!learned) continue;
+    const alias = ALIASES.find((a) => a.id === learned && aliasAllowed(a));
+    if (alias) {
+      return {
+        id: alias.id,
+        score: 0.99,
+        percentHint: alias.percentHint ?? null,
+        isSub: alias.isSub,
+        correctedFrom: raw,
+        similarity: 1,
+      };
+    }
+  }
   let best: NameMatch | null = null;
   for (const a of ALIASES) {
+    if (!aliasAllowed(a)) continue;
     for (const key of a.keys) {
       const k = norm(key);
       if (!k) continue;
       let score = 0;
+      let similarity = 0;
+      let corrected = false;
       if (raw === k) score = 1;
       // 2글자 이하 이름은 정확히 일치할 때만 인정한다. 세트 이름 속 '불', '얼음' 같은
       // 글자가 옵션명으로 잡히면 이름/수치 짝이 밀리기 때문이다.
       else if (k.length >= 3 && raw.includes(k)) score = 0.97;
       else {
-        // 부분 문자열 비교(OCR로 앞뒤가 잘린 경우 포함)
-        const ratio = similarity(raw, k);
-        if (ratio >= 0.72) score = ratio * 0.9;
+        // 자모 단위 비교: '치묭타학률' → '치명타확률', '공갹력' → '공격력'.
+        if (raw.length >= 3 && k.length >= 2) {
+          similarity = ocrSimilarity(raw, k);
+          if (similarity >= OCR_FUZZY_THRESHOLD) {
+            score = similarity * 0.92;
+            corrected = similarity < 0.999;
+          }
+        }
         // OCR이 이름 뒤를 잘라 먹은 경우만 허용한다(예: '치명타' → '치명타 확률').
-        else if (raw.length >= 3 && k.startsWith(raw)) score = 0.6;
+        if (score === 0 && raw.length >= 3 && k.startsWith(raw)) score = 0.6;
       }
       // '공격력%'와 '공격력'처럼 정규화 후 같은 이름은 단위(%) 유무로 구분한다.
       if (score > 0) {
@@ -215,23 +258,34 @@ export function matchName(line: string): NameMatch | null {
       }
       if (score > 0 && (!best || score > best.score)) {
         best = { id: a.id, score, percentHint: a.percentHint, isSub: a.isSub };
+        if (corrected) {
+          best.correctedFrom = raw;
+          best.similarity = similarity;
+        }
       }
     }
   }
   if (!best || best.score < 0.6) return null;
 
-  // 공격력%/공격력처럼 이름이 같고 %가 빠진 경우, 값으로 구분한다.
+  // 주옵션은 슬롯이 정해져 있으므로 '공격력'처럼 %가 빠진 이름도 슬롯에 맞춘다.
+  const bestId = best.id as MainStatId;
+  if (kind === 'main' && slotAllowed.length > 0 && !slotAllowed.includes(bestId)) {
+    const pair = PCT_FLAT_PAIRS.find((p) => p.includes(bestId as PctFlatId));
+    if (pair) {
+      const other = pair[0] === bestId ? pair[1] : pair[0];
+      if (slotAllowed.includes(other)) {
+        best = { ...best, id: other, percentHint: other === pair[0] ? true : null };
+      }
+    }
+  }
+
+  // 부옵션 '공격력%'/'공격력'은 이름이 같고 %가 빠질 수 있어 값으로 구분한다.
   // OCR이 %를 놓치면 flat(공격력)이 기본으로 선택되는데, 값이 percent 롤 값이면
   // percent(공격력%)로 바로잡는다. 반대도 마찬가지.
   // 단, 앞자리가 빠진 숫자(0012)는 값이 우연히 percent 롤과 맞아도 믿지 않는다.
-  const valueHasLeadingZero = valueMatch != null && /^0\d/.test(valueMatch[1].replace(/[.,]/g, ''));
-  if (!Number.isNaN(lineValue) && lineValue > 0 && !valueHasLeadingZero) {
-    const pctFlatPairs: [SubstatId, SubstatId][] = [
-      ['atkPct', 'atkFlat'],
-      ['hpPct', 'hpFlat'],
-      ['defPct', 'defFlat'],
-    ];
-    for (const [pctId, flatId] of pctFlatPairs) {
+  const valueHasLeadingZero = valueMatch != null && /^0\d/.test(valueMatch[1]);
+  if (kind !== 'main' && !Number.isNaN(lineValue) && lineValue > 0 && !valueHasLeadingZero) {
+    for (const [pctId, flatId] of PCT_FLAT_PAIRS) {
       if (best.id !== pctId && best.id !== flatId) continue;
       const pctRule = STAT_RULES[pctId];
       const flatRule = STAT_RULES[flatId];
@@ -271,7 +325,7 @@ function parseNumber(line: string): NumberInfo | null {
   if (!Number.isFinite(value)) return null;
   const hasPercent = Boolean(m[2]);
   // 소수('0.5')가 아니라 정수 앞에 0이 더 붙은 경우만 표시한다.
-  const leadingZero = /^0\d/.test(raw.replace(/[.,]/g, ''));
+  const leadingZero = /^0\d/.test(raw);
   return { value, hasPercent, corrected: false, leadingZero };
 }
 
@@ -471,6 +525,12 @@ export function parseOcrText(
     if (statId === 'penFlat' && num.hasPercent) alternatives.push({ statId: 'penRate', value: finalValue, label: '관통률', confidence: 0.6 });
 
     const reasons: string[] = [];
+    if (name.correctedFrom) {
+      const correctedLabel = labelOf(statId);
+      if (name.correctedFrom !== norm(correctedLabel)) {
+        reasons.push(`이름 보정: '${name.correctedFrom}' → ${correctedLabel}`);
+      }
+    }
     if (type.reason) reasons.push(type.reason);
     if (num.leadingZero) reasons.push('앞자리 숫자를 놓쳤을 수 있습니다 — 값을 확인하세요');
     if (decimalFixed) reasons.push('소수점 위치를 보정했습니다');
@@ -767,7 +827,7 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
 }
 
 export const OCR_PROVIDER_NOTE =
-  '이미지/카메라 인식은 주 엔진 PaddleOCR(한국어 모델)로 먼저 읽고, 값이 불확실하거나 빠졌을 때 보조 엔진 Tesseract로 한 번 더 확인합니다. 디스크 이미지는 기기 밖으로 보내지 않습니다. 텍스트 붙여넣기 분석은 항상 동작합니다.';
+  '이미지/카메라 인식은 이름은 PaddleOCR(한국어 모델), 숫자는 Tesseract로 나눠 읽습니다. PaddleOCR이 읽은 이름은 디스크 세트·옵션 이름 목록과 자모 유사도로 보정하고(예: 치묭타학률 → 치명타 확률, 딱따구리 일렉뜨로 → 딱따구리 일렉트로), Tesseract가 읽은 숫자는 실제로 나올 수 있는 값(번호 1~6, 레벨 0/3/6/9/12/15, 레벨별 주옵션 수치, 부옵션 1~6롤 수치)에 맞춰 보정합니다. 정밀 읽기에서는 한글 Tesseract로 불확실한 이름을 한 번 더 확인합니다. 디스크 이미지는 기기 밖으로 보내지 않습니다. 텍스트 붙여넣기 분석은 항상 동작합니다.';
 
 
 /** 캐릭터 스펙 화면 OCR 텍스트에서 기본 수치를 읽는다. */

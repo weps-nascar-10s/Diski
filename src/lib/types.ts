@@ -52,7 +52,7 @@ export interface BaseStats {
   penFlat: number;
   /** 구버전 호환: 화면에서 입력받지 않는다. */
   enemyDef: number;
-  /** 단조 전용: 기본 절단 피해(%). 기본값 150. */
+  /** 단조 전용: 기본 절상 피해(%). 기본값 150. */
   sheerDmg: number;
   /** 명파 전용: 관입력. 최종 스탯에서 자동 계산한다. */
   impulsePower: number;

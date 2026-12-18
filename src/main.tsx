@@ -11,10 +11,22 @@ const platform =
   'web';
 document.documentElement.dataset.platform = platform;
 
-if ('serviceWorker' in navigator) {
+if (platform === 'web' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   });
+} else if ('serviceWorker' in navigator) {
+  // APK·EXE는 앱 파일을 직접 읽는다. 이전 버전이 남긴 서비스 워커 캐시를 지운다.
+  void navigator.serviceWorker
+    .getRegistrations?.()
+    .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
+    .catch(() => undefined);
+  if (typeof caches !== 'undefined') {
+    void caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('diski-')).map((key) => caches.delete(key))))
+      .catch(() => undefined);
+  }
 }
 
 createRoot(document.getElementById('root')!).render(

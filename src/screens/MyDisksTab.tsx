@@ -11,6 +11,7 @@ import { normalizeDisk } from '../lib/build';
 import { useToast } from '../lib/toast';
 import { myDiskIssue, removeMyDisk, saveMyDisk, updateMyDisk } from '../lib/myDisks';
 import { getDiscSetImage } from '../lib/images';
+import { detectPlatform, supportsScreenShare } from '../lib/menuMode';
 import { type Account, type MyDisk } from '../lib/account';
 import type { DiskState } from '../lib/types';
 
@@ -41,6 +42,8 @@ export default function MyDisksTab({
   onNavigate?: (tab: 'compare' | 'preset', diskId?: string) => void;
 }) {
   const toast = useToast();
+  const isNative = detectPlatform() === 'native';
+  const canScreenShare = supportsScreenShare();
   const [ocrOpen, setOcrOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualDisk, setManualDisk] = useState<DiskState>(() => ({ ...normalizeDisk(undefined, 1), level: 15 }));
@@ -107,13 +110,13 @@ export default function MyDisksTab({
   /** OCR 창에서 등록할 때 쓰는 저장 함수. 중복이면 알려 준다. */
   const saveDiskFromOcr = (
     disk: DiskState,
-    extra: { name: string | null; values?: Partial<Record<string, number>> },
+    extra: { name: string | null; values?: Partial<Record<string, number>>; source?: MyDisk['source'] },
   ): string | null => {
     const list = [...account.myDisks];
     const result = saveMyDisk(list, disk, {
       name: extra.name,
       values: extra.values as MyDisk['values'],
-      source: 'screen',
+      source: extra.source ?? 'camera',
     });
     if (!result.ok) {
       toast.show(result.error, 'warn');
@@ -234,7 +237,7 @@ export default function MyDisksTab({
               디스크 설정하기
             </Button>
             <Button size="sm" variant="primary" onClick={() => setOcrOpen(true)}>
-              등록
+              디스크 읽기
             </Button>
           </div>
         }
@@ -333,9 +336,16 @@ export default function MyDisksTab({
           ) : null}
 
           {account.myDisks.length === 0 ? (
-            <EmptyState title="아직 디스크가 없습니다." text="카메라·화면·이미지로 읽거나, 직접 설정해 등록하세요.">
+            <EmptyState
+              title="아직 디스크가 없습니다."
+              text={
+                canScreenShare
+                  ? '카메라·이미지·화면 공유로 읽거나, 직접 설정해 등록하세요.'
+                  : '카메라·이미지로 읽거나, 직접 설정해 등록하세요.'
+              }
+            >
               <Button variant="primary" onClick={() => setOcrOpen(true)}>
-                첫 디스크 등록
+                첫 디스크 읽기
               </Button>
               <Button variant="ghost" onClick={openManual}>
                 직접 설정
@@ -478,7 +488,7 @@ export default function MyDisksTab({
         showAutoScan={false}
         accuracyMode
         myDiskActions
-        onSaveMyDisk={(disk, extra) => saveDiskFromOcr(disk, { name: extra.name, values: extra.values })}
+        onSaveMyDisk={(disk, extra) => saveDiskFromOcr(disk, { name: extra.name, values: extra.values, source: extra.source })}
         onGoCompare={(diskId) => onNavigate?.('compare', diskId)}
         onNextDisk={() => setOcrOpen(true)}
       />

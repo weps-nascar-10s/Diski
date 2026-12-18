@@ -387,7 +387,7 @@ describe('total stats engine', () => {
     const s = computeTotalStats(p);
     expect(s.base.sheerDmg).toBe(150);
     expect(s.offense.lacerationPct).toBe(25);
-    expect(s.lines.find((l) => l.label === '절단 피해')?.value).toBe(175);
+    expect(s.lines.find((l) => l.label === '절상 피해')?.value).toBe(175);
 
     const noAdditional = computeTotalStats(presetFor('sunbringer', '요원', '단조', { additionalAbility: false }));
     expect(noAdditional.offense.lacerationPct).toBe(0);

@@ -56,6 +56,7 @@ export const CHARACTER_IMAGE_BY_ID: Record<string, string> = {
   'orphie': 'img/zzz/IconRoleCircle49.webp', // 오피&「도깨비불」
   'sunna': 'img/zzz/IconRoleCircle58.webp', // 수나
   'hugo': 'img/zzz/IconRoleCircle42.webp', // 휴고
+  'hugie': 'img/zzz/IconRoleCircle1691.webp', // 휴기 허먼드
   'cesar': 'img/zzz/IconRoleCircle25.webp', // 카이사르
   'lucia': 'img/zzz/IconRoleCircle50.webp', // 루시아
   'nangong-yu': 'img/zzz/IconRoleCircle59.webp', // 남궁우
@@ -152,6 +153,8 @@ export const CHARACTER_IMAGE_BY_NAME: Record<string, string> = {
   "피로이스": 'img/zzz/IconRoleCircle63.webp',
   "하루마사": 'img/zzz/IconRoleCircle35.webp',
   "휴고": 'img/zzz/IconRoleCircle42.webp',
+  "휴기": 'img/zzz/IconRoleCircle1691.webp',
+  "휴기 허먼드": 'img/zzz/IconRoleCircle1691.webp',
 };
 
 export const DISC_SET_IMAGE_BY_NAME: Record<string, string> = {

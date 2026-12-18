@@ -51,14 +51,14 @@ export default function HistoryTab({ account }: { account: Account }) {
       <section className="card">
         <div className="card-head">
           <div>
-            <h2 className="card-title">기록 / 통계</h2>
+            <h2 className="card-title">기록/통계</h2>
             <p className="card-sub">저장된 디스크와 프리셋을 한눈에 봅니다. (읽기 전용)</p>
           </div>
         </div>
         <div className="card-body">
           <div className="stat-grid">
             <div className="stat">
-              <div className="stat-label">내 디스크</div>
+              <div className="stat-label">마이 디스크</div>
               <div className="stat-value">{disks.length}</div>
             </div>
             <div className="stat">
@@ -66,7 +66,7 @@ export default function HistoryTab({ account }: { account: Account }) {
               <div className="stat-value">{presets.length}</div>
             </div>
             <div className="stat">
-              <div className="stat-label">유효 부옵 묶음</div>
+              <div className="stat-label">유효 옵션 묶음</div>
               <div className="stat-value">{account.validBundles.length}</div>
             </div>
             <div className="stat">

@@ -1,11 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   alignSubstatValue,
   buildOcrParts,
+  chooseLevelReading,
+  chooseMainValueText,
+  chooseSlotReading,
+  chooseSubReadings,
   impliedSubstatValue,
   readLastNumberText,
+  readLevelPart,
+  readNamePart,
   readRollCount,
+  readSetNamePart,
+  readSlotPart,
+  valueReadEnough,
 } from './ocrSplit';
+import { clearOcrCorrections, recordOcrCorrection } from './ocrCorrections';
 
 describe('readRollCount', () => {
   it('+N 표시에서 1~5만 읽는다', () => {
@@ -16,6 +26,13 @@ describe('readRollCount', () => {
   it('범위를 벗어나면 null이다', () => {
     expect(readRollCount('7')).toBeNull();
     expect(readRollCount('')).toBeNull();
+  });
+
+  it('Tesseract가 5를 S, 1을 l로 읽어도 1~5 안에서 보정한다', () => {
+    expect(readRollCount('S')).toBe(5);
+    expect(readRollCount('+l')).toBe(1);
+    expect(readRollCount('b')).toBeNull();
+    expect(readRollCount('S급')).toBeNull();
   });
 });
 
@@ -54,10 +71,20 @@ describe('alignSubstatValue', () => {
 });
 
 describe('readLastNumberText', () => {
-  it('줄의 마지막 숫자를 쓴다', () => {
+  it('줄의 마지막 숫자를 쓰고 천 단위 쉼표를 유지한다', () => {
     expect(readLastNumberText('+2 9.6%')).toBe('9.6');
     expect(readLastNumberText('치명타 확률 2.4%')).toBe('2.4');
+    expect(readLastNumberText('HP 2,200')).toBe('2200');
     expect(readLastNumberText('없음')).toBe('');
+  });
+});
+
+describe('valueReadEnough', () => {
+  it('표기가 달라도 같은 숫자로 보정되면 두 장에서 멈춘다', () => {
+    expect(valueReadEnough(['lS%', '15%'], true)).toBe(true);
+    expect(valueReadEnough(['2.4%', '24%'], true)).toBe(false);
+    expect(valueReadEnough(['2.4%'], true)).toBe(false);
+    expect(valueReadEnough(['2.4%', '24%'], false)).toBe(true);
   });
 });
 
@@ -76,6 +103,93 @@ describe('buildOcrParts', () => {
   it('보조 조각은 실패했을 때만 쓰도록 따로 둔다', () => {
     const parts = buildOcrParts();
     expect(parts.some((p) => p.backup)).toBe(true);
-    expect(parts.find((p) => p.id === 'sub1:backup')?.backup).toBe(true);
+    expect(parts.find((p) => p.id === 'sub1:valueFull')?.backup).toBe(true);
+    expect(parts.find((p) => p.id === 'sub1:rolls')?.backup).toBe(true);
+  });
+});
+
+describe('번호·레벨 후보 여러 개와 제약 선택', () => {
+  it('번호 후보가 갈리면 주옵션과 맞는 번호를 고른다', () => {
+    const choice = chooseSlotReading(['4', '2'], {
+      mainTexts: ['치명타 확률'],
+      mainValueTexts: ['24%'],
+    });
+    expect(choice?.value).toBe(4);
+    expect(choice?.uncertain).toBe(true);
+    expect(choice?.alternatives.map((item) => item.value)).toContain(2);
+  });
+
+  it('번호 후보가 여러 개면 투표 수와 다른 후보를 함께 남긴다', () => {
+    const choice = chooseSlotReading(['4', 'S', '4']);
+    expect(choice?.value).toBe(4);
+    expect(choice?.alternatives.map((item) => item.value)).toContain(5);
+  });
+
+  it('레벨 후보가 갈리면 부옵션 롤 합계 제약으로 고른다', () => {
+    const choice = chooseLevelReading(['12', '15'], { totalRolls: 5, substatCount: 4 });
+    expect(choice?.value).toBe(15);
+    expect(choice?.uncertain).toBe(true);
+  });
+
+  it('주옵션 수치 후보가 갈리면 주옵션·레벨에서 나올 수 있는 값을 고른다', () => {
+    expect(chooseMainValueText(['4.8%', '48%'], { id: 'critDmg', level: 15 })).toBe('48%');
+    expect(chooseMainValueText(['48%', '4.8%'], { id: 'critDmg', level: 15 })).toBe('48%');
+  });
+
+  it('부옵션 선택은 수치 후보를 여러 개 남기고 레벨 롤 합계를 넘기지 않는다', () => {
+    const rows = [
+      { nameTexts: ['치명타 피해'], valueTexts: ['14.4%', '4.8%'] },
+      { nameTexts: ['치명타 확률'], valueTexts: ['4.8%', '2.4%'] },
+      { nameTexts: ['공격력%'], valueTexts: ['6%', '3%'] },
+      { nameTexts: ['공격력'], valueTexts: ['38', '19'] },
+    ];
+    const chosen = chooseSubReadings(rows, { level: 3 });
+    const total = chosen.reduce((sum, row) => sum + (row.aligned?.rolls ?? 0), 0);
+    expect(total).toBe(1);
+    expect(chosen[0].alternatives.some((item) => item.value === '14.4%' || item.value === '4.8%')).toBe(true);
+  });
+});
+
+describe('로컬 보정 기록 적용', () => {
+  const makeStorage = () => {
+    const map = new Map<string, string>();
+    return {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => map.set(key, value),
+      removeItem: (key: string) => map.delete(key),
+      clear: () => map.clear(),
+      key: (i: number) => [...map.keys()][i] ?? null,
+      get length() {
+        return map.size;
+      },
+    } satisfies Storage;
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', makeStorage());
+    clearOcrCorrections();
+  });
+
+  afterEach(() => {
+    clearOcrCorrections();
+    vi.unstubAllGlobals();
+  });
+
+  it('고친 이름·번호·레벨·수치·세트를 다음 읽기에 적용한다', () => {
+    recordOcrCorrection({ kind: 'subName', raw: '치묭타 학률', target: 'critDmg' });
+    expect(readNamePart('치묭타 학률 +1', { kind: 'sub' })?.id).toBe('critDmg');
+
+    recordOcrCorrection({ kind: 'slot', raw: 'S', target: '6' });
+    expect(readSlotPart('S')?.value).toBe(6);
+
+    recordOcrCorrection({ kind: 'level', raw: 'l2', target: '9' });
+    expect(readLevelPart('l2')?.value).toBe(9);
+
+    recordOcrCorrection({ kind: 'setName', raw: '딱따구리 일렉트로우', target: 'puffer-electro' });
+    expect(readSetNamePart('딱따구리 일렉트로우')?.setId).toBe('puffer-electro');
+
+    recordOcrCorrection({ kind: 'subValue', raw: '9.0%', target: '0', context: 'critDmg' });
+    const aligned = alignSubstatValue('critDmg', { value: 9, text: '9.0%' }, 1);
+    expect(aligned).toMatchObject({ value: 4.8, rolls: 0, corrected: true, valid: true });
   });
 });

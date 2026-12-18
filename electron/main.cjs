@@ -50,15 +50,13 @@ function registerAppProtocol() {
 /**
    * Diski Windows companion.
  *
- * The renderer is the existing web app. Electron only supplies:
- *  - a user-selected window/screen source for getDisplayMedia
- *  - an always-on-top result window that does not cover the game with the main UI
+ * The renderer is the existing web app. Electron only supplies a
+ * user-selected window/screen source for getDisplayMedia.
  *
  * Capturing starts only after the user selects a source and then presses the web
  * app's 화면/창 공유 button, so Electron does not silently capture a desktop.
  */
 let mainWindow = null;
-let resultWindow = null;
 let selectedSourceId = null;
 const knownSourceIds = new Set();
 
@@ -99,35 +97,11 @@ function createMainWindow() {
     safeOpenExternal(url);
     return { action: 'deny' };
   });
-  mainWindow.webContents.on('will-navigate', (event) => {
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url === mainWindow.webContents.getURL()) return;
     event.preventDefault();
+    safeOpenExternal(url);
   });
-}
-
-function createResultWindow() {
-  if (resultWindow && !resultWindow.isDestroyed()) {
-    resultWindow.showInactive();
-    return resultWindow;
-  }
-  resultWindow = new BrowserWindow({
-    width: 430,
-    height: 560,
-    minWidth: 320,
-    minHeight: 380,
-    title: 'Diski 인식 결과',
-    backgroundColor: '#f6faf3',
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  resultWindow.loadFile(path.join(__dirname, 'result.html'));
-  resultWindow.on('closed', () => {
-    resultWindow = null;
-  });
-  return resultWindow;
 }
 
 async function listSources() {
@@ -144,74 +118,6 @@ async function listSources() {
     kind: s.id.startsWith('screen:') ? 'screen' : 'window',
     thumbnail: s.thumbnail?.toDataURL?.() ?? null,
   }));
-}
-
-function sanitizeRecognitionPayload(payload) {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
-  let serialized;
-  try {
-    serialized = JSON.stringify(payload);
-  } catch {
-    return null;
-  }
-  if (!serialized || serialized.length > 256 * 1024) return null;
-  let parsed;
-  try {
-    parsed = JSON.parse(serialized);
-  } catch {
-    return null;
-  }
-  const clampText = (value, max = 500) =>
-    typeof value === 'string' ? value.slice(0, max) : null;
-  const clampNumber = (value) =>
-    typeof value === 'number' && Number.isFinite(value) ? value : null;
-  const sanitizeSubstat = (item) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
-    return {
-      id: clampText(item.id, 64),
-      label: clampText(item.label, 64),
-      value: clampNumber(item.value),
-      confidence: clampNumber(item.confidence),
-      needsReview: typeof item.needsReview === 'boolean' ? item.needsReview : null,
-    };
-  };
-  const substats = Array.isArray(parsed.substats)
-    ? parsed.substats.map(sanitizeSubstat).filter(Boolean).slice(0, 8)
-    : [];
-  const warnings = Array.isArray(parsed.warnings)
-    ? parsed.warnings.filter((w) => typeof w === 'string').map((w) => w.slice(0, 300)).slice(0, 20)
-    : [];
-  return {
-    slot: clampNumber(parsed.slot),
-    level: clampNumber(parsed.level),
-    grade: clampText(parsed.grade, 16),
-    name: clampText(parsed.name, 128),
-    mainStat: clampText(parsed.mainStat, 64),
-    mainValue: clampNumber(parsed.mainValue),
-    source: parsed.source === 'screen' ? 'screen' : parsed.source === 'camera' ? 'camera' : null,
-    substats,
-    confidence:
-      parsed.confidence && typeof parsed.confidence === 'object' && !Array.isArray(parsed.confidence)
-        ? {
-            overall: clampNumber(parsed.confidence.overall),
-            text: clampNumber(parsed.confidence.text),
-            layout: clampNumber(parsed.confidence.layout),
-            metadata: clampNumber(parsed.confidence.metadata),
-          }
-        : null,
-    fieldConfidence:
-      parsed.fieldConfidence && typeof parsed.fieldConfidence === 'object' && !Array.isArray(parsed.fieldConfidence)
-        ? Object.fromEntries(
-            Object.entries(parsed.fieldConfidence)
-              .filter(([k, v]) => typeof k === 'string' && typeof v === 'number' && Number.isFinite(v))
-              .slice(0, 64),
-          )
-        : null,
-    warnings,
-    needsReview: typeof parsed.needsReview === 'boolean' ? parsed.needsReview : null,
-    fingerprint: clampText(parsed.fingerprint, 256),
-    detected: typeof parsed.detected === 'boolean' ? parsed.detected : null,
-  };
 }
 
 app.whenReady().then(() => {
@@ -236,17 +142,6 @@ app.whenReady().then(() => {
   ipcMain.handle('sources:select', (_event, id) => {
     if (typeof id !== 'string' || !id || !knownSourceIds.has(id)) return false;
     selectedSourceId = id;
-    return true;
-  });
-  ipcMain.handle('result:open', () => {
-    createResultWindow();
-    return true;
-  });
-  ipcMain.handle('result:publish', (_event, payload) => {
-    const safe = sanitizeRecognitionPayload(payload);
-    if (!safe) return false;
-    createResultWindow();
-    resultWindow?.webContents.send('recognition:update', safe);
     return true;
   });
   ipcMain.handle('app:version', () => app.getVersion());

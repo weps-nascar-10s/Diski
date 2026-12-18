@@ -163,7 +163,7 @@ export function CharacterCatalogPicker({
                     <div className="chip-row" style={{ marginTop: 6 }}>
                       <span className="chip">{c.element}</span>
                       <span className="chip">{c.faction}</span>
-                      {c.beta ? <span className="chip chip-warn">3.5 베타 · 미출시</span> : null}
+                      {c.beta ? <span className="chip chip-warn">BETA · 미출시</span> : null}
                     </div>
                   </div>
                 </div>
@@ -271,6 +271,7 @@ export function SetCatalogPicker({
                     <div className="row-between">
                       <strong>{s.name}</strong>
                       {existing.has(s.name.toLowerCase()) ? <span className="chip chip-ok tiny">등록됨</span> : null}
+                      {s.beta ? <span className="chip chip-warn tiny">BETA · 미출시</span> : null}
                     </div>
                     <div className="chip-row" style={{ marginTop: 6 }}>
                       {s.tags.map((t) => (
@@ -369,6 +370,7 @@ export function EngineCatalogPicker({
                     <strong>
                       {item.name}{' '}
                       {item.id === signatureEngineId ? <span className="chip tiny chip-ok">전용</span> : null}
+                      {item.beta ? <span className="chip chip-warn tiny">BETA · 미출시</span> : null}
                     </strong>
                     <span className="chip tiny">
                       {item.baseStat === 'def' ? '기본 방어력' : '기본 공격력'} {item.baseAtk}

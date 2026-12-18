@@ -158,7 +158,7 @@ export default function SimulationTab({ initialValid }: { initialValid?: Substat
           </Field>
         </div>
 
-        <Field label="처음 줄 수" hint="3줄은 +3에서 4번째 줄이 열립니다.">
+        <Field label="첫 부옵션 줄 수" hint="3줄은 +3에서 4번째 줄이 열립니다.">
           <Segment
             value={lines}
             options={[
@@ -166,7 +166,7 @@ export default function SimulationTab({ initialValid }: { initialValid?: Substat
               { value: 3, label: '3줄' },
             ]}
             onChange={(value) => setLines(value as 3 | 4)}
-            ariaLabel="처음 부옵션 줄 수"
+            ariaLabel="첫 부옵션 줄 수"
           />
         </Field>
 

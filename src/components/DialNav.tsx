@@ -17,6 +17,8 @@ const TAP_DEG = 6;
 const DOT_INSET = 0.78;
 /** 손가락이 너무 중심에 가까우면 각도가 튀므로 기준점을 잡지 않는다. */
 const MIN_RADIUS = 6;
+const isNativePlatform =
+  typeof window !== 'undefined' && !!(window as any).Capacitor?.isNativePlatform?.();
 
 function normalizeAngle(delta: number): number {
   let d = delta % 360;
@@ -134,17 +136,21 @@ export default function DialNav({
   const previewFromRotation = (value: number) => indexFromRotation(value);
 
   const vibrate = async () => {
+    if (isNativePlatform) {
+      // APK(Capacitor WebView)에서는 navigator.vibrate가 동작하지 않을 수 있어 Haptics를 사용한다.
+      try {
+        const { Haptics } = await import('@capacitor/haptics');
+        void Haptics.vibrate({ duration: 6 });
+      } catch {
+        // Haptics를 쓸 수 없는 환경에서는 무시한다.
+      }
+      return;
+    }
+    // 웹·EXE에서는 네이티브 플러그인을 불러오지 않는다.
     try {
       navigator.vibrate?.(6);
     } catch {
       // 진동이 없는 기기에서는 그냥 넘어간다.
-    }
-    // APK(Capacitor WebView)에서는 navigator.vibrate가 동작하지 않을 수 있어 Haptics를 사용한다.
-    try {
-      const { Haptics } = await import('@capacitor/haptics');
-      void Haptics.vibrate({ duration: 6 });
-    } catch {
-      // Haptics를 쓸 수 없는 환경에서는 무시한다.
     }
   };
 

@@ -76,9 +76,9 @@ describe('computeSynergy', () => {
     // 로빈의 공격력 버프는 격파 전용이라 선브링어는 받지 않는다.
     expect(sun.teamBuffNames.join(' ')).not.toContain('스턴 캐릭터 공격력 +800');
     expect(roxy.teamBuffNames.join(' ')).toContain('스턴 캐릭터 공격력 +800');
-    // 선브링어의 절단 피해 버프는 단조 전용이라 다른 역할에게 붙지 않는다.
-    expect(roxy.teamBuffNames.join(' ')).not.toContain('절단 피해 +25%');
-    expect(robin.teamBuffNames.join(' ')).not.toContain('절단 피해 +25%');
+    // 선브링어의 절상 피해 버프는 단조 전용이라 다른 역할에게 붙지 않는다.
+    expect(roxy.teamBuffNames.join(' ')).not.toContain('절상 피해 +25%');
+    expect(robin.teamBuffNames.join(' ')).not.toContain('절상 피해 +25%');
     expect(sun.teamGainPct).toBeGreaterThan(0);
   });
 
@@ -91,7 +91,7 @@ describe('computeSynergy', () => {
 
     const doubleArmorer = team('sunbringer', 'claret', 'roxy');
     const [sun] = doubleArmorer.members;
-    expect(sun.teamBuffNames.join(' ')).toContain('절단 피해 +25%');
+    expect(sun.teamBuffNames.join(' ')).toContain('절상 피해 +25%');
     expect(sun.teamGainPct).toBeGreaterThan(0);
   });
 

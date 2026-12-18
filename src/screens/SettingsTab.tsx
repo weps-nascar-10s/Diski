@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Chip, Field, Modal, Segment, Stat, Toggle } from '../components/ui';
 import { TutorialButton, TutorialModal } from '../components/TutorialModal';
 import { autoDetectOcrCrops } from '../lib/ocrAutoDetect';
+import { clearOcrCorrections, getOcrCorrectionCount } from '../lib/ocrCorrections';
 import { createAccount, normalizeAccount, type Account } from '../lib/account';
 import {
   BASE_OCR_WIDTH,
@@ -22,7 +23,8 @@ import {
   setScreenOcrCrops,
   type OcrCrop,
 } from '../lib/ocrLayout';
-import { MENU_MODE_OPTIONS, type MenuMode, type Platform } from '../lib/menuMode';
+import { MENU_MODE_OPTIONS, supportsScreenShare, type MenuMode, type Platform } from '../lib/menuMode';
+import { saveJsonFile } from '../lib/download';
 import { APP_VERSION } from '../lib/version';
 import type { Settings } from '../lib/types';
 
@@ -53,16 +55,6 @@ function bytes(value: number): string {
 
 function fmtDateTime(value: number): string {
   return new Date(value).toLocaleString('ko-KR');
-}
-
-function downloadText(name: string, text: string): void {
-  const blob = new Blob([text], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 function readLastBackup(): number | null {
@@ -143,6 +135,7 @@ export default function SettingsTab({
   const [confirmText, setConfirmText] = useState('');
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(readLastBackup);
   const [canUndo, setCanUndo] = useState<boolean>(() => !!readResetSnapshot());
+  const [correctionCount, setCorrectionCount] = useState(() => getOcrCorrectionCount());
   const [notice, setNotice] = useState<string | null>(null);
   const [shakeSimple, setShakeSimple] = useState(false);
 
@@ -161,6 +154,8 @@ export default function SettingsTab({
 
   const storageBytes = useMemo(() => new Blob([JSON.stringify(account)]).size, [account]);
   const backupName = `diski-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  // APK와 화면 공유를 지원하지 않는 브라우저에는 인식 영역 설정이 필요 없다.
+  const canEditRegions = supportsScreenShare(platform);
   const settings = account.settings;
 
   const patchSettings = (patch: Partial<Settings>) => {
@@ -206,8 +201,8 @@ export default function SettingsTab({
     }
   };
 
-  const exportBackup = () => {
-    downloadText(
+  const exportBackup = async () => {
+    const result = await saveJsonFile(
       backupName,
       JSON.stringify(
         {
@@ -219,6 +214,14 @@ export default function SettingsTab({
         2,
       ),
     );
+    if (result === 'cancelled') {
+      setNotice('백업 내보내기를 취소했습니다.');
+      return;
+    }
+    if (result === 'failed') {
+      setNotice('백업 파일을 만들지 못했습니다.');
+      return;
+    }
     const now = Date.now();
     try {
       localStorage.setItem(LAST_BACKUP_KEY, String(now));
@@ -226,7 +229,11 @@ export default function SettingsTab({
       // 저장이 막힌 브라우저에서는 표시만 한다.
     }
     setLastBackupAt(now);
-    setNotice('전체 백업을 내보냈습니다. 이 파일이 유일한 복구 수단입니다.');
+    setNotice(
+      result === 'shared'
+        ? '공유 시트로 전체 백업을 내보냈습니다. 이 파일이 유일한 복구 수단입니다.'
+        : '전체 백업을 내보냈습니다. 이 파일이 유일한 복구 수단입니다.',
+    );
   };
 
   const importBackup = async (file: File | undefined) => {
@@ -442,37 +449,62 @@ export default function SettingsTab({
         </div>
       </Card>
 
-      <Card title="읽기 영역" subtitle="화면에서 인식할 부분을 자동으로 찾거나 직접 지정할 수 있습니다.">
-        <div className="stack">
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={autoDetectBusy}
-              onClick={() => autoDetectRef.current?.click()}
-            >
-              {autoDetectBusy ? '찾는 중…' : '화면 사진으로 영역 자동 찾기'}
-            </Button>
-            <input
-              ref={autoDetectRef}
-              type="file"
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={(e) => handleAutoDetect(e.target.files?.[0])}
-            />
+      {canEditRegions ? (
+        <Card title="읽기 영역" subtitle="화면 공유에서 인식할 부분을 자동으로 찾거나 직접 지정할 수 있습니다.">
+          <div className="stack">
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={autoDetectBusy}
+                onClick={() => autoDetectRef.current?.click()}
+              >
+                {autoDetectBusy ? '찾는 중…' : '화면 사진으로 영역 자동 찾기'}
+              </Button>
+              <input
+                ref={autoDetectRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={(e) => handleAutoDetect(e.target.files?.[0])}
+              />
+            </div>
+            <p className="field-hint" style={{ margin: 0 }}>
+              디스크 상세 화면이 보이는 사진을 고르면 영역을 자동으로 찾습니다. 찾은 영역은 아래에서 확인·수정할 수 있습니다.
+            </p>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <TutorialButton label="영역 뽑는 법" onClick={() => setTutorialOpen(true)} />
+            </div>
+            <div className="hint-box" style={{ margin: 0 }}>
+              인식 위치는 읽기 화면의 <b>인식 위치 수정</b>에서 드래그로 조정하고 저장합니다. 설정에서는 더 이상 숫자로 직접 입력하지 않습니다.
+            </div>
           </div>
-          <p className="field-hint" style={{ margin: 0 }}>
-            디스크 상세 화면이 보이는 사진을 고르면 영역을 자동으로 찾습니다. 찾은 영역은 아래에서 확인·수정할 수 있습니다.
-          </p>
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <TutorialButton label="영역 뽑는 법" onClick={() => setTutorialOpen(true)} />
-          </div>
-          <div className="hint-box" style={{ margin: 0 }}>
-            인식 위치는 읽기 화면의 <b>인식 위치 수정</b>에서 드래그로 조정하고 저장합니다. 설정에서는 더 이상 숫자로 직접 입력하지 않습니다.
-          </div>
+        </Card>
+      ) : null}
+
+
+      <Card
+        title="읽기 보정 기록"
+        subtitle="OCR이 잘못 읽은 글자와 사용자가 고친 값을 이 기기에만 기억합니다."
+      >
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span className="field-hint" style={{ margin: 0, flex: 1, minWidth: 180 }}>
+            저장된 기록 {correctionCount}개 · 최대 300개. 정확히 읽힌 값은 기록하지 않습니다.
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={correctionCount === 0}
+            onClick={() => {
+              clearOcrCorrections();
+              setCorrectionCount(0);
+              setNotice('읽기 보정 기록을 지웠습니다.');
+            }}
+          >
+            보정 기록 지우기
+          </Button>
         </div>
       </Card>
-
 
       <Card title="저장된 데이터" subtitle="이 기기에 저장된 양입니다.">
         <div className="stat-grid">
@@ -511,7 +543,7 @@ export default function SettingsTab({
       <Card title="내보내기 · 가져오기" subtitle="프리셋·마이 디스크·설정을 한 파일로 백업하거나 복원합니다.">
         <div className="stack">
           <div className="btn-row">
-            <Button variant="primary" onClick={exportBackup}>
+            <Button variant="primary" onClick={() => void exportBackup()}>
               백업 파일로 내보내기
             </Button>
             <Button variant="ghost" onClick={() => importRef.current?.click()}>
@@ -651,18 +683,20 @@ export default function SettingsTab({
           </Field>
         </div>
       </Modal>
-      <TutorialModal
-        open={tutorialOpen}
-        onClose={() => setTutorialOpen(false)}
-        title="영역 뽑는 법"
-        image="/tutorial/coordinate-1.jpg"
-        steps={[
-          '읽기 화면의 인식 위치 수정 버튼을 누릅니다.',
-          '읽기 화면의 영역 뽑기로 영역을 그려 숫자 4개를 받습니다.',
-          '그 숫자를 해당 영역에 붙여넣습니다.',
-          '화질마다 영역을 따로 저장합니다.',
-        ]}
-      />
+      {canEditRegions ? (
+        <TutorialModal
+          open={tutorialOpen}
+          onClose={() => setTutorialOpen(false)}
+          title="영역 뽑는 법"
+          image="/tutorial/coordinate-1.jpg"
+          steps={[
+            '읽기 화면의 인식 위치 수정 버튼을 누릅니다.',
+            '읽기 화면의 영역 뽑기로 영역을 그려 숫자 4개를 받습니다.',
+            '그 숫자를 해당 영역에 붙여넣습니다.',
+            '화질마다 영역을 따로 저장합니다.',
+          ]}
+        />
+      ) : null}
     </div>
   );
 }

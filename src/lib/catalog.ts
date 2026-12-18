@@ -1,3 +1,5 @@
+import { OCR_FUZZY_THRESHOLD, ocrSimilarity } from './ocrCorrect';
+
 /**
  * 젠레스 존 제로 한국어 표기 카탈로그.
  *
@@ -31,6 +33,7 @@ export const CHARACTER_FACTIONS = [
   '다야트 결사단',
   '외무전략국',
   '로스캘리퍼',
+  '리두 타임즈',
   '알 수 없는 영역',
 ] as const;
 
@@ -118,6 +121,7 @@ export const CHARACTER_CATALOG: CharacterCatalogEntry[] = [
   { id: 'sunbringer', name: '태양을 가져온 자', element: '요원', role: '단조', faction: '로스캘리퍼', aliases: ['선브링어', 'Sunbringer'] },
   { id: 'kafka', name: '카프카', element: '전기', role: '이상', faction: '알 수 없는 영역', aliases: ['Kafka'] },
   { id: 'robin', name: '로빈', element: '에테르', role: '방어', faction: '알 수 없는 영역', aliases: ['Robin'] },
+  { id: 'hugie', name: '휴기 허먼드', element: '얼음', role: '명파', faction: '리두 타임즈', aliases: ['휴기', 'Hugie', 'Hugie Hermond'], beta: true },
 ];
 
 export interface SetCatalogEntry {
@@ -126,6 +130,8 @@ export interface SetCatalogEntry {
   /** 2세트 효과를 보고 붙인 추정 분류. 공식 추천/확정 효과가 아니다. */
   tags: string[];
   aliases?: string[];
+  /** 아직 출시되지 않은 베타 세트. 수치와 효과가 바뀔 수 있다. */
+  beta?: boolean;
 }
 
 export const SET_CATALOG: SetCatalogEntry[] = [
@@ -164,7 +170,7 @@ export const SET_CATALOG: SetCatalogEntry[] = [
 ];
 
 export const CATALOG_NOTE =
-  '공식 한국어 홈페이지·한국어 위키/DB에서 확인한 캐릭터·엔진·세트 이름입니다(2026-12, 3.4 버전 기준 확인분). 최신 캐릭터 일부는 표기가 확인되지 않아 목록에 없을 수 있습니다.';
+  '공식 한국어 홈페이지·한국어 위키/DB에서 확인한 캐릭터·엔진·세트 이름입니다(2026-12, 3.4 정식·3.5 베타 확인분). 최신 캐릭터 일부는 표기가 확인되지 않아 목록에 없을 수 있습니다. BETA 표시는 아직 출시되지 않은 항목이며, 수치와 효과가 바뀔 수 있습니다.';
 
 export function normalizeSearch(value: string): string {
   return value
@@ -212,32 +218,17 @@ export function findSetByName(name: string): SetCatalogEntry | undefined {
   return SET_CATALOG.find((s) => normalizeSearch(s.name) === n || (s.aliases ?? []).some((a) => normalizeSearch(a) === n));
 }
 
-function editDistance(a: string, b: string): number {
-  if (a === b) return 0;
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i += 1) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j += 1) {
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-    prev = cur;
-  }
-  return prev[b.length];
-}
-
 /**
- * OCR 한 줄에서 가장 비슷한 세트 이름을 찾는다.
- * 정확히 포함되지 않아도 한두 글자 오인식이면 받아들인다.
+ * OCR(PaddleOCR)이 읽은 한 줄에서 가장 비슷한 세트 이름을 찾는다.
+ * 자모 단위 유사도로 비교하므로 '딱따구리 일렉뜨로'처럼 한 글자가 틀려도 보정한다.
  */
 export function findSetByNameFuzzy(
   query: string,
-  threshold = 0.72,
-): { entry: SetCatalogEntry; score: number } | undefined {
+  threshold = OCR_FUZZY_THRESHOLD,
+): { entry: SetCatalogEntry; score: number; correctedFrom?: string } | undefined {
   const q = normalizeSearch(query);
   if (q.length < 2) return undefined;
-  let best: { entry: SetCatalogEntry; score: number } | undefined;
+  let best: { entry: SetCatalogEntry; score: number; correctedFrom?: string } | undefined;
   for (const entry of SET_CATALOG) {
     for (const value of [entry.name, ...(entry.aliases ?? [])]) {
       const n = normalizeSearch(value);
@@ -246,16 +237,19 @@ export function findSetByNameFuzzy(
       if (q.includes(n)) {
         score = 1;
       } else if (q.length >= n.length) {
-        // UI 문구가 섞인 줄에서 이름 길이만큼 잘라 비교한다.
+        // UI 문구가 섞인 줄에서 이름 길이만큼 잘라 자모 유사도를 본다.
         for (let i = 0; i <= q.length - n.length; i += 1) {
-          const window = q.slice(i, i + n.length);
-          score = Math.max(score, 1 - editDistance(window, n) / n.length);
+          score = Math.max(score, ocrSimilarity(q.slice(i, i + n.length), n));
         }
       } else {
-        score = 1 - editDistance(q, n) / n.length;
+        score = ocrSimilarity(q, n);
       }
       if (score >= threshold && (!best || score > best.score)) {
-        best = { entry, score };
+        best = {
+          entry,
+          score,
+          correctedFrom: score < 0.999 ? query.trim() : undefined,
+        };
       }
     }
   }
